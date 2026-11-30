@@ -35,7 +35,16 @@ test-results/
 # Client test files (real client data, local only)
 test-data/
 
-# The Vibe SEO plugin and its kit live next to this repo (../vibe-seo, ../vibe-seo-kit), never in it
+# The Vibe SEO plugin is in its own private repo (../vibe-seo). Copies here are local reference only: this repo is
+# public, so they are never committed.
+/plugins/
 vibe-seo/
 vibe-seo-kit/
 *.zip
+
+# Private docs: they live in visualvibedesign/vv-seo-hub-docs (private). Kept on disk, never committed here.
+/docs/
+/CONTEXT.md
+/CLAUDE.md
+/START-HERE.md
+/supabase/fixes/

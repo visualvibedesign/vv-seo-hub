@@ -1,0 +1,18 @@
+# Never uploaded to Vercel with SEO Hub.
+# The Vibe SEO WordPress plugin (its releases go to the plugin server, never through Vercel):
+/plugins
+
+# Repeated from .gitignore on purpose: a command-line deploy may not read .gitignore once this file exists.
+.env
+.env.*
+*.local
+test-data
+*.zip
+*.log
+
+# Private docs kept on disk only
+/docs
+/CONTEXT.md
+/CLAUDE.md
+/START-HERE.md
+/supabase/fixes
