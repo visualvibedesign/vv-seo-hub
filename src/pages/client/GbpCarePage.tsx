@@ -3,6 +3,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import { PostDialog, ProductDialog, RequestDialog } from '../../components/gbp/CareDialogs'
 import { DraftRunDialog, PostsDraftReview, ProductDraftReview } from '../../components/gbp/CareDrafts'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
 import { useGbpCare, useGbpCareWrite } from '../../hooks/useGbpCare'
 import { agencyDate, agencyDay } from '../../lib/agencyTime'
@@ -109,7 +110,7 @@ function DraftBanner({ text, onOpen }: { text: string; onOpen: () => void }) {
 /** Saves the care settings with one change (the server takes the whole row). */
 function useCareSave(siteId: string, s: GbpCareState) {
   const save = useGbpCareWrite(siteId, 'gbp-care-save')
-  return { ...save, put: (patch: Partial<GbpCareState['care']>, opts?: { onSuccess?: () => void }) => save.mutate({ ...s.care, ...patch }, opts) }
+  return { ...save, put: (patch: Partial<GbpCareState['care']>, opts?: { onSuccess?: () => void; onSettled?: () => void }) => save.mutate({ ...s.care, ...patch }, opts) }
 }
 
 // ---- Products --------------------------------------------------------------------------------------------------
@@ -223,7 +224,7 @@ function Reviews({ s, siteId }: { s: GbpCareState; siteId: string }) {
       <div className="h-2 w-full overflow-hidden rounded-full bg-vv-lavender-100" role="progressbar" aria-valuenow={s.reviewed} aria-valuemax={s.care.reviewTarget}>
         <div className="h-full rounded-full bg-vv-green" style={{ width: `${Math.max(pct, 2)}%` }} />
       </div>
-      <p className="m-0 text-[14px] text-vv-body">Email: thank you → ask → link + QR → tips (mention the service and {s.city ?? 'the city'}) → one follow-up after 1–3 days.</p>
+      <p className="m-0 text-[14px] text-vv-body">Email: thank you → ask → link (add the QR code) → tips (mention the service and {s.city ?? 'the city'}) → one follow-up after 1–3 days.</p>
       {s.reviewEmail.missing.length > 0 && <p className="m-0 rounded-xl bg-vv-st-waiting px-3 py-2 text-[13px] text-vv-st-waiting-ink">Missing in the email: {s.reviewEmail.missing.join(', ')}. It shows as [brackets] until then.</p>}
       {s.requests.length === 0 ? (
         <p className="m-0 rounded-2xl border border-dashed border-vv-line px-4 py-3 text-[14px] text-vv-body">No requests logged yet. The tracker keeps only a customer ref, date, channel and result.</p>
@@ -306,6 +307,7 @@ function Posts({ s, siteId }: { s: GbpCareState; siteId: string }) {
   const [open, setOpen] = useState<GbpPost | null>(null)
   const [start, setStart] = useState(s.care.postsStartOn ?? '')
   const [changing, setChanging] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const done = s.posts.filter((p) => p.status !== 'not_drafted').length
   const startForm = (
     <form
@@ -346,8 +348,34 @@ function Posts({ s, siteId }: { s: GbpCareState; siteId: string }) {
             <button type="button" className={BTN_LINK} onClick={() => setChanging(!changing)}>
               {changing ? 'Cancel' : 'Change start (new quarter)'}
             </button>
+            {!s.posts.some((p) => p.id) && (
+              <button type="button" className={`${BTN_LINK} ml-3 !text-vv-red`} disabled={care.isPending} onClick={() => setClearing(true)}>
+                Clear start date
+              </button>
+            )}
           </p>
           {changing && startForm}
+          {!changing && care.error && <p role="alert" className="m-0 text-[13px] font-semibold text-vv-red">{errText(care.error, 'Couldn’t save.')}</p>}
+          <ConfirmDialog
+            open={clearing}
+            title="Clear the week 1 date?"
+            body={`No posts are saved in the quarter from ${day(s.care.postsStartOn)}. You can pick a date again any time.`}
+            confirmLabel="Clear"
+            busy={care.isPending}
+            onCancel={() => setClearing(false)}
+            onConfirm={() =>
+              care.put(
+                { postsStartOn: null },
+                {
+                  onSuccess: () => {
+                    setStart('')
+                    setChanging(false)
+                  },
+                  onSettled: () => setClearing(false),
+                },
+              )
+            }
+          />
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 p-0">
             {s.posts.map((p) => (
               <li key={p.week}>

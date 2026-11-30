@@ -86,7 +86,7 @@ export async function linksState(siteId: string): Promise<LinksState> {
   const waveOfDomain = new Map(citations.filter((x) => x.domain && x.rowNo !== null).map((x) => [x.domain!, x.wave]))
   const listOfDomain = new Map(opportunities.map((o) => [o.domain, o.rowNo]))
   const gap: GapRow[] = (must(gapR, 'Loading Backlink Gap') as R[])
-    .map((r) => ({ id: r.id as string, domain: r.domain as string, authorityScore: r.authority_score as number | null, matches: r.matches as number | null, matchesOf: r.matches_of as number | null, competitors: (r.competitors as string[]) ?? [], skipped: !!r.skipped, onWave: waveOfDomain.get(r.domain as string) ?? null, onList: listOfDomain.get(r.domain as string) ?? null }))
+    .map((r) => ({ id: r.id as string, domain: r.domain as string, authorityScore: r.authority_score as number | null, matches: r.matches as number | null, matchesOf: r.matches_of as number | null, competitors: (r.competitors as string[]) ?? [], skipped: !!r.skipped, addedAt: r.created_at as string, onWave: waveOfDomain.get(r.domain as string) ?? null, onList: listOfDomain.get(r.domain as string) ?? null }))
     .sort((a, b) => (b.matches ?? -1) - (a.matches ?? -1) || (b.authorityScore ?? -1) - (a.authorityScore ?? -1) || a.domain.localeCompare(b.domain))
   const weekAgo = new Date(Date.parse(`${latestToday()}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)
   return {
@@ -212,7 +212,8 @@ export async function pasteGap(siteId: string, raw: unknown): Promise<PastePlan<
   const own = rootDomain(c.site_url)
   const domCols = head.map((h, i) => ({ i, d: rootDomain(h) })).filter((x) => x.d && x.i !== iDomain)
   const compCols = domCols.filter((x) => x.d !== own).slice(0, 4).map((x, k) => ({ i: x.i, code: `C${k + 1}` }))
-  const matchesOf = domCols.length ? Math.min(5, domCols.length) : null
+  // Competitors compared, the client's own column left out. Semrush's "Matches" number itself stays as exported.
+  const matchesOf = compCols.length || null
   const num = (v: string | undefined) => {
     const m = (v ?? '').replace(/,/g, '').match(/^\s*(\d+)\s*(?:(?:\/|of)\s*\d+)?\s*$/i)
     return m ? Number(m[1]) : null
@@ -235,8 +236,9 @@ export async function pasteGap(siteId: string, raw: unknown): Promise<PastePlan<
   const existing = must(await db().from('seo_backlink_gap').select('id, domain').eq('client_id', c.id), 'Loading Backlink Gap') as { id: string; domain: string }[]
   const byDomain = new Map(existing.map((e) => [e.domain, e.id]))
   const fresh = rows.filter((r) => !byDomain.has(r.domain))
+  const addedAt = new Date().toISOString() // one time for the whole paste, so it can be removed as one
   const toRow = (r: GapIn) => ({ domain: r.domain, authority_score: r.authorityScore, matches: r.matches, matches_of: r.matchesOf, competitors: r.competitors })
-  for (let i = 0; i < fresh.length; i += 500) must(await db().from('seo_backlink_gap').insert(fresh.slice(i, i + 500).map((r) => ({ ...toRow(r), client_id: c.id }))), 'Saving Backlink Gap')
+  for (let i = 0; i < fresh.length; i += 500) must(await db().from('seo_backlink_gap').insert(fresh.slice(i, i + 500).map((r) => ({ ...toRow(r), client_id: c.id, created_at: addedAt }))), 'Saving Backlink Gap')
   for (const r of rows.filter((x) => byDomain.has(x.domain))) must(await db().from('seo_backlink_gap').update(toRow(r)).eq('id', byDomain.get(r.domain)!), 'Saving Backlink Gap')
   return { rows, skipped, state: await linksState(siteId) }
 }
@@ -293,8 +295,9 @@ export async function gapToOpportunity(siteId: string, raw: unknown): Promise<Li
   if (!g) throw new LinksInputError('That row is gone. Reload the page.')
   const on = must(await db().from('seo_link_opportunities').select('row_no').eq('client_id', c.id).eq('domain', g.domain as string).limit(1), 'Checking the list') as { row_no: number }[]
   if (on.length) throw new LinksInputError(`${g.domain} is already on the opportunity list (row ${on[0].row_no}).`)
-  const m = g.matches as number | null
-  return saveOpportunity(siteId, { domain: g.domain, foundVia: ['C'], authorityScore: g.authority_score, competitorMatches: m === null ? null : Math.min(5, m), why: m !== null && g.matches_of ? `Backlink Gap: ${m} of ${g.matches_of} match` : 'Backlink Gap' })
+  const of = g.matches_of as number | null
+  const n = of !== null ? (g.competitors as string[]).length : null // counted from the competitor columns, not "Matches"
+  return saveOpportunity(siteId, { domain: g.domain, foundVia: ['C'], authorityScore: g.authority_score, competitorMatches: n, why: n !== null ? `Backlink Gap: ${n} of ${of} competitors` : 'Backlink Gap' })
 }
 
 // ---- Settings + the small typed lists ------------------------------------------------------------------------
@@ -388,6 +391,22 @@ async function skipGap(siteId: string, raw: unknown): Promise<LinksState> {
   return linksState(siteId)
 }
 
+/**
+ * "Remove all from this paste": the rows first added together (same created_at), this client only. The ids shown in the
+ * confirm must be exactly the ones there now, or nothing is removed. Opportunities made from them stay.
+ */
+async function removeGapPaste(siteId: string, raw: unknown): Promise<LinksState> {
+  const c = await client(siteId)
+  const b = (raw ?? {}) as R
+  const ids = Array.isArray(b.ids) ? b.ids.map(String) : []
+  const addedAt = String(b.addedAt ?? '')
+  if (!ids.length || ids.some((x) => !UUID.test(x)) || Number.isNaN(Date.parse(addedAt))) throw new LinksInputError('Pick a paste to remove.')
+  const now = must(await db().from('seo_backlink_gap').select('id').eq('client_id', c.id).eq('created_at', addedAt), 'Loading the paste') as { id: string }[]
+  if (now.length !== new Set(ids).size || now.some((x) => !ids.includes(x.id))) throw new LinksInputError('That paste changed since you opened the page. Reload and check the list again; nothing was removed.')
+  must(await db().from('seo_backlink_gap').delete().eq('client_id', c.id).eq('created_at', addedAt), 'Removing the paste')
+  return linksState(siteId)
+}
+
 /** One write entry point for the Links screen: { op, ...fields }. */
 export async function linksWrite(siteId: string, raw: unknown): Promise<unknown> {
   const op = String(((raw ?? {}) as R).op ?? '')
@@ -397,6 +416,7 @@ export async function linksWrite(siteId: string, raw: unknown): Promise<unknown>
     case 'citations-aggregators': return addAggregators(siteId)
     case 'citation-save': return saveCitation(siteId, raw)
     case 'gap-paste': return pasteGap(siteId, raw)
+    case 'gap-remove-paste': return removeGapPaste(siteId, raw)
     case 'gap-skip': return skipGap(siteId, raw)
     case 'gap-to-opportunity': return gapToOpportunity(siteId, raw)
     case 'opportunity-save': return saveOpportunity(siteId, raw)

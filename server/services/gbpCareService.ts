@@ -88,7 +88,12 @@ async function reviewTemplate(clientId: string, industry: string | null): Promis
   return t ? { name: t.name, items: [...t.seo_template_items].sort((a, b) => a.sort - b.sort) } : { name: 'Review request email', items: [] }
 }
 
-function fillEmail(items: TItem[], vals: { brand: string; city: string | null; state: string | null; reviewUrl: string | null }) {
+/**
+ * The client's template outline → a short ready-to-edit email: thank you → ask → link → tips → sign-off (Sam, Day 7).
+ * The template's first line is the subject only. Its "The ask: …", "Review link…" and "Tips: …" lines become plain
+ * sentences; any other text line is kept as written. Plain code, no facts added; missing values stay in [brackets].
+ */
+export function fillEmail(items: TItem[], vals: { brand: string; city: string | null; state: string | null; reviewUrl: string | null }) {
   const missing = new Set<string>()
   const fill = (s: string) =>
     s.replace(/\{(\w+)\}/g, (_, k: string) => {
@@ -96,15 +101,32 @@ function fillEmail(items: TItem[], vals: { brand: string; city: string | null; s
       if (!v) missing.add(k)
       return v ?? `[${k}]`
     })
-  const lines = items.filter((i) => i.kind === 'text').map((i) => {
-    if (/review link/i.test(i.body)) {
-      if (!vals.reviewUrl) missing.add('review link (GBP check › Business details)')
-      return `Leave a Google review: ${vals.reviewUrl ?? '[review link]'}\n(QR code attached)`
-    }
-    return fill(i.body)
-  })
-  const subject = lines[0] ?? `Thank you from ${vals.brand}`
-  return { subject, body: lines.join('\n\n'), missing: [...missing] }
+  const sentence = (s: string) => {
+    const t = s.trim()
+    const up = t.charAt(0).toUpperCase() + t.slice(1)
+    return /[.!?\]]$/.test(up) ? up : `${up}.`
+  }
+  const [first, ...rest] = items.filter((i) => i.kind === 'text').map((i) => i.body.trim()).filter(Boolean)
+  const subject = first ? fill(first) : `Thank you from ${vals.brand}`
+  const ask: string[] = []
+  const tips: string[] = []
+  const other: string[] = []
+  for (const line of rest) {
+    if (/^(the )?ask\s*:/i.test(line)) ask.push(sentence(fill(line.replace(/^(the )?ask\s*:/i, ''))))
+    else if (/^tips?\s*:/i.test(line)) tips.push(fill(line.replace(/^tips?\s*:/i, '')).trim().replace(/[.!]+$/, ''))
+    else if (!/review link/i.test(line)) other.push(fill(line))
+  }
+  if (!vals.reviewUrl) missing.add('review link (GBP check › Business details)')
+  const parts = [
+    'Hi [first name],',
+    `Thank you for choosing ${vals.brand}.`,
+    ['Would you take a minute to leave us a Google review?', ...ask].join(' '),
+    `Leave your review here: ${vals.reviewUrl ?? '[review link]'}`,
+    ...(tips.length ? [`Not sure what to write? A few sentences is plenty. It helps if you ${tips.map((t) => t.charAt(0).toLowerCase() + t.slice(1)).join(', and ')}.`] : []),
+    ...other,
+    `Thank you,\n${vals.brand}`,
+  ]
+  return { subject, body: parts.join('\n\n'), missing: [...missing] }
 }
 
 /** Claude's open ("Ready to review") draft of one kind, or null. */
@@ -181,6 +203,14 @@ export async function saveCare(siteId: string, raw: unknown): Promise<GbpCareSta
     posts_start_on: day(b.postsStartOn, 'Posts start', { future: true }),
     next_post_batch_on: day(b.nextPostBatchOn, 'Next post batch', { future: true }),
     care_checks: checks,
+  }
+  // Clearing the week 1 date would hide that quarter's posts, so it's only allowed when there are none.
+  if (!row.posts_start_on) {
+    const cur = must(await db().from('seo_gbp_care').select('posts_start_on').eq('client_id', c.id).maybeSingle(), 'Loading GBP care') as { posts_start_on: string | null } | null
+    if (cur?.posts_start_on) {
+      const saved = must(await db().from('seo_gbp_posts').select('week').eq('client_id', c.id).eq('quarter_start', cur.posts_start_on), 'Checking the posts') as { week: number }[]
+      if (saved.length) throw new GbpCareInputError(`That quarter has ${saved.length} saved week${saved.length === 1 ? '' : 's'}. Clear ${saved.length === 1 ? 'it' : 'them'} first, then the start date.`)
+    }
   }
   must(await db().from('seo_gbp_care').upsert(row, { onConflict: 'client_id' }), 'Saving GBP care')
   return gbpCareState(siteId)
