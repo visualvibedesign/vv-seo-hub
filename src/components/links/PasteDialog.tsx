@@ -50,12 +50,12 @@ export default function PasteDialog({ siteId, kind, onClose }: { siteId: string;
           </strong>
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="text-vv-body">{(cit ? ['#', 'Wave', 'Directory', 'Domain', 'DA', 'Verification'] : ['Domain', 'AS', 'Matches', 'Competitors']).map((h) => <th key={h} className="py-1 pr-3 font-semibold">{h}</th>)}</tr>
+              <tr className="text-vv-body">{(cit ? ['#', 'Wave', 'Directory', 'Domain', 'DA', 'Verification'] : ['Domain', 'AS', 'Semrush matches', 'Competitors']).map((h) => <th key={h} className="py-1 pr-3 font-semibold">{h}</th>)}</tr>
             </thead>
             <tbody>
               {plan.rows.slice(0, 100).map((r, i) => (
                 <tr key={i} className="border-0 border-t border-solid border-vv-line">
-                  {(cit ? [r.rowNo, r.wave, r.name, r.domain, r.domainAuthority, r.verification] : [r.domain, r.authorityScore, r.matches === null ? null : `${r.matches}${r.matchesOf ? ` of ${r.matchesOf}` : ''}`, r.competitors?.join(', ')]).map((x, j) => (
+                  {(cit ? [r.rowNo, r.wave, r.name, r.domain, r.domainAuthority, r.verification] : [r.domain, r.authorityScore, r.matches, r.matchesOf ? `${r.competitors?.length ?? 0} of ${r.matchesOf}${r.competitors?.length ? ` (${r.competitors.join(', ')})` : ''}` : null]).map((x, j) => (
                     <td key={j} className="py-1 pr-3">
                       {dash(x)}
                     </td>

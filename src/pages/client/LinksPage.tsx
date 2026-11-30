@@ -3,9 +3,10 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import LinkForm, { linksErr, type LinkField, type LinkFormSpec } from '../../components/links/LinkForm'
 import PasteDialog from '../../components/links/PasteDialog'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
 import { useLinks, useLinksWrite } from '../../hooks/useLinks'
-import { agencyDate, agencyDay } from '../../lib/agencyTime'
+import { agencyDate, agencyDateTime, agencyDay } from '../../lib/agencyTime'
 import { FOUND_VIA, GAP_MIN_AS, HOW_LABEL, PREMIER_KINDS } from '../../lib/links'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE, PILL } from '../../lib/ui'
 import type { Citation, GapRow, LinkOpportunity, LinksState } from '../../types/seo'
@@ -221,6 +222,15 @@ function Citations({ s, siteId, open }: { s: LinksState; siteId: string; open: O
 function Gap({ s, siteId, onImport }: { s: LinksState; siteId: string; onImport: () => void }) {
   const w = useLinksWrite(siteId)
   const [all, setAll] = useState(false)
+  const [asking, setAsking] = useState<{ row: GapRow } | { paste: { addedAt: string; rows: GapRow[] } } | null>(null)
+  const pastes = [...new Set(s.gap.map((g) => g.addedAt))].sort().reverse().map((addedAt) => ({ addedAt, rows: s.gap.filter((g) => g.addedAt === addedAt) }))
+  const goingRows = !asking ? [] : 'row' in asking ? [asking.row] : asking.paste.rows
+  const remove = () => {
+    if (!asking) return
+    const done = { onSettled: () => setAsking(null) }
+    if ('row' in asking) w.mutate({ op: 'remove', kind: 'gap', id: asking.row.id }, done)
+    else w.mutate({ op: 'gap-remove-paste', addedAt: asking.paste.addedAt, ids: asking.paste.rows.map((g) => g.id) }, done)
+  }
   const hidden = (g: GapRow) => g.skipped || (g.authorityScore !== null && g.authorityScore < GAP_MIN_AS)
   const rows = all ? s.gap : s.gap.filter((g) => !hidden(g))
   const n = s.gap.length - s.gap.filter((g) => !hidden(g)).length
@@ -250,12 +260,12 @@ function Gap({ s, siteId, onImport }: { s: LinksState; siteId: string; onImport:
             <li key={g.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 border-0 border-t border-solid border-vv-line py-2.5 text-[14px] ${hidden(g) ? 'opacity-60' : ''}`}>
               <strong className="min-w-0 flex-[1_1_200px] break-all text-vv-ink phone:basis-full">{g.domain}</strong>
               <span>AS {dash(g.authorityScore)}</span>
-              <span>
-                {dash(g.matches)}
-                {g.matches !== null && g.matchesOf ? ` of ${g.matchesOf}` : ''} matches
+              <span title={g.competitors.map((x) => name(x) ?? x).join(', ')}>
+                {g.matchesOf ? `${g.competitors.length} of ${g.matchesOf} competitors` : 'competitors —'}
+                {g.competitors.length > 0 && <span className="text-vv-body"> ({g.competitors.join(' ')})</span>}
               </span>
-              <span className="text-vv-body" title={g.competitors.map((x) => name(x) ?? x).join(', ')}>
-                {g.competitors.join(' ') || '—'}
+              <span className="text-vv-body" title="The Matches number exactly as exported from Semrush">
+                Semrush matches {dash(g.matches)}
               </span>
               {g.onWave && <span className={`${PILL} ${STATUS.planned.c}`}>On wave {g.onWave}</span>}
               {g.onList && <span className={`${PILL} ${STATUS.live.c}`}>On the list #{g.onList}</span>}
@@ -268,10 +278,42 @@ function Gap({ s, siteId, onImport }: { s: LinksState; siteId: string; onImport:
                 <button type="button" className={BTN_LINK} disabled={w.isPending} onClick={() => w.mutate({ op: 'gap-skip', id: g.id, skipped: !g.skipped })}>
                   {g.skipped ? 'Keep' : 'Skip'}
                 </button>
+                <button type="button" className={`${BTN_LINK} !text-vv-red`} disabled={w.isPending} aria-label={`Remove ${g.domain}`} onClick={() => setAsking({ row: g })}>
+                  Remove
+                </button>
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {pastes.length > 0 && (
+        <details className="text-[14px] text-vv-body">
+          <summary className="cursor-pointer font-semibold">Pastes ({pastes.length})</summary>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {pastes.map((p) => (
+              <li key={p.addedAt} className="flex flex-wrap items-center justify-between gap-2 py-1">
+                <span>
+                  {agencyDateTime(p.addedAt)} · {p.rows.length} row{p.rows.length === 1 ? '' : 's'} first added
+                </span>
+                <button type="button" className={`${BTN_LINK} !text-vv-red`} disabled={w.isPending} onClick={() => setAsking({ paste: p })}>
+                  Remove all from this paste
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {asking && (
+        <ConfirmDialog
+          key={goingRows.map((g) => g.id).join()} // its own popup per question: a late close event of the last one can't shut it
+          open
+          title={goingRows.length === 1 ? `Remove ${goingRows[0].domain}?` : `Remove ${goingRows.length} rows?`}
+          body={`${goingRows.length > 1 ? `${goingRows.slice(0, 12).map((g) => g.domain).join(', ')}${goingRows.length > 12 ? ` and ${goingRows.length - 12} more (hidden rows too)` : ''}. ` : ''}Only Backlink Gap rows go; opportunities made from them stay. Importing the CSV again brings them back.`}
+          confirmLabel="Remove"
+          busy={w.isPending}
+          onCancel={() => setAsking(null)}
+          onConfirm={remove}
+        />
       )}
     </section>
   )

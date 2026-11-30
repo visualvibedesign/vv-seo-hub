@@ -1437,10 +1437,15 @@ export interface GapRow {
   id: string
   domain: string
   authorityScore: number | null
+  /** Semrush "Matches", exactly as exported */
   matches: number | null
+  /** How many competitors were compared (the client's own column left out); null = no competitor columns */
   matchesOf: number | null
+  /** The competitors the domain links to (from their columns) */
   competitors: string[]
   skipped: boolean
+  /** When the row was first added: the same for every row of one paste */
+  addedAt: string
   /** Already on the citation waves (wave number), or null */
   onWave: number | null
   /** Already on the opportunity list (row #), or null */
