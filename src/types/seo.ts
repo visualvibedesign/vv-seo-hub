@@ -863,7 +863,7 @@ export interface MetricsSyncResult {
 
 /** Dry run of a Position Tracking CSV (nothing saved). */
 export interface RankPlan {
-  /** The tracked domain as Semrush writes it, e.g. "*.anassabeauty.com/*" */
+  /** The tracked domain as Semrush writes it, e.g. "*.example.com/*" */
   domain: string
   /** Dates with positions in the file (YYYY-MM-DD), oldest first */
   dates: string[]

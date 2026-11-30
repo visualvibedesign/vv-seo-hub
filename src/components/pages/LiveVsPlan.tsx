@@ -42,7 +42,7 @@ export function LiveVsPlan({ fields }: { fields: FieldCompare[] }) {
           </div>
           <div className="rounded-[14px] bg-vv-lavender-100 px-3 py-2.5 text-[13px]">
             <span className="block text-[11px] font-bold text-vv-purple-ink">PLAN{size(f, f.plan)}</span>
-            {f.plan ? <span className="[overflow-wrap:anywhere]">{f.plan}</span> : <span className="text-vv-muted">—</span>}
+            {f.plan ? <span className="[overflow-wrap:anywhere]">{f.plan}</span> : <span className="text-vv-muted">{f.key === 'keyphrase' && f.live ? 'Not planned yet' : '—'}</span>}
           </div>
         </div>
       ))}

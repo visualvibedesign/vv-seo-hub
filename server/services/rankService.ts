@@ -1,7 +1,7 @@
 // Phase 2c · Semrush Position Tracking CSV (docs/phase-2-plan.md). Rank tracking stays in Semrush (US national); we
 // only import its "Rankings Overview" export, exactly as exported. One row per keyword per date in seo_rank_snapshots
 // (position empty = not in the top 100, never 0). Matched to the client's keywords by keyword key; the rest are listed.
-// Export shape (checked on Anassa's file): a header block ("Report type: position_tracking_rankings_overview",
+// Export shape (checked on a real client's file): a header block ("Report type: position_tracking_rankings_overview",
 // "Period: 20261117 - 20261118"), then Keyword + per domain + date: "<domain>_<YYYYMMDD>" (position),
 // "…_visibility", "…_type", "…_landing", plus "<domain>_difference", Tags, Intents, CPC, Search Volume, KD.
 // Swapped page: the ranking URL isn't the page that owns the keyword (Clusters).

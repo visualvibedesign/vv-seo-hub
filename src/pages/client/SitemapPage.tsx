@@ -310,7 +310,7 @@ function HotspotEditor({ siteId, state, page, onDraft, live, liveFailed }: { sit
         {redirect && <span className="font-semibold text-vv-orange-ink">Saving queues a redirect {current} → {target} (Site plan).</span>}
       </div>
 
-      <LiveNow siteId={siteId} siteUrl={state.siteUrl} page={page} live={live} failed={liveFailed} />
+      <LiveNow siteId={siteId} siteUrl={state.siteUrl} page={page} live={live} failed={liveFailed} action={v.action} onAction={(action) => setV({ ...v, action })} />
 
       <div className="flex flex-col gap-1.5 rounded-[18px] bg-vv-lavender-50 px-4 py-3" aria-label="Google preview">
         <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-vv-body">Google preview</span>
@@ -354,7 +354,7 @@ function HotspotEditor({ siteId, state, page, onDraft, live, liveFailed }: { sit
 }
 
 /** The page as it is on the site, next to what's saved here. Read-only: it never changes the plan. */
-function LiveNow({ siteId, siteUrl, page, live: d, failed }: { siteId: string; siteUrl: string; page: SitePage; live: SiteData | undefined; failed: boolean }) {
+function LiveNow({ siteId, siteUrl, page, live: d, failed, action, onAction }: { siteId: string; siteUrl: string; page: SitePage; live: SiteData | undefined; failed: boolean; action: PageAction | ''; onAction: (a: PageAction) => void }) {
   const l = d?.listAt ? matchPages([page], d.pages, siteUrl).byPlan.get(page.id) : undefined
   const connect = (
     <Link to={`/clients/${siteId}/site`} className="font-semibold text-vv-purple-deep">
@@ -364,39 +364,54 @@ function LiveNow({ siteId, siteUrl, page, live: d, failed }: { siteId: string; s
   const fields = l && d ? comparePage(page, l, siteUrl, d.seoPlugin) : []
   const differs = fields.filter((f) => f.state === 'differs').length
   return (
-    <details className="group rounded-[18px] border border-solid border-vv-line px-4 py-3" open={differs > 0}>
-      <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-[13px] font-bold">
-        Live now
-        {l && <PlanPill state={planState(fields, page)} />}
-        {differs > 0 && <span className="font-normal text-vv-body">{differs} of {fields.length} differ from the plan</span>}
-      </summary>
-      <div className="flex flex-col gap-3 pt-3 text-[13px] text-vv-body">
-        {failed ? (
-          <span className="font-semibold text-vv-red">Couldn’t load what the site sent.</span>
-        ) : !d ? (
-          <Bone className="h-10 w-full rounded-xl" />
-        ) : !d.listAt ? (
-          <span>
-            {d.state === 'connected' ? 'Connected, but the site hasn’t sent its pages yet.' : `Not connected. ${whyNot(d.state)}`} {connect}
+    <>
+      {l && d?.state === 'connected' && action === 'new' && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] bg-vv-orange-100 px-4 py-3 text-[13px] text-vv-orange-ink">
+          <span className="font-semibold">This page is live: mark Keep or Improve?</span>
+          <span className="flex gap-2">
+            {(['keep', 'improve'] as const).map((a) => (
+              <button key={a} type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} onClick={() => onAction(a)}>
+                {ACTION_LABEL[a]}
+              </button>
+            ))}
           </span>
-        ) : (
-          <>
+          <span>Nothing changes until you save.</span>
+        </div>
+      )}
+      <details className="group rounded-[18px] border border-solid border-vv-line px-4 py-3" open={differs > 0}>
+        <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-[13px] font-bold">
+          Live now
+          {l && <PlanPill state={planState(fields, page)} />}
+          {differs > 0 && <span className="font-normal text-vv-body">{differs} of {fields.length} differ from the plan</span>}
+        </summary>
+        <div className="flex flex-col gap-3 pt-3 text-[13px] text-vv-body">
+          {failed ? (
+            <span className="font-semibold text-vv-red">Couldn’t load what the site sent.</span>
+          ) : !d ? (
+            <Bone className="h-10 w-full rounded-xl" />
+          ) : !d.listAt ? (
             <span>
-              Sent {agencyDateTime(d.listAt)} (Manila){l ? ` · ${pathOfUrl(l.url)}` : ''}.{d.state !== 'connected' && ' The site isn’t connected now, so this may be old. '}
-              {d.state !== 'connected' && connect}
+              {d.state === 'connected' ? 'Connected, but the site hasn’t sent its pages yet.' : `Not connected. ${whyNot(d.state)}`} {connect}
             </span>
-            {l ? (
-              <>
-                <LiveVsPlan fields={fields} />
-                <span>H1: — (the site doesn’t send it). Compared with what’s saved here, not with unsaved edits.</span>
-              </>
-            ) : (
-              <span>{d.cut ? 'Not in the pages the site sent (it has more than it sends).' : page.status === 'live' ? 'The plan says it’s live, but no page with this URL is on the site. Check the URL.' : 'Not on the site yet.'}</span>
-            )}
-          </>
-        )}
-      </div>
-    </details>
+          ) : (
+            <>
+              <span>
+                Sent {agencyDateTime(d.listAt)} (Manila){l ? ` · ${pathOfUrl(l.url)}` : ''}.{d.state !== 'connected' && ' The site isn’t connected now, so this may be old. '}
+                {d.state !== 'connected' && connect}
+              </span>
+              {l ? (
+                <>
+                  <LiveVsPlan fields={fields} />
+                  <span>H1: — (the site doesn’t send it). Compared with what’s saved here, not with unsaved edits.</span>
+                </>
+              ) : (
+                <span>{d.cut ? 'Not in the pages the site sent (it has more than it sends).' : page.status === 'live' ? 'The plan says it’s live, but no page with this URL is on the site. Check the URL.' : 'Not on the site yet.'}</span>
+              )}
+            </>
+          )}
+        </div>
+      </details>
+    </>
   )
 }
 
