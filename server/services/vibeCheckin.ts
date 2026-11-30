@@ -1,0 +1,186 @@
+// Vibe SEO check-in body → what SEO Hub keeps. An allow-list: anything not named here is dropped (staff names, ClickUp,
+// admin links, QA details, form entries, Search Console…). Text that looks like a street address is left out.
+// Missing or odd values become null, never 0 and never a guess. Nothing here reads or writes the database.
+import { looksLikeAddress } from '../../src/lib/importRules.js'
+
+export const MAX_PAGES = 400
+const INT_MAX = 2_000_000_000
+
+type Obj = Record<string, unknown>
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+
+/** Plain text: no control characters or broken emoji halves, single spaces, at most `max` characters. */
+function plain(v: unknown, max: number): string | null {
+  if (typeof v !== 'string') return null
+  const t = v.replace(/[\p{Cc}\p{Cf}\p{Surrogate}\p{Noncharacter_Code_Point}]+/gu, ' ').replace(/\s+/g, ' ').trim()
+  return t ? [...t].slice(0, max).join('').trim() : null
+}
+
+function addressIn(t: string): boolean {
+  // Punctuation and URL dashes don't hide one: "45 Oak Avenue, Town" and "/45-oak-avenue/" both count.
+  return [t, ...t.split(/[,;|·•–—:()[\]/\\]+/), t.replace(/[^\p{L}\p{N}.']+/gu, ' ')].some((p) => looksLikeAddress(p))
+}
+
+const text = (v: unknown, max: number): string | null => {
+  const t = plain(v, max)
+  return t && !addressIn(t) ? t : null
+}
+
+const int = (v: unknown, max = INT_MAX): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null)
+const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null)
+const version = (v: unknown): string | null => (typeof v === 'string' && /^[0-9A-Za-z.+-]{1,20}$/.test(v) ? v : null)
+
+/** Unix seconds → ISO, only for a sensible date (2000 up to tomorrow). */
+function when(v: unknown): string | null {
+  const n = int(v, 4_000_000_000)
+  return n !== null && n > 946_684_800 && n < Date.now() / 1000 + 86_400 ? new Date(n * 1000).toISOString() : null
+}
+
+/** [this week, last week]; null when the first number isn't there. */
+function pair(v: unknown, max?: number): [number, number | null] | null {
+  const a = list(v)
+  const now = int(a[0], max)
+  return now === null ? null : [now, int(a[1], max)]
+}
+
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/** host + path, no www, no trailing slash, lower case: how a live page is matched to a planned one. */
+export function urlKey(url: string): string | null {
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+    return `${u.host.replace(/^www\./i, '')}${decode(u.pathname).replace(/\/+$/, '')}${u.search}`.toLowerCase().slice(0, 500)
+  } catch {
+    return null
+  }
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host.toLowerCase().replace(/^www\./, '')
+  } catch {
+    return null
+  }
+}
+
+export type CheckinPage = {
+  wp_id: number
+  url: string
+  url_key: string
+  post_type: string
+  title: string | null
+  seo_title: string | null
+  meta: string | null
+  keyphrase: string | null
+  score: number | null
+  plugin_score: number | null
+  missing_alt: number | null
+  orphan: boolean | null
+  links_in: number | null
+  indexed: boolean | null
+  last_edited: string | null
+  address_hidden: boolean
+}
+
+function page(v: unknown, host: string | null): CheckinPage | null {
+  if (!isObj(v) || v.status !== 'publish') return null // published only
+  const wp = int(v.id, Number.MAX_SAFE_INTEGER)
+  const url = typeof v.url === 'string' && v.url.length <= 500 ? v.url.trim() : ''
+  const key = urlKey(url)
+  if (!wp || !key || hostOf(url) !== host) return null // only this site's own pages
+  if (url.includes('@') || addressIn(decode(url).replace(/[-_+]+/g, ' '))) return null
+  const raw = { title: plain(v.title, 300), seo_title: plain(v.seo_title, 300), meta: plain(v.meta, 600), keyphrase: plain(v.keyphrase, 200) }
+  const hide = (t: string | null) => (t && addressIn(t) ? null : t)
+  return {
+    wp_id: wp,
+    url,
+    url_key: key,
+    post_type: typeof v.type === 'string' && /^[a-z0-9_-]{1,40}$/.test(v.type) ? v.type : 'page',
+    title: hide(raw.title),
+    seo_title: hide(raw.seo_title),
+    meta: hide(raw.meta),
+    keyphrase: hide(raw.keyphrase),
+    score: int(v.score, 100),
+    plugin_score: int(v.plugin_score, 100),
+    missing_alt: int(v.missing_alt),
+    orphan: bool(v.orphan),
+    links_in: int(v.links_in),
+    indexed: bool(v.indexed),
+    last_edited: when(v.modified),
+    address_hidden: Object.values(raw).some((t) => t !== null && addressIn(t)),
+  }
+}
+
+const SUMMARY = ['pages', 'missing_desc', 'missing_kw', 'missing_alt', 'long_title', 'no_image', 'dup_kw', 'orphans', 'stale', 'checklist_done', 'checklist_total'] as const
+
+function summary(v: unknown) {
+  if (!isObj(v)) return null
+  return { score: int(v.score, 100), ...Object.fromEntries(SUMMARY.map((k) => [k, int(v[k])])) }
+}
+
+/** A site path ("/about/"), never a full address with a person's data in the query. */
+const path = (v: unknown) => {
+  const t = plain(v, 200)?.split(/[?#]/)[0] ?? null
+  return t && t.startsWith('/') && !addressIn(decode(t).replace(/[-_+]+/g, ' ')) ? t : null
+}
+
+function weekly(v: unknown) {
+  if (!isObj(v)) return null
+  const care = isObj(v.care_now) ? { done: int(v.care_now.done), total: int(v.care_now.total) } : null
+  return {
+    from: when(v.from),
+    to: when(v.to),
+    visitors: pair(v.visitors),
+    views: pair(v.views),
+    forms: pair(v.forms), // a count only
+    score: pair(v.score, 100),
+    redirects: int(v.redirects),
+    care,
+    top: list(v.top).slice(0, 5).map(list).map((t) => ({ title: text(t[0], 120), views: int(t[1]), path: path(t[2]) })).filter((t) => t.views !== null && (t.title || t.path)),
+    sources: (isObj(v.sources) ? Object.entries(v.sources) : []).slice(0, 4).map(([k, n]) => ({ name: text(k, 60), visits: int(n) })).filter((s) => s.name && !s.name.includes('@') && s.visits !== null),
+    changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
+  }
+}
+
+function qa(v: unknown) {
+  if (!isObj(v)) return null
+  return { scanned_at: when(v.time), pages: int(v.pages), open: int(v.bad), to_check: int(v.warn), checked_off: int(v.done) }
+}
+
+export type CleanCheckin = { site: Obj; pages: CheckinPage[] | null; cut: boolean }
+
+/** `site` = the body's "site" object; `homeUrl` = the site the key belongs to. */
+export function cleanCheckin(site: Obj, homeUrl: string): CleanCheckin {
+  const host = hostOf(homeUrl)
+  const sent = Array.isArray(site.pages) ? site.pages : null
+  const byId = new Map<number, CheckinPage>()
+  for (const p of (sent ?? []).slice(0, MAX_PAGES)) {
+    const c = page(p, host)
+    if (c && !byId.has(c.wp_id)) byId.set(c.wp_id, c)
+  }
+  const pages = [...byId.values()]
+  // A list where nothing could be read isn't "the site has no pages": leave the stored pages alone.
+  const usable = sent !== null && (pages.length > 0 || sent.length === 0)
+  const total = int(site.pages_total)
+  return {
+    site: {
+      vvda: version(site.vvda),
+      vseo: version(site.vseo),
+      seo_plugin: text(site.seo_plugin, 60),
+      summary: summary(site.seo),
+      weekly: weekly(site.weekly),
+      qa: qa(site.qa),
+      dups: Array.isArray(site.dups) ? site.dups.slice(0, 100).filter(isObj).map((d) => ({ keyphrase: text(d.keyphrase, 200), ids: list(d.ids).map((x) => int(x, Number.MAX_SAFE_INTEGER)).filter((x) => x !== null && x > 0).slice(0, 50) })).filter((d) => d.keyphrase && d.ids.length > 1) : null,
+    },
+    pages: usable ? pages : null,
+    cut: sent !== null && (sent.length > MAX_PAGES || site.pages_cut === true || (total !== null && total > sent.length)),
+  }
+}

@@ -7,6 +7,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { loadEnv, type Plugin } from 'vite'
 
+const REWRITES: Record<string, string> = { '/api/health': 'auth/health', '/api/vibe/checkin': 'auth/checkin' }
+
 export function apiDevPlugin(): Plugin {
   return {
     name: 'vv-api-dev',
@@ -23,8 +25,8 @@ export function apiDevPlugin(): Plugin {
         if (!req.url?.startsWith('/api/')) return next()
         const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`)
         try {
-          // Same rewrites as vercel.json (/api/health → /api/auth/health)
-          const routePath = url.pathname === '/api/health' ? 'auth/health' : url.pathname.slice('/api/'.length)
+          // Same rewrites as vercel.json
+          const routePath = REWRITES[url.pathname] ?? url.pathname.slice('/api/'.length)
           const file = findRoute(apiDir, routePath)
           if (!file) return send(res, Response.json({ error: 'Not found' }, { status: 404 }))
 
