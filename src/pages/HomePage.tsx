@@ -3,16 +3,20 @@ import HeaderTools from '../components/layout/HeaderTools'
 import { Bone } from '../components/ui/Loading'
 import StatCard from '../components/ui/StatCard'
 import { useClients } from '../hooks/useClients'
+import { useSiteOverview } from '../hooks/useSiteData'
 import { useTemplates } from '../hooks/useTemplates'
 import { useIndustryLabel } from '../hooks/useIndustries'
 import { GUIDE, GUIDE_STEPS, stepLabel } from '../lib/guide'
+import { agencyDateTime } from '../lib/agencyTime'
 import { needsYouItems, type NeedsYouItem } from '../lib/needsYou'
+import { whyNot } from '../lib/siteConnection'
+import { scoreTone } from '../lib/siteData'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, PILL, siteLabel } from '../lib/ui'
-import type { ClientSummary } from '../types/seo'
+import type { ClientSummary, SiteOverviewRow } from '../types/seo'
 
 // Hub Overview (/), design docs/design/Main.png: every SEO client, where they are in Sam's 10 days, and what
-// needs you next. Not faked: the SEO overview table waits for the Vibe SEO plugin ("Connect the site
-// (coming soon)"), the Templates number counts the generic templates (industry versions are copies of them). Login is the shared team password,
+// needs you next. Not faked: the SEO overview table is what each site's Vibe SEO check-in sent ("—" = not sent), the
+// Templates number counts the generic templates (industry versions are copies of them). Login is the shared team password,
 // so there's no person's name to greet.
 
 const RECENT = 3
@@ -123,8 +127,9 @@ export default function HomePage() {
   )
 }
 
-/** Site numbers from each site's daily Vibe SEO check-in: an empty state until the plugin connects sites. */
+/** Site numbers from each site's daily Vibe SEO check-in. Not connected: the last ones it sent, greyed, or "—". */
 function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: boolean }) {
+  const q = useSiteOverview()
   const cols = ['SEO score', 'Pages', 'No meta', 'No keyphrase', 'No alt', 'Visitors · week']
   return (
     <section className={CARD} aria-labelledby="seo-ov">
@@ -134,11 +139,16 @@ function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: 
         </h2>
         <span className="text-[14px] text-vv-body">From each site’s daily Vibe SEO check-in</span>
       </div>
-      {pending ? (
+      {q.isError && (
+        <p role="alert" className="m-0 text-[14px] font-semibold text-vv-red">
+          Couldn’t load the site numbers. Try again in a moment.
+        </p>
+      )}
+      {pending || q.isPending ? (
         <Bone className="h-24 w-full rounded-xl" />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-[15px]">
+          <table className="w-full min-w-[820px] border-collapse text-left text-[15px]">
             <thead>
               <tr className="bg-vv-lavender-50 text-xs font-bold uppercase tracking-[0.1em] text-vv-body">
                 <th scope="col" className="rounded-l-xl px-4 py-3">
@@ -156,30 +166,48 @@ function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: 
             </thead>
             <tbody>
               {clients.map((c) => (
-                <tr key={c.siteId} className="border-0 border-b border-solid border-vv-line">
-                  <td className="px-4 py-3">
-                    <Link to={`/clients/${c.siteId}`} className="whitespace-nowrap font-semibold text-vv-ink underline">
-                      {c.name}
-                    </Link>
-                  </td>
-                  {cols.map((h) => (
-                    <td key={h} className="px-4 py-3 text-vv-muted">
-                      —
-                    </td>
-                  ))}
-                  <td className="px-4 py-3">
-                    <span className={`${PILL} bg-vv-st-waiting text-vv-st-waiting-ink`}>Not connected</span>
-                  </td>
-                </tr>
+                <SeoRow key={c.siteId} client={c} site={q.data?.get(c.siteId)} failed={q.isError} />
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="m-0 text-[14px] text-vv-body">
-        Connect the site (coming soon). Sites connect through the Vibe SEO plugin, after phase 4; scores then turn green / yellow / red like the hub’s SEO overview.
-      </p>
+      <p className="m-0 text-[14px] text-vv-body">Score: 75 and up green, 50–74 orange, under 50 red. “—” = the site didn’t send it. Connect a site on its Site connection page.</p>
     </section>
+  )
+}
+
+function SeoRow({ client: c, site: s, failed }: { client: ClientSummary; site: SiteOverviewRow | undefined; failed: boolean }) {
+  const on = s?.state === 'connected'
+  const n = (v: number | null | undefined) => (v === null || v === undefined ? <span className="text-vv-muted">—</span> : <span className={on ? '' : 'text-vv-muted'}>{v.toLocaleString('en-US')}</span>)
+  const v = s?.visitors
+  return (
+    <tr className="border-0 border-b border-solid border-vv-line">
+      <td className="px-4 py-3">
+        <Link to={`/clients/${c.siteId}`} className="whitespace-nowrap font-semibold text-vv-ink underline">
+          {c.name}
+        </Link>
+      </td>
+      <td className="px-4 py-3">{s && s.score !== null ? <span className={`${PILL} ${on ? scoreTone(s.score) : 'bg-vv-st-todo text-vv-st-todo-ink'}`}>{s.score}</span> : n(null)}</td>
+      <td className="px-4 py-3 tabular-nums">{n(s?.pages)}</td>
+      <td className="px-4 py-3 tabular-nums">{n(s?.noMeta)}</td>
+      <td className="px-4 py-3 tabular-nums">{n(s?.noKeyphrase)}</td>
+      <td className="px-4 py-3 tabular-nums">{n(s?.noAlt)}</td>
+      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+        {n(v?.now)}
+        {v && v.before !== null && <span className="block text-[12px] text-vv-body">{v.before.toLocaleString('en-US')} the week before</span>}
+      </td>
+      <td className="px-4 py-3">
+        {failed ? (
+          n(null)
+        ) : (
+          <Link to={`/clients/${c.siteId}/site`} className="flex flex-col items-start gap-1 no-underline" title={s && !on ? whyNot(s.state) : undefined}>
+            <span className={`${PILL} ${on ? 'bg-vv-st-done text-vv-st-done-ink' : 'bg-vv-st-waiting text-vv-st-waiting-ink'}`}>{on ? 'Connected' : 'Not connected'}</span>
+            {s?.lastCheckinAt && <span className="whitespace-nowrap text-[12px] text-vv-body">{agencyDateTime(s.lastCheckinAt)}</span>}
+          </Link>
+        )}
+      </td>
+    </tr>
   )
 }
 

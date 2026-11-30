@@ -16,9 +16,9 @@ import type { ClientDetail, SiteConnection } from '../../types/seo'
 
 const STEPS = [
   { t: 'Make a key', d: 'SEO Hub makes a key for this site. It’s shown once, so copy it.' },
-  { t: 'Paste it in WordPress', d: 'Settings › Vibe Admin › Agency › SEO hub. Needs Vibe SEO 1.3.0 or newer.' },
-  { t: 'Add the SEO Hub address', d: 'Same card: the SEO Hub web address.' },
-  { t: 'Save + check in', d: 'Saving sends the first check-in. This page turns green.' },
+  { t: 'Paste it in WordPress', d: 'Settings › Vibe SEO › SEO Hub key. This screen comes with Vibe SEO 1.3.0.' },
+  { t: 'Add the SEO Hub address', d: 'Same screen: SEO Hub address.' },
+  { t: 'Save', d: 'Saving sends the first check-in. This page turns green.' },
 ]
 const INBOUND = ['Every published page’s title, meta, keyphrase + score', 'Missing alt text, orphan pages', 'Form entry + visitor counts', 'QA scan summary', 'What changed this week']
 const OUTBOUND = ['Approved titles + metas', 'Focus keyphrases', 'Redirects', 'Target keyword in the WP pages list']
@@ -118,7 +118,7 @@ function Connection({ client: c, site }: { client: ClientDetail; site: string })
           ) : (
             <p className="m-0 rounded-[14px] bg-vv-lavender-50 p-3.5 text-[13px] text-vv-body">No key.</p>
           )}
-          <p className="m-0 text-[13px] leading-relaxed text-vv-body">One key per site, shown once and stored encrypted. A new key stops the old one right away; paste it in WordPress › Settings › Vibe Admin › Agency › SEO hub.</p>
+          <p className="m-0 text-[13px] leading-relaxed text-vv-body">One key per site, shown once and stored encrypted. A new key stops the old one right away; paste the new one in WordPress › Settings › Vibe SEO › SEO Hub key. It isn’t Vibe Admin’s hub key: that one is shared by every site and stays as it is.</p>
         </Panel>
         <Panel title="What syncs">
           <div className="grid grid-cols-2 gap-3.5 phone:grid-cols-1">

@@ -9,11 +9,14 @@
 //   GET  /api/clients/delete-check?site=<site id>   -> ClientDeleteCheck (counts; nothing deleted)
 //   POST /api/clients/delete  { siteId, name }      -> { filesRemoved, filesLeft } (Archived clients only, exact name typed)
 //   GET  /api/clients/connection?site=<site id>     -> SiteConnection (status; never the key)
+//   GET  /api/clients/site-overview                 -> { sites: SiteOverviewRow[] }  (hub Overview)
+//   GET  /api/clients/site-data?site=<site id>      -> SiteData  (Sitemap "Live now", Site check)
 //   POST /api/clients/connection-key { siteId, version } -> { key, last4 }  (the only time the key is sent)
 //   POST /api/clients/connection-off { siteId, version } -> SiteConnection  (removes the key, keeps the data)
 import { DatabaseError } from '../../server/clients/supabase.js'
 import { checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
 import { addBulk, previewBulk } from '../../server/services/bulkClientService.js'
+import { siteData, siteOverview } from '../../server/services/siteDataService.js'
 import { getSiteConnection, makeSiteKey, removeSiteKey, VibeInputError } from '../../server/services/vibeService.js'
 import { requireSession } from '../../server/utils/auth.js'
 import { SiteUrlError } from '../../server/utils/siteId.js'
@@ -70,6 +73,8 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       return Response.json({ account: await saveAccount(String(body.siteId ?? ''), body.account) })
     }
     if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? ''), NO_STORE)
+    if (method === 'GET' && action === 'site-overview') return Response.json({ sites: await siteOverview() }, NO_STORE)
+    if (method === 'GET' && action === 'site-data') return Response.json(await siteData(params.get('site') ?? ''), NO_STORE)
     if (method === 'POST' && (action === 'connection-key' || action === 'connection-off')) {
       const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; version?: unknown }
       if (typeof body.siteId !== 'string' || !Number.isInteger(body.version)) return Response.json({ error: 'invalid', detail: 'Reload the page and try again.' }, { status: 400 })

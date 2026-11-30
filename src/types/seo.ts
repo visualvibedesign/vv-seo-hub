@@ -700,6 +700,57 @@ export interface SiteConnection {
   log: { id: string; at: string; seen: number | null; added: number; changed: number; gone: number; cut: boolean }[]
 }
 
+/** The hub Overview's SEO row. null = the site didn't say ("—", never 0). */
+export interface SiteOverviewRow {
+  siteId: string
+  state: ConnectionState
+  lastCheckinAt: string | null
+  score: number | null
+  pages: number | null
+  noMeta: number | null
+  noKeyphrase: number | null
+  noAlt: number | null
+  visitors: { now: number; before: number | null } | null
+}
+
+/** A published page as the site last sent it. Texts: null = none / not sent, '' = hidden (looked like an address). */
+export interface LivePage {
+  id: number
+  url: string
+  urlKey: string
+  type: string
+  title: string | null
+  seoTitle: string | null
+  meta: string | null
+  keyphrase: string | null
+  score: number | null
+  pluginScore: number | null
+  /** Images without alt text in the last QA scan; null = not scanned */
+  missingAlt: number | null
+  orphan: boolean | null
+  linksIn: number | null
+  /** false = set to noindex (not Search Console's word on it) */
+  indexed: boolean | null
+  lastEdited: string | null
+}
+
+export interface SiteData {
+  state: ConnectionState
+  lastCheckinAt: string | null
+  /** When the last page list came (null = never) */
+  listAt: string | null
+  /** The site has more pages than it sends */
+  cut: boolean
+  seoPlugin: string | null
+  summary: { score: number | null; pages: number | null; noMeta: number | null; noKeyphrase: number | null; noAlt: number | null; orphans: number | null } | null
+  qa: { scanned_at: string | null; pages: number | null; open: number | null; to_check: number | null; checked_off: number | null } | null
+  dups: { keyphrase: string; ids: number[] }[] | null
+  pages: LivePage[]
+  /** Pages that stopped coming (newest first, at most 50) */
+  gone: { url: string; title: string | null; at: string }[]
+  goneCount: number
+}
+
 export interface ClientDeleteCheck {
   name: string
   archived: boolean

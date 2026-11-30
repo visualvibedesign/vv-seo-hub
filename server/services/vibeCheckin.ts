@@ -2,6 +2,7 @@
 // admin links, QA details, form entries, Search Console…). Text that looks like a street address is left out.
 // Missing or odd values become null, never 0 and never a guess. Nothing here reads or writes the database.
 import { looksLikeAddress } from '../../src/lib/importRules.js'
+import { HIDDEN, urlKey } from '../../src/lib/siteData.js'
 
 export const MAX_PAGES = 400
 const INT_MAX = 2_000_000_000
@@ -52,17 +53,6 @@ const decode = (s: string) => {
   }
 }
 
-/** host + path, no www, no trailing slash, lower case: how a live page is matched to a planned one. */
-export function urlKey(url: string): string | null {
-  try {
-    const u = new URL(url)
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
-    return `${u.host.replace(/^www\./i, '')}${decode(u.pathname).replace(/\/+$/, '')}${u.search}`.toLowerCase().slice(0, 500)
-  } catch {
-    return null
-  }
-}
-
 const hostOf = (url: string) => {
   try {
     return new URL(url).host.toLowerCase().replace(/^www\./, '')
@@ -98,7 +88,8 @@ function page(v: unknown, host: string | null): CheckinPage | null {
   if (!wp || !key || hostOf(url) !== host) return null // only this site's own pages
   if (url.includes('@') || addressIn(decode(url).replace(/[-_+]+/g, ' '))) return null
   const raw = { title: plain(v.title, 300), seo_title: plain(v.seo_title, 300), meta: plain(v.meta, 600), keyphrase: plain(v.keyphrase, 200) }
-  const hide = (t: string | null) => (t && addressIn(t) ? null : t)
+  // Left out, and stored as empty text so a screen can say "hidden" (null = the site has none).
+  const hide = (t: string | null) => (t && addressIn(t) ? HIDDEN : t)
   return {
     wp_id: wp,
     url,

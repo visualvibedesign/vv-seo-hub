@@ -25,16 +25,28 @@ if (!has('--wrong')) {
 }
 
 const time = String(Math.floor(Date.now() / 1000) - (has('--old') ? 660 : 0))
-const page = (id: number, path: string, title: string) => ({ id, url: home + path, status: 'publish', type: 'page', title, seo_title: `${title} | Test`, meta: `About ${title}`, keyphrase: title.toLowerCase(), score: 70 + id, plugin_score: 75, missing_alt: 0, orphan: false, links_in: 2, indexed: true, modified: Math.floor(Date.now() / 1000) - 86_400 })
+const now = Math.floor(Date.now() / 1000)
+const page = (id: number, path: string, title: string, more: Record<string, unknown> = {}) => ({ id, url: home + path, status: 'publish', type: 'page', title, seo_title: `${title} | Test`, meta: `About ${title}`, keyphrase: title.toLowerCase(), score: 70 + id, plugin_score: 75, missing_alt: 0, orphan: false, links_in: 2, indexed: true, modified: now - 86_400, ...more })
 const body = JSON.stringify({
   site: {
     id: siteIdFor(home),
     vvda: '1.38.0',
     vseo: '1.3.0',
     seo_plugin: 'Yoast SEO',
-    seo: { pages: 3, score: 73, missing_desc: 0, missing_kw: 1 },
-    pages: [page(1, '', 'Home'), page(2, 'about/', 'About'), page(7, 'contact/', `Contact ${new Date().toISOString().slice(11, 19)}`)],
-    pages_total: 3,
+    seo: { pages: 7, score: 73, missing_desc: 1, missing_kw: 1, missing_alt: 4, orphans: 1 },
+    weekly: { visitors: [128, 97] },
+    qa: { time: now - 7200, pages: 7, bad: 3, warn: 5, done: 2 },
+    dups: [{ keyphrase: 'service one', ids: [4, 5] }],
+    pages: [
+      page(1, '', 'Home'),
+      page(2, 'about/', 'About', { meta: '', keyphrase: '' }),
+      page(3, 'contact/', 'Contact', { meta: 'Find us at 123 Example Street, Testville.' }), // an address: must show as hidden
+      page(4, 'service-one/', 'Service One', { missing_alt: 4 }),
+      page(5, 'blog/service-one/', 'Service One Guide', { keyphrase: 'service one', type: 'post' }),
+      page(6, 'thank-you/', 'Thank You', { indexed: false, orphan: true, links_in: 0, missing_alt: null }),
+      page(7, 'service-two/', 'Service Two', { seo_title: 'Service Two &amp; More &#8211; Test', score: null }),
+    ],
+    pages_total: 7,
   },
 })
 try {

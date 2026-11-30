@@ -1,0 +1,83 @@
+// What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
+// A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
+import { connectionState } from '../../src/lib/siteConnection.js'
+import type { LivePage, SiteData, SiteOverviewRow } from '../../src/types/seo.js'
+import { db, must, pagedRows } from '../clients/supabase.js'
+import { clientRow } from './clientService.js'
+import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
+
+const COLS = 'client_id, site_id, key_cipher, key_last4, key_version, key_made_at, last_checkin_at, refused_at, refused_reason, vvda_version, vseo_version, seo_plugin, summary, weekly'
+
+type Summary = Record<string, number | null> | null
+type Weekly = { visitors?: [number, number | null] | null } | null
+type DataRow = ConnectionRow & { summary: Summary; weekly: Weekly }
+
+const GONE_SHOWN = 50
+
+const num = (v: unknown): number | null => (typeof v === 'number' ? v : null)
+
+/** The plugin says score 0 for a site with no pages to score: that's "no score", not 0. */
+const scoreOf = (s: Summary) => (s && s.pages !== 0 ? num(s.score) : null)
+
+/** One row per connected (or once connected) client for the hub Overview. */
+export async function siteOverview(): Promise<SiteOverviewRow[]> {
+  const [rowsR, clientsR] = await Promise.all([db().from('seo_sites').select(COLS), db().from('seo_clients').select('id, site_id')])
+  const rows = (must(rowsR, 'Loading the sites') ?? []) as unknown as DataRow[]
+  const sites = new Map((must(clientsR, 'Loading clients') as { id: string; site_id: string }[]).map((c) => [c.id, c.site_id]))
+  return rows.flatMap((s) => {
+    const siteId = sites.get(s.client_id)
+    if (!siteId) return []
+    const facts = connectionFacts(s, siteId)
+    const sum = facts.moved ? null : s.summary
+    const v = facts.moved ? null : s.weekly?.visitors
+    return [
+      {
+        siteId,
+        state: connectionState(facts, Date.now()),
+        lastCheckinAt: facts.lastCheckinAt,
+        score: scoreOf(sum),
+        pages: num(sum?.pages),
+        noMeta: num(sum?.missing_desc),
+        noKeyphrase: num(sum?.missing_kw),
+        noAlt: num(sum?.missing_alt),
+        visitors: Array.isArray(v) && num(v[0]) !== null ? { now: v[0], before: num(v[1]) } : null,
+      },
+    ]
+  })
+}
+
+type PageRow = { wp_id: number; url: string; url_key: string; post_type: string; title: string | null; seo_title: string | null; meta: string | null; keyphrase: string | null; score: number | null; plugin_score: number | null; missing_alt: number | null; orphan: boolean | null; links_in: number | null; indexed: boolean | null; last_edited: string | null }
+
+/** Everything the site last sent about its pages, plus its QA summary and duplicate keyphrases. */
+export async function siteData(siteId: string): Promise<SiteData> {
+  const c = await clientRow(siteId)
+  if (!c) throw new VibeInputError('That client doesn’t exist.')
+  const [rowR, listR, goneR] = await Promise.all([
+    db().from('seo_sites').select(`${COLS}, qa, dups`).eq('client_id', c.id).maybeSingle(),
+    db().from('seo_site_checkins').select('received_at, pages_cut').eq('client_id', c.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),
+    db().from('seo_site_pages').select('url, title, gone_on', { count: 'exact' }).eq('client_id', c.id).not('gone_on', 'is', null).order('gone_on', { ascending: false }).limit(GONE_SHOWN),
+  ])
+  const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
+  const list = (must(listR, 'Loading the check-ins') as { received_at: string; pages_cut: boolean }[])[0] ?? null
+  const gone = (must(goneR, 'Loading the pages') ?? []) as { url: string; title: string | null; gone_on: string }[]
+  const facts = connectionFacts(s, c.site_id)
+  const empty: SiteData = { state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0 }
+  if (!s || facts.moved) return empty
+  const pages: LivePage[] = []
+  if (list)
+    for await (const p of pagedRows<PageRow>((from, to) => db().from('seo_site_pages').select('wp_id, url, url_key, post_type, title, seo_title, meta, keyphrase, score, plugin_score, missing_alt, orphan, links_in, indexed, last_edited').eq('client_id', c.id).is('gone_on', null).order('wp_id').range(from, to), 'Loading the pages'))
+      pages.push({ id: p.wp_id, url: p.url, urlKey: p.url_key, type: p.post_type, title: p.title, seoTitle: p.seo_title, meta: p.meta, keyphrase: p.keyphrase, score: p.score, pluginScore: p.plugin_score, missingAlt: p.missing_alt, orphan: p.orphan, linksIn: p.links_in, indexed: p.indexed, lastEdited: p.last_edited })
+  const sum = s.summary
+  return {
+    ...empty,
+    listAt: list?.received_at ?? null,
+    cut: list?.pages_cut ?? false,
+    seoPlugin: s.seo_plugin,
+    summary: sum && { score: scoreOf(sum), pages: num(sum.pages), noMeta: num(sum.missing_desc), noKeyphrase: num(sum.missing_kw), noAlt: num(sum.missing_alt), orphans: num(sum.orphans) },
+    qa: s.qa,
+    dups: s.dups,
+    pages,
+    gone: gone.map((g) => ({ url: g.url, title: g.title, at: g.gone_on })),
+    goneCount: goneR.count ?? gone.length,
+  }
+}

@@ -39,7 +39,7 @@ const WHY: Record<ConnectionState, string> = {
   locked: 'The stored key can’t be opened any more (VIBE_KEY_SECRET changed). Make a new key.',
   waiting: 'The key is made, but the site hasn’t checked in with it yet.',
   refused: 'The site’s check-in was refused, so it isn’t connected with this key yet.',
-  silent: 'Nothing from the site in 48 hours. Check the SEO hub card in WordPress: its “Last sent” line says why.',
+  silent: 'Nothing from the site in 48 hours. Check WordPress › Settings › Vibe SEO: its “Last sent” line says why.',
   connected: '',
 }
 

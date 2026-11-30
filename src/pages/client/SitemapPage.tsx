@@ -1,23 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import { Bone, Spinner } from '../../components/ui/Loading'
 import Modal from '../../components/ui/Modal'
+import { useSiteData } from '../../hooks/useSiteData'
 import { useBackfillPages, usePages, useSaveHotspots, useSiteStructure, useSkipHotspotDraft } from '../../hooks/usePages'
+import { agencyDateTime } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
+import { whyNot } from '../../lib/siteConnection'
+import { comparePage, matchPages, pathOfUrl, planState, type PlanState } from '../../lib/siteData'
 import { hotspotChecks, inRange, META_RANGE, slugPath, TITLE_RANGE } from '../../lib/hotspots'
 import { ACTION_LABEL, ACTION_TONE, STRUCTURE_LABEL, TYPE_LABEL } from '../../lib/pages'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, FIELD, LABEL, PILL, siteLabel } from '../../lib/ui'
+import { LiveVsPlan, PlanPill } from '../../components/pages/LiveVsPlan'
 import AddPageDialog from '../../components/pages/AddPageDialog'
 import HotspotsDraftDialog from '../../components/pages/HotspotsDraftDialog'
-import type { HotspotDraft, PageAction, PagesState, PageType, SitePage, SiteStructure } from '../../types/seo'
+import type { HotspotDraft, PageAction, PagesState, PageType, SiteData, SitePage, SiteStructure } from '../../types/seo'
 
 // Strategy Builder › Day 5 · Sitemap + hotspots (/clients/{site id}/strategy/pages). Design: docs/design/Pages.png.
 // One page per keyword cluster (the Clusters pages), each with a code (P1…), keep / improve / new and its SEO hotspots:
 // title (50–60), meta description (150–160, ends with a call to action), H1, target URL, with live counters, checks
 // (warnings only) and a Google preview. A live page moved to a new URL queues a redirect (Site plan). "Live now" from
-// the site waits for the Vibe SEO connection. Claude drafts come in step 4; Push to site in phase 5; ClickUp later.
+// the site comes from the Vibe SEO check-in (read-only, it never changes the plan). Claude drafts come in step 4; Push to site in phase 5; ClickUp later.
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError && e.detail ? e.detail : fallback)
 const primaryOf = (p: SitePage) => p.keywords.find((k) => k.role === 'primary')?.keyword ?? null
@@ -31,6 +36,14 @@ export default function SitemapPage() {
   // Pages to start the Claude dialog with (null = closed)
   const [drafting, setDrafting] = useState<string[] | null>(null)
   const s = q.data
+  const live = useSiteData(c.siteId)
+  const match = useMemo(() => (s && live.data?.listAt ? matchPages(s.pages, live.data.pages, c.siteUrl) : null), [s, live.data, c.siteUrl])
+  const stateOf = (p: SitePage): PlanState | null => {
+    if (!match || !live.data) return null
+    const l = match.byPlan.get(p.id)
+    if (l) return planState(comparePage(p, l, c.siteUrl, live.data.seoPlugin), p)
+    return p.status === 'live' && !live.data.cut ? 'notfound' : 'planned'
+  }
   const selectedId = params.get('page') ?? s?.pages[0]?.id ?? null
   const selected = s?.pages.find((p) => p.id === selectedId) ?? s?.pages[0]
   const select = (id: string) => {
@@ -96,8 +109,8 @@ export default function SitemapPage() {
 
       {s && s.pages.length > 0 && selected && (
         <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)] items-start gap-5 [@media(max-width:1100px)]:grid-cols-1">
-          <PageList pages={s.pages} drafts={s.drafts} selectedId={selected.id} onSelect={select} />
-          <HotspotEditor key={`${selected.id}-${selected.hotspotsAt ?? ''}`} siteId={c.siteId} state={s} page={selected} onDraft={() => setDrafting([selected.id])} />
+          <PageList pages={s.pages} drafts={s.drafts} selectedId={selected.id} onSelect={select} stateOf={stateOf} footer={match && match.unplanned.length > 0 ? <Link to={`/clients/${c.siteId}/site-check`} className="font-semibold text-vv-purple-deep">{`${match.unplanned.length} live page${match.unplanned.length === 1 ? ' isn’t' : 's aren’t'} in the plan ›`}</Link> : null} />
+          <HotspotEditor key={`${selected.id}-${selected.hotspotsAt ?? ''}`} siteId={c.siteId} state={s} page={selected} onDraft={() => setDrafting([selected.id])} live={live.data} liveFailed={live.isError} />
         </div>
       )}
 
@@ -132,12 +145,13 @@ function StructurePicker({ siteId, value }: { siteId: string; value: SiteStructu
   )
 }
 
-function PageList({ pages, drafts, selectedId, onSelect }: { pages: SitePage[]; drafts: HotspotDraft[]; selectedId: string; onSelect: (id: string) => void }) {
+function PageList({ pages, drafts, selectedId, onSelect, stateOf, footer }: { pages: SitePage[]; drafts: HotspotDraft[]; selectedId: string; onSelect: (id: string) => void; stateOf: (p: SitePage) => PlanState | null; footer: React.ReactNode }) {
   return (
     <section className={`${CARD} !gap-1 !p-3`} aria-label="Pages">
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {pages.map((p) => {
           const on = p.id === selectedId
+          const st = stateOf(p)
           return (
             <li key={p.id}>
               <button
@@ -150,6 +164,11 @@ function PageList({ pages, drafts, selectedId, onSelect }: { pages: SitePage[]; 
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[15px] font-semibold text-vv-ink">{p.name}</span>
                   <span className="truncate text-[13px] text-vv-body">{primaryOf(p) ?? 'no primary keyword yet'}</span>
+                  {st && (
+                    <span className="mt-1">
+                      <PlanPill state={st} />
+                    </span>
+                  )}
                 </span>
                 <span className="flex flex-none flex-col items-end gap-1">
                   {p.action && <span className={`${PILL} !py-0.5 ${ACTION_TONE[p.action]}`}>{ACTION_LABEL[p.action]}</span>}
@@ -161,6 +180,7 @@ function PageList({ pages, drafts, selectedId, onSelect }: { pages: SitePage[]; 
         })}
       </ul>
       <p className="m-0 px-3 pb-1 pt-2 text-[12px] text-vv-muted">{pages.length} pages · from Clusters (Day 2)</p>
+      {footer && <p className="m-0 px-3 pb-2 text-[13px]">{footer}</p>}
     </section>
   )
 }
@@ -169,7 +189,7 @@ function Counter({ n, range }: { n: number; range: readonly [number, number] }) 
   return <span className={`text-[13px] font-semibold ${inRange(n, range) ? 'text-vv-green-ink' : n ? 'text-vv-orange-ink' : 'text-vv-muted'}`}>{`${n} / ${range[0]}–${range[1]}`}</span>
 }
 
-function HotspotEditor({ siteId, state, page, onDraft }: { siteId: string; state: PagesState; page: SitePage; onDraft: () => void }) {
+function HotspotEditor({ siteId, state, page, onDraft, live, liveFailed }: { siteId: string; state: PagesState; page: SitePage; onDraft: () => void; live: SiteData | undefined; liveFailed: boolean }) {
   const save = useSaveHotspots(siteId)
   const draft = state.drafts.find((d) => d.pageId === page.id) ?? null
   const [v, setV] = useState({
@@ -287,9 +307,10 @@ function HotspotEditor({ siteId, state, page, onDraft }: { siteId: string; state
       </div>
       <div className="flex flex-col gap-1 text-[12px] text-vv-body">
         <span>Current URL: {current ?? 'none (new page)'} · saved as {target || '—'}</span>
-        <span>Live now (from the site): connect the site to see it here (coming soon).</span>
         {redirect && <span className="font-semibold text-vv-orange-ink">Saving queues a redirect {current} → {target} (Site plan).</span>}
       </div>
+
+      <LiveNow siteId={siteId} siteUrl={state.siteUrl} page={page} live={live} failed={liveFailed} />
 
       <div className="flex flex-col gap-1.5 rounded-[18px] bg-vv-lavender-50 px-4 py-3" aria-label="Google preview">
         <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-vv-body">Google preview</span>
@@ -329,6 +350,53 @@ function HotspotEditor({ siteId, state, page, onDraft }: { siteId: string; state
         </span>
       </div>
     </section>
+  )
+}
+
+/** The page as it is on the site, next to what's saved here. Read-only: it never changes the plan. */
+function LiveNow({ siteId, siteUrl, page, live: d, failed }: { siteId: string; siteUrl: string; page: SitePage; live: SiteData | undefined; failed: boolean }) {
+  const l = d?.listAt ? matchPages([page], d.pages, siteUrl).byPlan.get(page.id) : undefined
+  const connect = (
+    <Link to={`/clients/${siteId}/site`} className="font-semibold text-vv-purple-deep">
+      Site connection ›
+    </Link>
+  )
+  const fields = l && d ? comparePage(page, l, siteUrl, d.seoPlugin) : []
+  const differs = fields.filter((f) => f.state === 'differs').length
+  return (
+    <details className="group rounded-[18px] border border-solid border-vv-line px-4 py-3" open={differs > 0}>
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-[13px] font-bold">
+        Live now
+        {l && <PlanPill state={planState(fields, page)} />}
+        {differs > 0 && <span className="font-normal text-vv-body">{differs} of {fields.length} differ from the plan</span>}
+      </summary>
+      <div className="flex flex-col gap-3 pt-3 text-[13px] text-vv-body">
+        {failed ? (
+          <span className="font-semibold text-vv-red">Couldn’t load what the site sent.</span>
+        ) : !d ? (
+          <Bone className="h-10 w-full rounded-xl" />
+        ) : !d.listAt ? (
+          <span>
+            {d.state === 'connected' ? 'Connected, but the site hasn’t sent its pages yet.' : `Not connected. ${whyNot(d.state)}`} {connect}
+          </span>
+        ) : (
+          <>
+            <span>
+              Sent {agencyDateTime(d.listAt)} (Manila){l ? ` · ${pathOfUrl(l.url)}` : ''}.{d.state !== 'connected' && ' The site isn’t connected now, so this may be old. '}
+              {d.state !== 'connected' && connect}
+            </span>
+            {l ? (
+              <>
+                <LiveVsPlan fields={fields} />
+                <span>H1: — (the site doesn’t send it). Compared with what’s saved here, not with unsaved edits.</span>
+              </>
+            ) : (
+              <span>{d.cut ? 'Not in the pages the site sent (it has more than it sends).' : page.status === 'live' ? 'The plan says it’s live, but no page with this URL is on the site. Check the URL.' : 'Not on the site yet.'}</span>
+            )}
+          </>
+        )}
+      </div>
+    </details>
   )
 }
 

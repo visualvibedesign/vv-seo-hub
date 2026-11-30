@@ -136,8 +136,24 @@ async function client(siteId: string) {
 
 const CHANGED = 'The key was changed while this page was open. Reload the page.'
 
-type ConnectionRow = SiteRow & { key_last4: string | null; key_made_at: string | null; last_checkin_at: string | null; refused_at: string | null; refused_reason: Refusal | null; vvda_version: string | null; vseo_version: string | null; seo_plugin: string | null }
+export type ConnectionRow = SiteRow & { key_last4: string | null; key_made_at: string | null; last_checkin_at: string | null; refused_at: string | null; refused_reason: Refusal | null; vvda_version: string | null; vseo_version: string | null; seo_plugin: string | null }
 type LogRow = { id: string; received_at: string; pages_seen: number | null; pages_new: number; pages_changed: number; pages_gone: number; pages_cut: boolean }
+
+/** What the status is worked out from. `siteId` = the client's site id now. */
+export function connectionFacts(s: ConnectionRow | null, siteId: string) {
+  const ready = keySecretReady()
+  return {
+    ready,
+    hasKey: Boolean(s?.key_cipher),
+    moved: Boolean(s && s.site_id !== siteId),
+    opens: !(ready && s?.key_cipher) || decryptSiteKey(s.key_cipher, { clientId: s.client_id, siteId: s.site_id, version: s.key_version }) !== null,
+    version: s?.key_version ?? 0,
+    keyMadeAt: s?.key_made_at ?? null,
+    lastCheckinAt: s?.last_checkin_at ?? null,
+    refusedAt: s?.refused_at ?? null,
+    refusedReason: s?.refused_reason ?? null,
+  }
+}
 
 /** The client's connection for Connect site: never the key or its encrypted form, only its last 4 characters. */
 export async function getSiteConnection(siteId: string): Promise<SiteConnection> {
@@ -148,18 +164,7 @@ export async function getSiteConnection(siteId: string): Promise<SiteConnection>
   ])
   const s = must(rowR, 'Loading the connection') as ConnectionRow | null
   const log = (must(logR, 'Loading the check-in log') ?? []) as LogRow[]
-  const ready = keySecretReady()
-  const facts = {
-    ready,
-    hasKey: Boolean(s?.key_cipher),
-    moved: Boolean(s && s.site_id !== c.site_id),
-    opens: !(ready && s?.key_cipher) || decryptSiteKey(s.key_cipher, { clientId: s.client_id, siteId: s.site_id, version: s.key_version }) !== null,
-    version: s?.key_version ?? 0,
-    keyMadeAt: s?.key_made_at ?? null,
-    lastCheckinAt: s?.last_checkin_at ?? null,
-    refusedAt: s?.refused_at ?? null,
-    refusedReason: s?.refused_reason ?? null,
-  }
+  const facts = connectionFacts(s, c.site_id)
   return {
     ...facts,
     state: connectionState(facts, Date.now()),
