@@ -12,10 +12,26 @@ export function rootDomain(input: string | null | undefined): string | null {
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : null
 }
 
-/** One pasted line → cells (tab first, then comma when there are no tabs; quotes trimmed). */
+/** One pasted line → cells (tabs if there are any, else commas). A separator inside "quotes" stays in its cell ("1,200"). */
 export function cells(line: string): string[] {
-  const parts = line.includes('\t') ? line.split('\t') : line.split(',')
-  return parts.map((c) => c.trim().replace(/^"(.*)"$/, '$1').trim())
+  const sep = line.includes('\t') ? '\t' : ','
+  const out: string[] = []
+  let cur = ''
+  let quoted = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        cur += '"'
+        i++
+      } else quoted = !quoted
+    } else if (ch === sep && !quoted) {
+      out.push(cur.trim())
+      cur = ''
+    } else cur += ch
+  }
+  out.push(cur.trim())
+  return out
 }
 
 /** Sam: "AS 3+ is OK to pursue"; the Backlink Gap hides below this by default. */
