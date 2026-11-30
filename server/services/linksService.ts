@@ -88,7 +88,7 @@ export async function linksState(siteId: string): Promise<LinksState> {
   const gap: GapRow[] = (must(gapR, 'Loading Backlink Gap') as R[])
     .map((r) => ({ id: r.id as string, domain: r.domain as string, authorityScore: r.authority_score as number | null, matches: r.matches as number | null, matchesOf: r.matches_of as number | null, competitors: (r.competitors as string[]) ?? [], skipped: !!r.skipped, onWave: waveOfDomain.get(r.domain as string) ?? null, onList: listOfDomain.get(r.domain as string) ?? null }))
     .sort((a, b) => (b.matches ?? -1) - (a.matches ?? -1) || (b.authorityScore ?? -1) - (a.authorityScore ?? -1) || a.domain.localeCompare(b.domain))
-  const weekAgo = new Date(Date.parse(`${latestToday()}T12:00:00Z`) - 8 * 86_400_000).toISOString().slice(0, 10)
+  const weekAgo = new Date(Date.parse(`${latestToday()}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)
   return {
     clientName: c.name,
     city: c.city,
@@ -115,7 +115,7 @@ export async function pasteCitations(siteId: string, raw: unknown): Promise<Past
   const c = await client(siteId)
   const b = (raw ?? {}) as { text?: unknown; apply?: unknown }
   if (typeof b.text !== 'string' || !b.text.trim()) throw new LinksInputError('Paste the citation list (one directory per line).')
-  const lines = b.text.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = b.text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean)
   if (lines.length > 300) throw new LinksInputError('300 lines at most in one paste.')
   const existing = must(await db().from('seo_citations').select('row_no, domain, name').eq('client_id', c.id), 'Loading citations') as { row_no: number | null; domain: string | null; name: string }[]
   const seen = new Map(existing.filter((e) => e.domain && e.row_no !== null).map((e) => [e.domain!, e.row_no!]))
@@ -132,7 +132,7 @@ export async function pasteCitations(siteId: string, raw: unknown): Promise<Past
     for (const x of cs) {
       if (!domain && !/\s/.test(x) && rootDomain(x)) domain = rootDomain(x)
       else if (/^\d{1,3}\.?$/.test(x) && Number(x.replace('.', '')) <= 500) nums.push(Number(x.replace('.', '')))
-      else if (!verification && VERIFY.test(x) && x.length <= 120) verification = x
+      else if (!verification && (rest.length || domain) && VERIFY.test(x) && x.length <= 40) verification = x
       else rest.push(x)
     }
     // One number = the DA; two = the export's own row # first, then the DA. DA kept exactly as shown (0–100).
@@ -201,7 +201,7 @@ export async function pasteGap(siteId: string, raw: unknown): Promise<PastePlan<
   const c = await client(siteId)
   const b = (raw ?? {}) as { text?: unknown; apply?: unknown }
   if (typeof b.text !== 'string' || !b.text.trim()) throw new LinksInputError('Paste the Backlink Gap rows with their header line.')
-  const lines = b.text.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim())
+  const lines = b.text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim())
   if (lines.length > 2001) throw new LinksInputError('2000 rows at most in one paste.')
   const head = cells(lines[0]).map((h) => h.toLowerCase())
   const col = (re: RegExp) => head.findIndex((h) => re.test(h))
@@ -214,7 +214,7 @@ export async function pasteGap(siteId: string, raw: unknown): Promise<PastePlan<
   const compCols = domCols.filter((x) => x.d !== own).slice(0, 4).map((x, k) => ({ i: x.i, code: `C${k + 1}` }))
   const matchesOf = domCols.length ? Math.min(5, domCols.length) : null
   const num = (v: string | undefined) => {
-    const m = (v ?? '').replace(/,/g, '').match(/^\s*(\d+)/)
+    const m = (v ?? '').replace(/,/g, '').match(/^\s*(\d+)\s*(?:(?:\/|of)\s*\d+)?\s*$/i)
     return m ? Number(m[1]) : null
   }
   const rows: GapIn[] = []
@@ -374,7 +374,7 @@ async function saveSimple(siteId: string, kind: 'premier' | 'sponsorship' | 'ser
 async function removeRow(siteId: string, kind: string, raw: unknown): Promise<LinksState> {
   const c = await client(siteId)
   const id = String(((raw ?? {}) as R).id ?? '')
-  if (!BUILD[kind]) throw new LinksInputError('Pick what to remove.')
+  if (!Object.hasOwn(BUILD, kind)) throw new LinksInputError('Pick what to remove.')
   if (!UUID.test(id)) throw new LinksInputError(`Pick a ${BUILD[kind].label} to remove.`)
   must(await db().from(BUILD[kind].table).delete().eq('client_id', c.id).eq('id', id), `Removing the ${BUILD[kind].label}`)
   return linksState(siteId)
