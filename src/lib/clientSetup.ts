@@ -187,7 +187,7 @@ export const TAB_COMING: Record<string, string> = {
   gbp: 'Who’s in the map pack per service, the Whitespark top map factors and the public business details (private address never stored).',
   'gbp-care': 'Products (one per service page), the review email + tracker and a 13-week post calendar.',
   links: 'Citations in 3 waves (BrightLocal), Backlink Gap, local + premier links, and Sam’s Day 9 opportunity list.',
-  site: 'Connect the site (coming soon): the per-site SEO Hub key, last check-in, push preview and the work log. Comes with the Vibe SEO plugin.',
+  site: 'The per-site SEO Hub key, the last check-in and the check-in log (Vibe SEO plugin).',
   notes: 'Quick links to the client’s tools and the rules and decisions the team needs to remember.',
   conversions: 'Conversion insights (calls, forms, Clarity). Moves over from the agency hub later.',
   templates: 'One template per step of Sam’s 10 days (keyword research, 3×3 matrix, clusters, SEO hotspots, GBP posts, review email, citation waves). Set up once, applied to every new client.',

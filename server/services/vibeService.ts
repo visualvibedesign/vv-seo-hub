@@ -8,15 +8,18 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { db, must } from '../clients/supabase.js'
 import { siteIdFor } from '../utils/siteId.js'
-import { decryptSiteKey, encryptSiteKey, newSiteKey, VibeConfigError } from '../utils/vibeKey.js'
+import { decryptSiteKey, encryptSiteKey, keySecretReady, newSiteKey, VibeConfigError } from '../utils/vibeKey.js'
 import { cleanCheckin } from './vibeCheckin.js'
 import { clientRow } from './clientService.js'
+import { connectionState } from '../../src/lib/siteConnection.js'
+import type { SiteConnection } from '../../src/types/seo.js'
 
 export class VibeInputError extends Error {}
 
 export const MAX_BODY = 1_000_000
 const WINDOW_S = 600
 const NOTE_EVERY_MS = 60_000
+const LOG_ROWS = 14
 const DUMMY_KEY = randomBytes(32).toString('base64url')
 
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -131,13 +134,55 @@ async function client(siteId: string) {
   return c
 }
 
-/** Makes (or replaces) the client's key. The key is returned this once and only its encrypted form is kept. */
-export async function makeSiteKey(siteId: string): Promise<{ key: string; last4: string }> {
+const CHANGED = 'The key was changed while this page was open. Reload the page.'
+
+type ConnectionRow = SiteRow & { key_last4: string | null; key_made_at: string | null; last_checkin_at: string | null; refused_at: string | null; refused_reason: Refusal | null; vvda_version: string | null; vseo_version: string | null; seo_plugin: string | null }
+type LogRow = { id: string; received_at: string; pages_seen: number | null; pages_new: number; pages_changed: number; pages_gone: number; pages_cut: boolean }
+
+/** The client's connection for Connect site: never the key or its encrypted form, only its last 4 characters. */
+export async function getSiteConnection(siteId: string): Promise<SiteConnection> {
+  const c = await client(siteId)
+  const [rowR, logR] = await Promise.all([
+    db().from('seo_sites').select('client_id, site_id, key_cipher, key_last4, key_version, key_made_at, last_checkin_at, refused_at, refused_reason, vvda_version, vseo_version, seo_plugin').eq('client_id', c.id).maybeSingle(),
+    db().from('seo_site_checkins').select('id, received_at, pages_seen, pages_new, pages_changed, pages_gone, pages_cut').eq('client_id', c.id).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(LOG_ROWS),
+  ])
+  const s = must(rowR, 'Loading the connection') as ConnectionRow | null
+  const log = (must(logR, 'Loading the check-in log') ?? []) as LogRow[]
+  const ready = keySecretReady()
+  const facts = {
+    ready,
+    hasKey: Boolean(s?.key_cipher),
+    moved: Boolean(s && s.site_id !== c.site_id),
+    opens: !(ready && s?.key_cipher) || decryptSiteKey(s.key_cipher, { clientId: s.client_id, siteId: s.site_id, version: s.key_version }) !== null,
+    version: s?.key_version ?? 0,
+    keyMadeAt: s?.key_made_at ?? null,
+    lastCheckinAt: s?.last_checkin_at ?? null,
+    refusedAt: s?.refused_at ?? null,
+    refusedReason: s?.refused_reason ?? null,
+  }
+  return {
+    ...facts,
+    state: connectionState(facts, Date.now()),
+    last4: s?.key_last4 ?? null,
+    vibeSeo: s?.vseo_version ?? null,
+    vibeAdmin: s?.vvda_version ?? null,
+    seoPlugin: s?.seo_plugin ?? null,
+    log: log.map((l) => ({ id: l.id, at: l.received_at, seen: l.pages_seen, added: l.pages_new, changed: l.pages_changed, gone: l.pages_gone, cut: l.pages_cut })),
+  }
+}
+
+/**
+ * Makes (or replaces) the client's key. The key is returned this once and only its encrypted form is kept.
+ * `seen` = the key version the page showed: if someone changed the key since, nothing is replaced.
+ */
+export async function makeSiteKey(siteId: string, seen?: number): Promise<{ key: string; last4: string }> {
   const c = await client(siteId)
   const old = must(await db().from('seo_sites').select('client_id, site_id, key_cipher, key_version').eq('client_id', c.id).maybeSingle(), 'Loading the site') as SiteRow | null
   const key = newSiteKey()
+  if (seen !== undefined && seen !== (old?.key_version ?? 0)) throw new VibeInputError(CHANGED)
   const ver = (old?.key_version ?? 0) + 1
-  const row = { site_id: c.site_id, key_cipher: encryptSiteKey(key, { clientId: c.id, siteId: c.site_id, version: ver }), key_last4: key.slice(-4), key_version: ver, key_made_at: new Date().toISOString(), refused_at: null, refused_reason: null }
+  const row = { site_id: c.site_id, key_cipher: encryptSiteKey(key, { clientId: c.id, siteId: c.site_id, version: ver }), key_last4: key.slice(-4), key_version: ver, key_made_at: 'now', refused_at: null, refused_reason: null }
+  // key_made_at 'now' = the database's clock, the same one that stamps last_checkin_at.
   // Two people at once: only one key is saved, the other is told to look again (their key would never work).
   const res = old ? await db().from('seo_sites').update(row).eq('client_id', c.id).eq('key_version', old.key_version).select('client_id') : await db().from('seo_sites').insert({ client_id: c.id, ...row }).select('client_id')
   if (res.error && res.error.code === '23505') throw new VibeInputError('A key was just made for this site. Reload the page.')
@@ -146,7 +191,10 @@ export async function makeSiteKey(siteId: string): Promise<{ key: string; last4:
 }
 
 /** Removes the key (check-ins stop working right away). What was received stays. */
-export async function removeSiteKey(siteId: string): Promise<void> {
+export async function removeSiteKey(siteId: string, seen?: number): Promise<void> {
   const c = await client(siteId)
-  must(await db().from('seo_sites').update({ key_cipher: null, key_last4: null }).eq('client_id', c.id), 'Removing the key')
+  let q = db().from('seo_sites').update({ key_cipher: null, key_last4: null, refused_at: null, refused_reason: null }).eq('client_id', c.id)
+  if (seen !== undefined) q = q.eq('key_version', seen)
+  const done = must(await q.select('client_id'), 'Removing the key') as unknown[]
+  if (seen !== undefined && !done.length) throw new VibeInputError(CHANGED)
 }

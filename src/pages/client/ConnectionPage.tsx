@@ -1,19 +1,30 @@
+import { useEffect, useRef, useState } from 'react'
 import { useClientContext } from '../../components/layout/ClientLayout'
-import { PageHead, Panel, Soon } from '../../components/overview/OverviewParts'
-import { BTN_LIME, CARD, PILL, siteLabel } from '../../lib/ui'
+import { LilacTable, PageHead, Panel, Soon } from '../../components/overview/OverviewParts'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
+import { Bone, Spinner } from '../../components/ui/Loading'
+import { useConnection, useDisconnect, useMakeKey } from '../../hooks/useConnection'
+import { agencyDateTime } from '../../lib/agencyTime'
+import { ApiError } from '../../lib/api'
+import { logText, openRefusal, whyNot } from '../../lib/siteConnection'
+import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL, PILL_DONE, siteLabel } from '../../lib/ui'
+import type { ClientDetail, SiteConnection } from '../../types/seo'
 
-// Client Overview › Site connection (/clients/{site id}/site): the Vibe SEO plugin's daily check-in, the per-site
-// SEO Hub key and the work log. Design: docs/design/overview/Connection.dc.html. The plugin connection is built after
-// SEO Hub phases 1–4 (Angel, Nov 26): this is the "not connected" shell. No key is made here yet.
+// Client Overview › Site connection (/clients/{site id}/site): the per-site SEO Hub key (shown once), whether the Vibe
+// SEO plugin is checking in, and the check-in log. Design: docs/design/overview/Connection.dc.html. "Ask for a
+// check-in" and the work log come with pushes (later).
 
 const STEPS = [
   { t: 'Make a key', d: 'SEO Hub makes a key for this site. It’s shown once, so copy it.' },
-  { t: 'Paste it in WordPress', d: 'Vibe SEO › Settings › SEO Hub key.' },
-  { t: 'Add the SEO Hub address', d: 'Same screen: the SEO Hub web address.' },
+  { t: 'Paste it in WordPress', d: 'Settings › Vibe Admin › Agency › SEO hub. Needs Vibe SEO 1.3.0 or newer.' },
+  { t: 'Add the SEO Hub address', d: 'Same card: the SEO Hub web address.' },
   { t: 'Save + check in', d: 'Saving sends the first check-in. This page turns green.' },
 ]
-const INBOUND = ['Every page’s title, meta, keyphrase + score', 'Missing alt text, orphan pages', 'Form entries + visitors', 'QA scan summary', 'What changed this week']
+const INBOUND = ['Every published page’s title, meta, keyphrase + score', 'Missing alt text, orphan pages', 'Form entry + visitor counts', 'QA scan summary', 'What changed this week']
 const OUTBOUND = ['Approved titles + metas', 'Focus keyphrases', 'Redirects', 'Target keyword in the WP pages list']
+
+const when = (iso: string) => `${agencyDateTime(iso)} (Manila)`
+const message = (e: unknown, fallback: string) => (e instanceof ApiError && e.detail ? e.detail : fallback)
 
 export default function ConnectionPage() {
   const c = useClientContext()
@@ -21,36 +32,93 @@ export default function ConnectionPage() {
   return (
     <>
       <PageHead lead="Site connection," accent="via Vibe SEO." sub={`The plugin on ${site} checks in once a day. Nothing is pushed to the site without your OK.`} />
+      {/* A new client starts clean: a key just made for another client can't stay on screen. */}
+      <Connection key={c.siteId} client={c} site={site} />
+    </>
+  )
+}
 
-      <section className={`${CARD} !gap-4 !rounded-[24px] !border-dashed !border-vv-lavender !p-6 phone:!p-5`} aria-labelledby="cn-h">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={`${PILL} bg-vv-pink-100 text-vv-pink-ink`}>Not connected</span>
-          <span className="text-[13px] text-vv-body">No check-in yet</span>
-        </div>
-        <h2 id="cn-h" className="m-0 font-display text-[26px] font-semibold leading-tight">
-          Connect {site} in 4 steps
-        </h2>
-        <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 p-0">
-          {STEPS.map((s, i) => (
-            <li key={s.t} className="flex flex-col gap-1.5 rounded-[18px] bg-vv-lavender-50 p-4">
-              <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-vv-purple font-bold text-white">{i + 1}</span>
-              <strong>{s.t}</strong>
-              <span className="text-[13px] leading-normal text-vv-body">{s.d}</span>
-            </li>
-          ))}
-        </ol>
-        <span className="flex flex-wrap items-center gap-3">
-          <button type="button" className={BTN_LIME} disabled>
-            Generate SEO Hub key
-          </button>
-          <Soon>Comes with the Vibe SEO plugin, after phases 1–4</Soon>
-        </span>
+function Connection({ client: c, site }: { client: ClientDetail; site: string }) {
+  const q = useConnection(c.siteId)
+  const make = useMakeKey(c.siteId)
+  const off = useDisconnect(c.siteId)
+  const [newKey, setNewKey] = useState<string | null>(null)
+  const [askNew, setAskNew] = useState(false)
+  const [askOff, setAskOff] = useState(false)
+
+  if (q.isPending) return <Bone className="h-[220px] w-full rounded-[24px]" />
+  if (!q.data)
+    return (
+      <section className={`${CARD} items-start`}>
+        <p role="alert" className="m-0 text-[14px] font-semibold text-vv-red">
+          {message(q.error, 'Couldn’t load the connection.')}
+        </p>
+        <button type="button" className={BTN_GHOST} onClick={() => void q.refetch()}>
+          Try again
+        </button>
       </section>
+    )
+  const s = q.data
+  const busy = make.isPending || off.isPending
+  const makeKey = () => {
+    off.reset()
+    setNewKey(null)
+    make.mutate(s.version, {
+      onSuccess: (r) => setNewKey(r.key),
+      onSettled: () => setAskNew(false),
+    })
+  }
+  const disconnect = () => {
+    make.reset()
+    off.mutate(s.version, { onSuccess: () => setNewKey(null), onSettled: () => setAskOff(false) })
+  }
+  const error = make.error ? message(make.error, 'Couldn’t make a key. Try again.') : off.error ? message(off.error, 'Couldn’t disconnect. Try again.') : ''
+
+  return (
+    <>
+      {newKey && (
+        <NewKey
+          key={newKey}
+          value={newKey}
+          site={site}
+          onDone={() => {
+            setNewKey(null)
+            make.reset()
+          }}
+        />
+      )}
+      {error && (
+        <p role="alert" className="m-0 rounded-[14px] border border-solid border-vv-error-line px-4 py-3 text-[14px] font-semibold text-vv-red">
+          {error}
+        </p>
+      )}
+      <Status s={s} client={c} site={site} busy={busy} making={make.isPending} onMake={makeKey} />
 
       <div className="grid grid-cols-2 items-start gap-4 [@media(max-width:1000px)]:grid-cols-1">
         <Panel title="Connection key">
-          <p className="m-0 rounded-[14px] bg-vv-lavender-50 p-3.5 text-[13px] text-vv-body">No key yet.</p>
-          <p className="m-0 text-[13px] leading-relaxed text-vv-body">One key per site, shown once and stored safely (never shown again). A new key stops the old one right away.</p>
+          {s.hasKey ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-vv-lavender-50 p-3.5">
+              <div className="min-w-0">
+                <div className="font-mono text-[15px] tracking-[2px]">
+                  <span aria-hidden="true">••••••••••••</span>
+                  <span className="sr-only">Key ending in </span>
+                  {s.last4}
+                </div>
+                {s.keyMadeAt && <div className="text-[12px] text-vv-body">Made {when(s.keyMadeAt)} · never shown again</div>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={`${BTN_GHOST} min-h-11 px-4 text-[13px]`} disabled={busy || !s.ready} onClick={() => setAskNew(true)}>
+                  Make a new key
+                </button>
+                <button type="button" className="inline-flex min-h-11 items-center rounded-full border border-solid border-vv-error-line bg-vv-surface px-4 text-[13px] font-semibold text-vv-red disabled:opacity-60" disabled={busy} onClick={() => setAskOff(true)}>
+                  Disconnect
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="m-0 rounded-[14px] bg-vv-lavender-50 p-3.5 text-[13px] text-vv-body">No key.</p>
+          )}
+          <p className="m-0 text-[13px] leading-relaxed text-vv-body">One key per site, shown once and stored encrypted. A new key stops the old one right away; paste it in WordPress › Settings › Vibe Admin › Agency › SEO hub.</p>
         </Panel>
         <Panel title="What syncs">
           <div className="grid grid-cols-2 gap-3.5 phone:grid-cols-1">
@@ -75,13 +143,180 @@ export default function ConnectionPage() {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1000px)]:grid-cols-1">
-        <Panel title="Check-in log">
-          <p className="m-0 text-[13px] text-vv-body">No check-ins yet. Each daily check-in is listed here: when, the result, pages seen and what changed on the site.</p>
-        </Panel>
+        {s.log.length ? (
+          <Panel title="Check-in log" sub="The latest 14, Manila time" flush>
+            <LilacTable
+              minWidth={480}
+              head={['When', 'Result', 'Pages', 'What changed on the site']}
+              rows={s.log.map((l) => [
+                <span key="w" className="whitespace-nowrap">
+                  {agencyDateTime(l.at)}
+                </span>,
+                <span key="r" className={PILL_DONE}>
+                  OK
+                </span>,
+                l.seen ?? '—',
+                logText(l),
+              ])}
+            />
+          </Panel>
+        ) : (
+          <Panel title="Check-in log">
+            <p className="m-0 text-[13px] text-vv-body">No check-ins yet. Each one is listed here: when, pages seen and what changed on the site.</p>
+          </Panel>
+        )}
         <Panel title="Work log" right={<Soon>Later</Soon>}>
           <p className="m-0 text-[13px] leading-relaxed text-vv-body">Every title, meta or keyphrase pushed from SEO Hub shows here: before → after, who and when. Pushes wait for your confirm first.</p>
         </Panel>
       </div>
+
+      <ConfirmDialog
+        open={askNew}
+        title="Make a new key?"
+        body={`The current key (ending in ${s.last4 ?? '—'}) stops working right away. ${site} can’t check in until the new key is pasted in WordPress.`}
+        confirmLabel="Make a new key"
+        cancelLabel="Keep this key"
+        busy={make.isPending}
+        onConfirm={makeKey}
+        onCancel={() => setAskNew(false)}
+      />
+      <ConfirmDialog
+        open={askOff}
+        title={`Disconnect ${site}?`}
+        body="Its key is removed and check-ins stop right away. Everything the site already sent stays. To connect again, make a new key."
+        confirmLabel="Disconnect"
+        cancelLabel="Keep it"
+        busy={off.isPending}
+        onConfirm={disconnect}
+        onCancel={() => setAskOff(false)}
+      />
     </>
+  )
+}
+
+function Status({ s, client: c, site, busy, making, onMake }: { s: SiteConnection; client: ClientDetail; site: string; busy: boolean; making: boolean; onMake: () => void }) {
+  const on = s.state === 'connected'
+  const refusal = openRefusal(s)
+  const last = s.lastCheckinAt ? `Last check-in ${when(s.lastCheckinAt)}` : 'No check-in yet'
+  const openSite = (
+    <a href={c.siteUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} min-h-11 px-[18px] text-[13px]`}>
+      Open site ↗
+    </a>
+  )
+  const refused = refusal && (
+    <p className="m-0 text-[13px] font-semibold text-vv-orange-ink">
+      A check-in was refused on {when(refusal.at)}: {refusal.why}.{on && ' The site itself is still connected.'}
+    </p>
+  )
+  if (on)
+    return (
+      <section className="flex flex-col gap-3.5 rounded-[24px] bg-vv-green-100 px-6 py-[22px] phone:p-5" aria-label="Connection status">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 items-center gap-4" role="status">
+            <span className="flex h-[52px] w-[52px] flex-none items-center justify-center rounded-full bg-vv-surface" aria-hidden="true">
+              <span className="h-[18px] w-[18px] rounded-full bg-vv-green" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="m-0 font-display text-[28px] font-semibold leading-tight">Connected</h2>
+              <div className="text-[13px] text-vv-body">{last}</div>
+            </div>
+          </div>
+          {openSite}
+        </div>
+        <Versions s={s} />
+        {refused}
+      </section>
+    )
+  return (
+    <section className={`${CARD} !gap-4 !rounded-[24px] !border-dashed !border-vv-lavender !p-6 phone:!p-5`} aria-label="Connection status">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3" role="status">
+          <span className={`${PILL} bg-vv-pink-100 text-vv-pink-ink`}>Not connected</span>
+          <span className="text-[13px] text-vv-body">{last}</span>
+        </div>
+        {openSite}
+      </div>
+      <p className="m-0 text-[15px] font-semibold">{whyNot(s.state)}</p>
+      {refused}
+      {s.lastCheckinAt && <Versions s={s} />}
+      {s.state !== 'silent' && s.state !== 'setup' && (
+        <>
+          <h2 className="m-0 font-display text-[26px] font-semibold leading-tight [overflow-wrap:anywhere]">Connect {site} in 4 steps</h2>
+          <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 p-0">
+            {STEPS.map((x, i) => (
+              <li key={x.t} className="flex flex-col gap-1.5 rounded-[18px] bg-vv-lavender-50 p-4">
+                <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-vv-purple font-bold text-white" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <strong>{x.t}</strong>
+                <span className="text-[13px] leading-normal text-vv-body">{x.d}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {!s.hasKey && (
+        <button type="button" className={`${BTN_LIME} self-start`} disabled={busy || !s.ready} onClick={onMake}>
+          {making && <Spinner />}
+          Generate SEO Hub key
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** What the last check-in said the site runs. "—" = it didn't say. */
+function Versions({ s }: { s: SiteConnection }) {
+  const items: [string, string | null][] = [
+    ['Vibe SEO', s.vibeSeo],
+    ['Vibe Admin', s.vibeAdmin],
+    ['SEO plugin', s.seoPlugin],
+  ]
+  return (
+    <dl className="m-0 flex flex-wrap gap-2">
+      {items.map(([k, v]) => (
+        <div key={k} className="flex items-baseline gap-1.5 rounded-full border border-solid border-vv-line bg-vv-surface px-3.5 py-1.5 text-[13px]">
+          <dt className="text-vv-body">{k}</dt>
+          <dd className="m-0 font-bold">{v ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** The key, this once. It's only in this page's memory: leaving or Done removes it. */
+function NewKey({ value, site, onDone }: { value: string; site: string; onDone: () => void }) {
+  const box = useRef<HTMLInputElement>(null)
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('')
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true })
+    box.current?.scrollIntoView({ block: 'center' })
+  }, [])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied('yes')
+    } catch {
+      box.current?.select()
+      setCopied('no')
+    }
+  }
+  return (
+    <section className={`${CARD} !gap-3 !rounded-[24px] !border-2 !border-vv-purple !p-6 phone:!p-5`} aria-label="Your new key">
+      <h2 className="m-0 font-display text-[24px] font-semibold leading-tight [overflow-wrap:anywhere]">Copy the key for {site} now</h2>
+      <p className="m-0 text-[14px] text-vv-body">It’s shown only this once. If you lose it, make a new one.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <input ref={box} readOnly value={value} aria-label="SEO Hub key" autoComplete="off" spellCheck={false} onFocus={(e) => e.target.select()} className={`${FIELD} min-w-0 flex-[1_1_280px] !font-mono !text-[14px]`} />
+        <button type="button" className={BTN_LIME} onClick={() => void copy()}>
+          {copied === 'yes' ? 'Copied ✓' : 'Copy'}
+        </button>
+        <button type="button" className={BTN_GHOST} onClick={onDone}>
+          Done, hide it
+        </button>
+      </div>
+      <p role="status" className="m-0 min-h-[18px] text-[13px] text-vv-body">
+        {copied === 'yes' ? 'Copied. Paste it in WordPress, then press Done.' : copied === 'no' ? 'The browser blocked Copy. The key is selected: press Ctrl+C.' : ''}
+      </p>
+    </section>
   )
 }

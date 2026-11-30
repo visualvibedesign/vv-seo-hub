@@ -675,6 +675,31 @@ export interface AiUsage {
 }
 
 /** What deleting a client would remove (Client setup › Delete client; nothing deleted). */
+// ---- Connect site (Vibe SEO check-ins, migration 0025) --------------------------------------------------------
+
+export type ConnectionState = 'setup' | 'no_key' | 'disconnected' | 'moved' | 'locked' | 'waiting' | 'refused' | 'connected' | 'silent'
+
+export interface SiteConnection {
+  state: ConnectionState
+  /** VIBE_KEY_SECRET is set up on the server. */
+  ready: boolean
+  hasKey: boolean
+  /** The client's URL changed after the key was made. */
+  moved: boolean
+  /** The stored key can still be opened. */
+  opens: boolean
+  version: number
+  last4: string | null
+  keyMadeAt: string | null
+  lastCheckinAt: string | null
+  refusedAt: string | null
+  refusedReason: 'wrong_key' | 'bad_time' | 'bad_body' | null
+  vibeSeo: string | null
+  vibeAdmin: string | null
+  seoPlugin: string | null
+  log: { id: string; at: string; seen: number | null; added: number; changed: number; gone: number; cut: boolean }[]
+}
+
 export interface ClientDeleteCheck {
   name: string
   archived: boolean

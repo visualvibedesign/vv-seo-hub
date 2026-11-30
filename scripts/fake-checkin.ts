@@ -1,0 +1,49 @@
+// Sends one fake Vibe SEO check-in to the local dev server, signed like the plugin does, to test Connect site.
+//   node scripts/fake-checkin.ts https://the-test-site.example.com          a good check-in
+//   node scripts/fake-checkin.ts https://the-test-site.example.com --old    11 minutes old (refused: time)
+//   node scripts/fake-checkin.ts https://the-test-site.example.com --wrong  a wrong key (refused: wrong key)
+// It asks for the key (paste it; it isn't saved or printed). Only a test site (….example.com) and only localhost.
+import { createHmac } from 'node:crypto'
+import { createInterface } from 'node:readline/promises'
+import { siteIdFor } from '../server/utils/siteId.ts'
+
+const site = process.argv[2] ?? ''
+const has = (flag: string) => process.argv.includes(flag)
+const port = process.argv.find((a) => /^--port=\d+$/.test(a))?.slice(7) ?? '5173'
+if (!URL.canParse(site) || !/(^|\.)example\.com$/.test(new URL(site).hostname)) {
+  console.log('Give a test site: node scripts/fake-checkin.ts https://something.example.com')
+  process.exit(1)
+}
+const home = `${site.replace(/\/+$/, '')}/`
+
+let key = 'vvsh_not-the-key'
+if (!has('--wrong')) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  key = (await rl.question('Paste the SEO Hub key: ')).trim()
+  rl.close()
+  console.clear() // the pasted key doesn't stay on screen
+}
+
+const time = String(Math.floor(Date.now() / 1000) - (has('--old') ? 660 : 0))
+const page = (id: number, path: string, title: string) => ({ id, url: home + path, status: 'publish', type: 'page', title, seo_title: `${title} | Test`, meta: `About ${title}`, keyphrase: title.toLowerCase(), score: 70 + id, plugin_score: 75, missing_alt: 0, orphan: false, links_in: 2, indexed: true, modified: Math.floor(Date.now() / 1000) - 86_400 })
+const body = JSON.stringify({
+  site: {
+    id: siteIdFor(home),
+    vvda: '1.38.0',
+    vseo: '1.3.0',
+    seo_plugin: 'Yoast SEO',
+    seo: { pages: 3, score: 73, missing_desc: 0, missing_kw: 1 },
+    pages: [page(1, '', 'Home'), page(2, 'about/', 'About'), page(7, 'contact/', `Contact ${new Date().toISOString().slice(11, 19)}`)],
+    pages_total: 3,
+  },
+})
+try {
+  const res = await fetch(`http://localhost:${port}/api/vibe/checkin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Vibe-Site': home, 'X-Vibe-Time': time, 'X-Vibe-Signature': `sha256=${createHmac('sha256', key).update(`${time}.${body}`).digest('hex')}` },
+    body,
+  })
+  console.log(res.status === 200 ? 'Saved (200).' : `Refused (${res.status}).`, await res.text())
+} catch {
+  console.log(`Nothing answers on localhost:${port}. Is npm run dev running?`)
+}

@@ -12,6 +12,16 @@ function secret(): Buffer {
   return key
 }
 
+/** Is VIBE_KEY_SECRET set up? (Never says what it is.) */
+export function keySecretReady(): boolean {
+  try {
+    secret()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** A new key: "vvsh_" + 32 random bytes. */
 export const newSiteKey = () => `vvsh_${randomBytes(32).toString('base64url')}`
 
