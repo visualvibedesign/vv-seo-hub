@@ -8,6 +8,7 @@ import { useClient, useSaveClient } from '../hooks/useClients'
 import { ApiError } from '../lib/api'
 import { domainName } from '../lib/autofillRules'
 import { IndustrySelect } from '../components/client/IndustryPicker'
+import StagingSite from '../components/client/StagingSite'
 import DeleteClient from '../components/client/DeleteClient'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientDetail, ClientStatus } from '../types/seo'
@@ -29,6 +30,7 @@ export default function ClientFormPage() {
       </div>
     )
   if (q.isError || !q.data) return <p className="m-0 text-[15px] font-semibold text-vv-red">Couldn’t load this client.</p>
+  if (q.data.siteId !== siteId) return <Navigate to={`/clients/${q.data.siteId}/strategy/setup`} replace />
   return <EditForm key={q.data.siteId} existing={q.data} />
 }
 
@@ -131,6 +133,8 @@ function EditForm({ existing }: { existing: ClientDetail }) {
         </div>
         <NoAddressNote />
       </section>
+
+      <StagingSite client={existing} />
 
       <section className={CARD} aria-labelledby="f-services">
         <div className="flex flex-col gap-1">

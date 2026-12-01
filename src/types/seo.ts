@@ -119,6 +119,8 @@ export interface ClientSummary {
 }
 
 export interface ClientDetail extends ClientSummary {
+  /** The staging site in use (migration 0026), or null */
+  staging: { siteId: string; siteUrl: string } | null
   idealClient: string | null
   usp: string | null
   success12mo: string | null
@@ -679,7 +681,12 @@ export interface AiUsage {
 
 export type ConnectionState = 'setup' | 'no_key' | 'disconnected' | 'moved' | 'locked' | 'waiting' | 'refused' | 'connected' | 'silent'
 
+/** A client's live site (Client setup › Site URL) or its staging site (migration 0026). */
+export type SiteKind = 'live' | 'staging'
+
 export interface SiteConnection {
+  kind: SiteKind
+  siteUrl: string
   state: ConnectionState
   /** VIBE_KEY_SECRET is set up on the server. */
   ready: boolean
@@ -737,6 +744,7 @@ export interface LivePage {
 }
 
 export interface SiteData {
+  kind: SiteKind
   state: ConnectionState
   lastCheckinAt: string | null
   /** When the last page list came (null = never) */

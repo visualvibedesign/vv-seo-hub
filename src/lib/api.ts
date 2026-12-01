@@ -1,6 +1,6 @@
 // Every call from the browser to /api lives here (same pattern as HQ's src/lib/api.ts).
 // The browser never talks to Supabase directly.
-import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteOverviewRow } from '../types/seo'
+import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteKind, SiteOverviewRow } from '../types/seo'
 import type { AiTask } from './aiModels'
 import type { AccountKind, AccountStatus, ClientAccount, ClientDetail, ClientInput, ClientSummary, ClusterPage, DeleteImportCheck, GuideState, ImportPayload, MatrixCellInput, MatrixState, Template, TemplateInput, ImportPreview, ImportRecord, KeywordItem, KeywordUpdateRequest, KeywordUpdateResult, SiteIdCheck } from '../types/seo'
 
@@ -69,30 +69,46 @@ export function getSiteOverview(): Promise<{ sites: SiteOverviewRow[] }> {
 }
 
 /** The client's live pages, QA summary and duplicates, as the site last sent them. */
-export function getSiteData(siteId: string): Promise<SiteData> {
-  return call(`/api/clients/site-data?site=${encodeURIComponent(siteId)}`)
+export function getSiteData(siteId: string, kind: SiteKind): Promise<SiteData> {
+  return call(`/api/clients/site-data?site=${encodeURIComponent(siteId)}&kind=${kind}`)
 }
 
 /** Connect site: the status, never the key. */
-export function getConnection(siteId: string): Promise<SiteConnection> {
-  return call(`/api/clients/connection?site=${encodeURIComponent(siteId)}`)
+export function getConnection(siteId: string, kind: SiteKind): Promise<SiteConnection> {
+  return call(`/api/clients/connection?site=${encodeURIComponent(siteId)}&kind=${kind}`)
 }
 
 /** Makes a key (or replaces the one at `version`). The only call that returns a key. */
-export function makeConnectionKey(siteId: string, version: number): Promise<{ key: string; last4: string }> {
-  return call('/api/clients/connection-key', json({ siteId, version }))
+export function makeConnectionKey(siteId: string, version: number, kind: SiteKind): Promise<{ key: string; last4: string }> {
+  return call('/api/clients/connection-key', json({ siteId, version, kind }))
 }
 
 /** Removes the key, keeps the data. */
-export function disconnectSite(siteId: string, version: number): Promise<SiteConnection> {
-  return call('/api/clients/connection-off', json({ siteId, version }))
+export function disconnectSite(siteId: string, version: number, kind: SiteKind): Promise<SiteConnection> {
+  return call('/api/clients/connection-off', json({ siteId, version, kind }))
+}
+
+/** Adds the client's staging site (saved right away). */
+export function setStaging(siteId: string, url: string): Promise<{ siteId: string; siteUrl: string }> {
+  return call('/api/clients/staging-set', json({ siteId, url }))
+}
+
+/** What removing the staging site would hide or clear. */
+export function checkRemoveStaging(siteId: string): Promise<{ siteUrl: string; pages: number; checkins: number }> {
+  return call(`/api/clients/staging-check?site=${encodeURIComponent(siteId)}`)
+}
+
+/** address = the staging site's id on screen; clear deletes what it sent, otherwise it's kept (hidden). */
+export function removeStaging(siteId: string, address: string, clear: boolean): Promise<{ ok: true }> {
+  return call('/api/clients/staging-remove', json({ siteId, address, clear }))
 }
 
 export function getClients(): Promise<{ clients: ClientSummary[] }> {
   return call('/api/clients/list')
 }
 
-export function getClient(siteId: string): Promise<{ client: ClientDetail }> {
+/** via: the id was the client's live site, its staging site, or one from before a move (the layout goes to the right address). */
+export function getClient(siteId: string): Promise<{ client: ClientDetail; via: 'live' | 'staging' | 'moved' }> {
   return call(`/api/clients/get?site=${encodeURIComponent(siteId)}`)
 }
 

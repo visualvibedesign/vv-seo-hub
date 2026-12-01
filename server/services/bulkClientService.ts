@@ -34,11 +34,13 @@ function parseRows(raw: unknown): BulkClientRow[] {
 
 /** Checks every row (nothing saved). */
 export async function checkBulk(rows: BulkClientRow[]): Promise<BulkClientCheck[]> {
-  const [industries, existing] = await Promise.all([
+  const [industries, existing, staging] = await Promise.all([
     listIndustries(),
     db().from('seo_clients').select('site_id, name'),
+    db().from('seo_sites').select('site_id, seo_clients(name)').eq('kind', 'staging').is('removed_at', null),
   ])
   const taken = new Map((must(existing, 'Loading clients') as { site_id: string; name: string }[]).map((c) => [c.site_id, c.name]))
+  for (const s of must(staging, 'Loading staging sites') as unknown as { site_id: string; seo_clients: { name: string } | null }[]) if (!taken.has(s.site_id)) taken.set(s.site_id, `${s.seo_clients?.name ?? 'another client'} (staging site)`)
   const seen = new Map<string, number>()
   return rows.map((raw): BulkClientCheck => {
     const r = { ...raw, city: stripStateSuffix(raw.city, raw.state) } // "Staten Island, NY" + NY → "Staten Island"
