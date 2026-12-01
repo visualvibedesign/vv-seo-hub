@@ -705,6 +705,8 @@ export interface SiteOverviewRow {
   siteId: string
   state: ConnectionState
   lastCheckinAt: string | null
+  /** It used to check in and hasn't for 48 hours (not when it was disconnected on purpose) */
+  stopped: boolean
   score: number | null
   pages: number | null
   noMeta: number | null

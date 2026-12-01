@@ -35,7 +35,7 @@ const STATUS_PILL: Record<ClientStatus, string> = { active: PILL_DONE, paused: P
 const STATUS_LABEL: Record<ClientStatus, string> = { active: 'Active', paused: 'Paused', archived: 'Archived' }
 
 /** The first thing this client needs from you (src/lib/needsYou.ts, real counts only). */
-const needsYou = (c: ClientSummary): string | null => needsYouItems(c)[0]?.title ?? null
+const needsYou = (c: ClientSummary, site: SiteOverviewRow | undefined): string | null => needsYouItems(c, site)[0]?.title ?? null
 
 export default function ClientsPage() {
   const industryLabel = useIndustryLabel()
@@ -240,7 +240,7 @@ export default function ClientsPage() {
                           <Score site={sites.data?.get(c.siteId)} />
                         </td>
                         <td className="px-4 py-3 tabular-nums">{c.counts.keywords.toLocaleString('en-US')}</td>
-                        <td className="px-4 py-3 text-vv-body">{needsYou(c) ?? <Dash />}</td>
+                        <td className="px-4 py-3 text-vv-body">{needsYou(c, sites.data?.get(c.siteId)) ?? <Dash />}</td>
                         <td className="px-4 py-3">
                           <span className={STATUS_PILL[c.status]}>{STATUS_LABEL[c.status]}</span>
                         </td>
@@ -271,7 +271,7 @@ export default function ClientsPage() {
                         <span className={PILL_TODO}>{c.counts.keywords.toLocaleString('en-US')} keywords</span>
                         {c.counts.services === 0 && <span className={PILL_WAITING}>Needs services</span>}
                       </span>
-                      {needsYou(c) && <span className="text-sm text-vv-body">Needs you: {needsYou(c)}</span>}
+                      {needsYou(c, sites.data?.get(c.siteId)) && <span className="text-sm text-vv-body">Needs you: {needsYou(c, sites.data?.get(c.siteId))}</span>}
                     </Link>
                   </li>
                 ))}

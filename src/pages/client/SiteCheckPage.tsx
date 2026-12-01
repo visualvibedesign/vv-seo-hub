@@ -9,7 +9,7 @@ import { useSiteData } from '../../hooks/useSiteData'
 import { agencyDateTime } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
-import { whyNot } from '../../lib/siteConnection'
+import { pageListNote, whyNot } from '../../lib/siteConnection'
 import { comparePage, HIDDEN, isTemplate, matchPages, META_LEN, pageIssues, pathOfUrl, planState, primaryOf, textLength, TITLE_LEN, type FieldCompare, type Issue, type PlanState } from '../../lib/siteData'
 import { BTN_GHOST, PILL, siteLabel } from '../../lib/ui'
 import type { LivePage, SiteData, SitePage } from '../../types/seo'
@@ -75,7 +75,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
       <PageHead
         lead="Site check,"
         accent="page by page."
-        sub={d?.listAt ? `${d.pages.length} live page${d.pages.length === 1 ? '' : 's'} from ${site} · sent ${agencyDateTime(d.listAt)} (Manila), checked against the Day 5 plan` : `${site} · live pages show here once the site checks in`}
+        sub={d?.listAt ? `${d.pages.length} live page${d.pages.length === 1 ? '' : 's'} from ${site} · sent ${agencyDateTime(d.listAt)} (Manila), checked against the Day 5 plan` : `${site} · live pages show here once the site sends them`}
       />
       {problem && (
         <p role="alert" className="m-0 text-[14px] font-semibold text-vv-red">
@@ -108,7 +108,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
       )}
 
       <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1100px)]:grid-cols-1">
-        <Panel flush title="Pages" sub={checked ? 'Live pages, then planned pages that aren’t on the site' : 'From the plan · live columns fill in once the site checks in'}>
+        <Panel flush title="Pages" sub={checked ? 'Live pages, then planned pages that aren’t on the site' : 'From the plan · live columns fill in once the site sends its pages'}>
           {(pagesQ.isPending || dataQ.isPending) && !problem && <Bone className="m-5 h-40 rounded-[14px]" />}
           {d && plan && rows.length === 0 && (
             <p className="m-0 px-5 pb-5 text-[13px] text-vv-body">
@@ -155,11 +155,12 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
 
 /** Not connected: say so and why, and that what's shown is the last thing the site sent. */
 function ConnectionNote({ d, siteId }: { d: SiteData; siteId: string }) {
-  if (d.state === 'connected' && d.listAt) return null
+  const note = pageListNote(d)
+  if (d.state === 'connected' && !note) return null
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-vv-orange-100 px-4 py-3 text-[14px] text-vv-orange-ink">
       <span>
-        {d.state === 'connected' ? 'Connected, but the site hasn’t sent its page list yet (Vibe SEO 1.3.0 sends it).' : `Not connected. ${whyNot(d.state)}`}
+        {note ?? `Not connected. ${whyNot(d.state)}`}
         {d.state !== 'connected' && d.lastCheckinAt && d.listAt && ` This is what it last sent, on ${agencyDateTime(d.lastCheckinAt)} (Manila).`}
       </span>
       <Link to={clientPath(siteId, 'site')} className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`}>
