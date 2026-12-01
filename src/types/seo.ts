@@ -860,6 +860,8 @@ export interface MetricsOverview {
     /** sessions per day (28d), week (3m) or month (12m) */
     bars: { label: string; from: string; to: string; sessions: number | null }[]
   }
+  /** Linked GA4: the last day it had data (null = never) and whether that's over 28 days ago; null = GA4 isn't linked */
+  ga4Last: null | { day: string | null; old: boolean }
 }
 
 export interface MetricsSyncResult {
@@ -1060,6 +1062,8 @@ export interface BaselineState {
   savedRequired: number
   /** The numbers a save would freeze right now (also "now" for Baseline vs now). A source with no data is left out. */
   live: BaselineSnapshot[]
+  /** GA4 is linked and was pulled, but has nothing for the last 28 days: its last day of data, or 'never'; else null */
+  ga4Last: string | null
   /** Every baseline for the client, newest first (the current one included) */
   history: BaselineSummary[]
 }
