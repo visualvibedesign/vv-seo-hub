@@ -8,11 +8,21 @@
 //   POST /api/clients/bulk-add     { rows }         -> { added, skipped, industriesAdded, rows, failed }
 //   GET  /api/clients/delete-check?site=<site id>   -> ClientDeleteCheck (counts; nothing deleted)
 //   POST /api/clients/delete  { siteId, name }      -> { filesRemoved, filesLeft } (Archived clients only, exact name typed)
+//   GET  /api/clients/connection?site=<site id>     -> SiteConnection (status; never the key)
+//   GET  /api/clients/site-overview                 -> { sites: SiteOverviewRow[] }  (hub Overview)
+//   GET  /api/clients/site-data?site=<site id>      -> SiteData  (Sitemap "Live now", Site check)
+//   POST /api/clients/connection-key { siteId, version } -> { key, last4 }  (the only time the key is sent)
+//   POST /api/clients/connection-off { siteId, version } -> SiteConnection  (removes the key, keeps the data)
 import { DatabaseError } from '../../server/clients/supabase.js'
 import { checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
 import { addBulk, previewBulk } from '../../server/services/bulkClientService.js'
+import { siteData, siteOverview } from '../../server/services/siteDataService.js'
+import { getSiteConnection, makeSiteKey, removeSiteKey, VibeInputError } from '../../server/services/vibeService.js'
 import { requireSession } from '../../server/utils/auth.js'
 import { SiteUrlError } from '../../server/utils/siteId.js'
+import { VibeConfigError } from '../../server/utils/vibeKey.js'
+
+const NO_STORE = { headers: { 'Cache-Control': 'no-store' } }
 
 function actionOf(request: Request) {
   return new URL(request.url).pathname.split('/').filter(Boolean).pop() ?? ''
@@ -62,11 +72,22 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       const body = (await request.json().catch(() => ({}))) as { siteId?: unknown; account?: unknown }
       return Response.json({ account: await saveAccount(String(body.siteId ?? ''), body.account) })
     }
+    if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? ''), NO_STORE)
+    if (method === 'GET' && action === 'site-overview') return Response.json({ sites: await siteOverview() }, NO_STORE)
+    if (method === 'GET' && action === 'site-data') return Response.json(await siteData(params.get('site') ?? ''), NO_STORE)
+    if (method === 'POST' && (action === 'connection-key' || action === 'connection-off')) {
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; version?: unknown }
+      if (typeof body.siteId !== 'string' || !Number.isInteger(body.version)) return Response.json({ error: 'invalid', detail: 'Reload the page and try again.' }, { status: 400 })
+      if (action === 'connection-key') return Response.json(await makeSiteKey(body.siteId, body.version as number), NO_STORE)
+      await removeSiteKey(body.siteId, body.version as number)
+      return Response.json(await getSiteConnection(body.siteId), NO_STORE)
+    }
     return Response.json({ error: 'Not found' }, { status: 404 })
   } catch (err) {
-    if (err instanceof ClientInputError || err instanceof SiteUrlError) {
+    if (err instanceof ClientInputError || err instanceof SiteUrlError || err instanceof VibeInputError) {
       return Response.json({ error: 'invalid', detail: err.message }, { status: 400 })
     }
+    if (err instanceof VibeConfigError) return Response.json({ error: 'not_configured', detail: err.message }, { status: 500 })
     if (err instanceof DatabaseError) {
       return Response.json({ error: 'database', detail: err.message }, { status: 500 })
     }

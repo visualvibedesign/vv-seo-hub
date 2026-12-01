@@ -675,6 +675,82 @@ export interface AiUsage {
 }
 
 /** What deleting a client would remove (Client setup › Delete client; nothing deleted). */
+// ---- Connect site (Vibe SEO check-ins, migration 0025) --------------------------------------------------------
+
+export type ConnectionState = 'setup' | 'no_key' | 'disconnected' | 'moved' | 'locked' | 'waiting' | 'refused' | 'connected' | 'silent'
+
+export interface SiteConnection {
+  state: ConnectionState
+  /** VIBE_KEY_SECRET is set up on the server. */
+  ready: boolean
+  hasKey: boolean
+  /** The client's URL changed after the key was made. */
+  moved: boolean
+  /** The stored key can still be opened. */
+  opens: boolean
+  version: number
+  last4: string | null
+  keyMadeAt: string | null
+  lastCheckinAt: string | null
+  refusedAt: string | null
+  refusedReason: 'wrong_key' | 'bad_time' | 'bad_body' | null
+  vibeSeo: string | null
+  vibeAdmin: string | null
+  seoPlugin: string | null
+  log: { id: string; at: string; seen: number | null; added: number; changed: number; gone: number; cut: boolean }[]
+}
+
+/** The hub Overview's SEO row. null = the site didn't say ("—", never 0). */
+export interface SiteOverviewRow {
+  siteId: string
+  state: ConnectionState
+  lastCheckinAt: string | null
+  score: number | null
+  pages: number | null
+  noMeta: number | null
+  noKeyphrase: number | null
+  noAlt: number | null
+  visitors: { now: number; before: number | null } | null
+}
+
+/** A published page as the site last sent it. Texts: null = none / not sent, '' = hidden (looked like an address). */
+export interface LivePage {
+  id: number
+  url: string
+  urlKey: string
+  type: string
+  title: string | null
+  seoTitle: string | null
+  meta: string | null
+  keyphrase: string | null
+  score: number | null
+  pluginScore: number | null
+  /** Images without alt text in the last QA scan; null = not scanned */
+  missingAlt: number | null
+  orphan: boolean | null
+  linksIn: number | null
+  /** false = set to noindex (not Search Console's word on it) */
+  indexed: boolean | null
+  lastEdited: string | null
+}
+
+export interface SiteData {
+  state: ConnectionState
+  lastCheckinAt: string | null
+  /** When the last page list came (null = never) */
+  listAt: string | null
+  /** The site has more pages than it sends */
+  cut: boolean
+  seoPlugin: string | null
+  summary: { score: number | null; pages: number | null; noMeta: number | null; noKeyphrase: number | null; noAlt: number | null; orphans: number | null } | null
+  qa: { scanned_at: string | null; pages: number | null; open: number | null; to_check: number | null; checked_off: number | null } | null
+  dups: { keyphrase: string; ids: number[] }[] | null
+  pages: LivePage[]
+  /** Pages that stopped coming (newest first, at most 50) */
+  gone: { url: string; title: string | null; at: string }[]
+  goneCount: number
+}
+
 export interface ClientDeleteCheck {
   name: string
   archived: boolean
@@ -787,7 +863,7 @@ export interface MetricsSyncResult {
 
 /** Dry run of a Position Tracking CSV (nothing saved). */
 export interface RankPlan {
-  /** The tracked domain as Semrush writes it, e.g. "*.anassabeauty.com/*" */
+  /** The tracked domain as Semrush writes it, e.g. "*.example.com/*" */
   domain: string
   /** Dates with positions in the file (YYYY-MM-DD), oldest first */
   dates: string[]

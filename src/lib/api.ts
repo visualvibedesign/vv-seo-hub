@@ -1,6 +1,6 @@
 // Every call from the browser to /api lives here (same pattern as HQ's src/lib/api.ts).
 // The browser never talks to Supabase directly.
-import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState } from '../types/seo'
+import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteOverviewRow } from '../types/seo'
 import type { AiTask } from './aiModels'
 import type { AccountKind, AccountStatus, ClientAccount, ClientDetail, ClientInput, ClientSummary, ClusterPage, DeleteImportCheck, GuideState, ImportPayload, MatrixCellInput, MatrixState, Template, TemplateInput, ImportPreview, ImportRecord, KeywordItem, KeywordUpdateRequest, KeywordUpdateResult, SiteIdCheck } from '../types/seo'
 
@@ -62,6 +62,31 @@ export async function logout(): Promise<void> {
 // ---- Clients (phase 1, step 3) --------------------------------------------------
 
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+/** Every connected site's latest numbers (hub Overview). */
+export function getSiteOverview(): Promise<{ sites: SiteOverviewRow[] }> {
+  return call('/api/clients/site-overview')
+}
+
+/** The client's live pages, QA summary and duplicates, as the site last sent them. */
+export function getSiteData(siteId: string): Promise<SiteData> {
+  return call(`/api/clients/site-data?site=${encodeURIComponent(siteId)}`)
+}
+
+/** Connect site: the status, never the key. */
+export function getConnection(siteId: string): Promise<SiteConnection> {
+  return call(`/api/clients/connection?site=${encodeURIComponent(siteId)}`)
+}
+
+/** Makes a key (or replaces the one at `version`). The only call that returns a key. */
+export function makeConnectionKey(siteId: string, version: number): Promise<{ key: string; last4: string }> {
+  return call('/api/clients/connection-key', json({ siteId, version }))
+}
+
+/** Removes the key, keeps the data. */
+export function disconnectSite(siteId: string, version: number): Promise<SiteConnection> {
+  return call('/api/clients/connection-off', json({ siteId, version }))
+}
 
 export function getClients(): Promise<{ clients: ClientSummary[] }> {
   return call('/api/clients/list')

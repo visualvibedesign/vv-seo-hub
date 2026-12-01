@@ -1,0 +1,11 @@
+// What the sites sent (Vibe SEO check-ins). Read-only.
+import { useQuery } from '@tanstack/react-query'
+import { getSiteData, getSiteOverview } from '../lib/api'
+
+export function useSiteData(siteId: string) {
+  return useQuery({ queryKey: ['site-data', siteId], queryFn: () => getSiteData(siteId), staleTime: 30_000 })
+}
+
+export function useSiteOverview() {
+  return useQuery({ queryKey: ['site-overview'], queryFn: getSiteOverview, staleTime: 30_000, select: (d) => new Map(d.sites.map((s) => [s.siteId, s])) })
+}

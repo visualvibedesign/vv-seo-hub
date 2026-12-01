@@ -113,7 +113,7 @@ function isThisClient(c: ClientRow, text: string): boolean {
 }
 
 /**
- * Whose Sheet is this? Before the dry run is trusted (Angel, Nov 26: an Anassa Sheet dropped on Visual Vibe gave no
+ * Whose Sheet is this? Before the dry run is trusted (Angel, Nov 26: another client’s Sheet dropped on Visual Vibe gave no
  * warning). Signals, for any client: the Competitors "(us)" row, Sam's Guide title, the tab titles ("Baseline rankings ·
  * Name", "On-page fixes · domain.com"), the file name, and whether the keywords name this client's city / areas.
  * A name counts as "another business" when it's a "(us)" row, the Sam's Guide client, a domain, or in 2+ tab titles.

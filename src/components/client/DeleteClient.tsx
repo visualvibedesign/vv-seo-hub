@@ -50,7 +50,7 @@ export default function DeleteClient({ client: c }: { client: ClientDetail }) {
           {n && (
             <p className="m-0 text-[14px] text-vv-body">
               This deletes <strong>{n.keywords.toLocaleString('en-US')} keywords</strong>, <strong>{n.imports} imports</strong> (and their raw files), <strong>{n.pages} pages</strong>,{' '}
-              <strong>{n.notes} notes</strong>, the matrix, links, accounts and guide progress. Agency rules and Claude call costs stay.
+              <strong>{n.notes} notes</strong>, the matrix, links, accounts, guide progress and the site connection (its key and check-ins). Agency rules and Claude call costs stay.
             </p>
           )}
           <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-vv-body">

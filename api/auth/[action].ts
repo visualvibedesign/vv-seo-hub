@@ -4,6 +4,8 @@
 //   GET  /api/auth/me                              -> { signedIn: true | false }
 //   GET  /api/auth/health                          -> setup check (signed-in only; /api/health rewrites here)
 //   GET  /api/auth/handoff?t=<pass>&next=<page>     -> signed in from HQ (2026-11-27): sets the cookie, opens the page
+//   POST /api/vibe/checkin (rewritten to /api/auth/checkin) -> a site's signed Vibe SEO check-in. No login: the signature
+//        is the lock (server/services/vibeService.ts)
 // No change/forgot password here: the team password is managed in HQ only (SEO Hub reads it).
 import { AuthConfigError, checkHandoffPass, checkPassword, clearSessionCookies, isSignedIn, requireSession, sessionCookies, withCookies } from '../../server/utils/auth.js'
 
@@ -12,6 +14,7 @@ function safeNext(next: string | null): string {
   return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/'
 }
 import { healthCheck } from '../../server/services/healthService.js'
+import { receiveCheckin } from '../../server/services/vibeService.js'
 
 const WRONG_PASSWORD_DELAY_MS = 800 // slows down guessing
 
@@ -30,6 +33,8 @@ export async function POST(request: Request) {
 async function handle(request: Request, method: 'GET' | 'POST') {
   const action = actionOf(request)
   try {
+    if (action === 'checkin') return method === 'POST' ? await receiveCheckin(request) : Response.json({ error: 'Method not allowed' }, { status: 405 })
+
     if (action === 'health' && method === 'GET') return (await requireSession(request)) ?? (await healthCheck())
 
     if (action === 'me' && method === 'GET') {

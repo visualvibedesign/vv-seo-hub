@@ -3,15 +3,23 @@ import { Link, useNavigate } from 'react-router'
 import HeaderTools from '../components/layout/HeaderTools'
 import { Bone } from '../components/ui/Loading'
 import { useClients } from '../hooks/useClients'
+import { useSiteOverview } from '../hooks/useSiteData'
 import { useIndustryLabel } from '../hooks/useIndustries'
 import { GUIDE, GUIDE_STEPS, stepDay } from '../lib/guide'
 import { needsYouItems } from '../lib/needsYou'
+import { scoreTone } from '../lib/siteData'
 import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL, PILL_DONE, PILL_TODO, PILL_WAITING, siteLabel } from '../lib/ui'
-import type { ClientStatus, ClientSummary } from '../types/seo'
+import type { ClientStatus, ClientSummary, SiteOverviewRow } from '../types/seo'
 
 // All clients (/clients), design docs/design/Clients.png: search, status pills, step filter, sort,
 // 25 per page. Clients live here (and in the client switcher), never in the sidebar, so it stays tidy with 50+.
-// Sam step = the client's current guide step. Not faked: "SEO score" waits for the Vibe SEO plugin ("—").
+// Sam step = the client's current guide step. Not faked: "SEO score" is what the site's Vibe SEO check-in sent ("—" = none).
+
+/** Grey when the site isn't connected now (the last score it sent). */
+function Score({ site: s }: { site: SiteOverviewRow | undefined }) {
+  if (!s || s.score === null) return <Dash title="No score from the site" />
+  return <span className={`${PILL} ${s.state === 'connected' ? scoreTone(s.score) : 'bg-vv-st-todo text-vv-st-todo-ink'}`}>{s.score}</span>
+}
 
 const PER_PAGE = 25
 type StatusFilter = 'all' | ClientStatus
@@ -32,6 +40,7 @@ const needsYou = (c: ClientSummary): string | null => needsYouItems(c)[0]?.title
 export default function ClientsPage() {
   const industryLabel = useIndustryLabel()
   const q = useClients()
+  const sites = useSiteOverview()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -228,7 +237,7 @@ export default function ClientsPage() {
                           </Link>
                         </td>
                         <td className="px-4 py-3">
-                          <Dash title="Comes with the Vibe SEO plugin" />
+                          <Score site={sites.data?.get(c.siteId)} />
                         </td>
                         <td className="px-4 py-3 tabular-nums">{c.counts.keywords.toLocaleString('en-US')}</td>
                         <td className="px-4 py-3 text-vv-body">{needsYou(c) ?? <Dash />}</td>

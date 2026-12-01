@@ -9,6 +9,10 @@
       "destination": "/api/auth/health"
     },
     {
+      "source": "/api/vibe/checkin",
+      "destination": "/api/auth/checkin"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
