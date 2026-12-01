@@ -2,7 +2,8 @@
 //   node scripts/fake-checkin.ts https://the-test-site.example.com          a good check-in
 //   node scripts/fake-checkin.ts https://the-test-site.example.com --old    11 minutes old (refused: time)
 //   node scripts/fake-checkin.ts https://the-test-site.example.com --wrong  a wrong key (refused: wrong key)
-// It asks for the key (paste it; it isn't saved or printed). Only a test site (….example.com) and only localhost.
+//   … --to=https://the-hub-address   to that SEO Hub instead of localhost (https only)
+// It asks for the key (paste it; it isn't saved or printed). Only ever for a test site (….example.com).
 import { createHmac } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
 import { siteIdFor } from '../server/utils/siteId.ts'
@@ -14,6 +15,12 @@ if (!URL.canParse(site) || !/(^|\.)example\.com$/.test(new URL(site).hostname)) 
   console.log('Give a test site: node scripts/fake-checkin.ts https://something.example.com')
   process.exit(1)
 }
+const to = process.argv.find((a) => a.startsWith('--to='))?.slice(5)
+if (to !== undefined && !/^https:\/\/[a-z0-9.-]+\/?$/.test(to)) {
+  console.log('--to needs an https address, like --to=https://seo.example.com')
+  process.exit(1)
+}
+const hub = to?.replace(/\/$/, '') ?? `http://localhost:${port}`
 const home = `${site.replace(/\/+$/, '')}/`
 
 let key = 'vvsh_not-the-key'
@@ -50,12 +57,12 @@ const body = JSON.stringify({
   },
 })
 try {
-  const res = await fetch(`http://localhost:${port}/api/vibe/checkin`, {
+  const res = await fetch(`${hub}/api/vibe/checkin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Vibe-Site': home, 'X-Vibe-Time': time, 'X-Vibe-Signature': `sha256=${createHmac('sha256', key).update(`${time}.${body}`).digest('hex')}` },
     body,
   })
-  console.log(res.status === 200 ? 'Saved (200).' : `Refused (${res.status}).`, await res.text())
+  console.log(hub, '·', res.status === 200 ? 'Saved (200).' : `Refused (${res.status}).`, await res.text())
 } catch {
-  console.log(`Nothing answers on localhost:${port}. Is npm run dev running?`)
+  console.log(`Nothing answers on ${hub}.${to ? '' : ' Is npm run dev running?'}`)
 }
