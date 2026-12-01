@@ -137,7 +137,7 @@ export function pageIssues(l: LivePage, p: SitePage | null, fields: FieldCompare
   const get = (k: FieldCompare['key']) => fields.find((f) => f.key === k)!
   if (get('meta').missing) out.push({ level: 'problem', kind: 'meta', text: p?.metaDescription ? 'Meta description is missing: add the planned one.' : 'Meta description is missing.' })
   for (const d of dups.filter((x) => x.ids.includes(l.id))) out.push({ level: 'problem', kind: 'dup', text: `Same keyphrase as ${d.ids.length - 1} other page${d.ids.length === 2 ? '' : 's'}: “${d.keyphrase}”.` })
-  if (l.indexed === false) out.push({ level: p ? 'problem' : 'warning', kind: 'noindex', text: 'Set to noindex: Google is told not to show it.' })
+  if (l.indexed === false) out.push({ level: p ? 'problem' : 'warning', kind: 'noindex', text: 'Set to noindex on the page: Google is told not to show it.' })
   if (get('keyphrase').missing) out.push({ level: 'warning', kind: 'keyphrase', text: 'No keyphrase set.' })
   if (l.missingAlt !== null && l.missingAlt > 0) out.push({ level: 'warning', kind: 'alt', text: `${l.missingAlt} image${l.missingAlt === 1 ? '' : 's'} without alt text (last QA scan).` })
   if (l.orphan === true) out.push({ level: 'warning', kind: 'orphan', text: 'Orphan page: no other page or menu links to it.' })

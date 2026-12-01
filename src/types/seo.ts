@@ -731,7 +731,7 @@ export interface LivePage {
   missingAlt: number | null
   orphan: boolean | null
   linksIn: number | null
-  /** false = set to noindex (not Search Console's word on it) */
+  /** false = noindex set on the page itself (site-wide defaults aren't seen, and it isn't Search Console's word on it) */
   indexed: boolean | null
   lastEdited: string | null
 }

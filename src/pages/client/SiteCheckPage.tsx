@@ -88,7 +88,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
         <Tile label="SEO score" value={d?.summary?.score ?? <Dash />} note="Out of 100, from Vibe SEO" tone="purple" />
         <Tile label="Problems" value={checked ? count('problem') : <Dash />} note="Missing meta, duplicates, noindex" tone="pink" />
         <Tile label="Warnings" value={checked ? count('warning') : <Dash />} note="Keyphrase, alt, lengths, differs" tone="orange" />
-        <Tile label="Open to Google" value={known.length ? `${known.filter((p) => p.indexed).length} / ${known.length}` : <Dash />} note="Pages not set to noindex" tone="green" />
+        <Tile label="Set to noindex" value={known.length ? known.filter((p) => p.indexed === false).length : <Dash />} note="On the page itself" tone="green" />
         <Tile label="Mobile speed" value={<Dash />} note="PageSpeed, later" tone="purple" />
       </div>
 
@@ -136,7 +136,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
             </details>
           )}
           <p className="m-0 border-0 border-t border-solid border-vv-line px-5 py-3 text-[12px] text-vv-body">
-            Rules from Sam’s playbook: title 50–60 characters, meta 150–160 ending with a call to action. “—” = the site doesn’t send it{d?.cut ? '. The site has more pages than it sends, so some may be left out' : ''}.
+            Rules from Sam’s playbook: title 50–60 characters, meta 150–160 ending with a call to action. “—” = the site doesn’t send it{d?.cut ? '. The site has more pages than it sends, so some may be left out' : ''}. Noindex: only what’s set on the page itself. Site-wide noindex defaults aren’t seen: check Search Console.
           </p>
         </Panel>
 
@@ -190,7 +190,7 @@ function PagesTable({ rows, selected, onPick }: { rows: Row[]; selected: string 
       <table className="w-full min-w-[860px] border-collapse text-[13px]">
         <thead>
           <tr className="bg-vv-lavender-50 text-left text-[11px] uppercase tracking-[0.05em] text-vv-purple-ink">
-            {['Page', 'Plan', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Google', 'H1', 'Speed'].map((h) => (
+            {['Page', 'Plan', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Noindex', 'H1', 'Speed'].map((h) => (
               <th key={h} scope="col" className="px-2 py-2.5 font-bold first:pl-5 last:pr-5">
                 {h}
               </th>
@@ -231,7 +231,7 @@ function PagesTable({ rows, selected, onPick }: { rows: Row[]; selected: string 
                   )}
                 </td>
                 <td className="px-2 py-2.5 tabular-nums">{l && l.missingAlt !== null ? l.missingAlt > 0 ? <Chip cls={WARN}>{l.missingAlt}</Chip> : 0 : <Dash />}</td>
-                <td className="px-2 py-2.5">{l && l.indexed !== null ? <Chip cls={l.indexed ? GOOD : BAD}>{l.indexed ? 'Open' : 'Noindex'}</Chip> : <Dash />}</td>
+                <td className="px-2 py-2.5">{l && l.indexed !== null ? l.indexed ? <span className="text-vv-muted">No</span> : <Chip cls={BAD}>Yes</Chip> : <Dash />}</td>
                 <td className="px-2 py-2.5">
                   <Dash />
                 </td>
