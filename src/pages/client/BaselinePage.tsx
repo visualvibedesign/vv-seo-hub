@@ -128,7 +128,7 @@ function SaveForm({ mode, state: s, busy, error, onCancel, onSave }: { mode: 'sa
         {missing.map((m) => (
           <li key={m} className="flex flex-wrap justify-between gap-x-3">
             <strong>{SOURCE_NAME[m]}</strong>
-            <span className="font-semibold text-vv-orange-ink">Missing · fill it later</span>
+            <span className="text-right font-semibold text-vv-orange-ink">{m === 'ga4' && s.ga4Last ? (s.ga4Last === 'never' ? 'No data yet' : `No data since ${agencyDate(s.ga4Last)}`) : 'Missing · fill it later'}</span>
           </li>
         ))}
       </ul>
@@ -153,6 +153,9 @@ function SaveForm({ mode, state: s, busy, error, onCancel, onSave }: { mode: 'sa
     </form>
   )
 }
+
+/** GA4 is linked but has nothing recent: why it's left out of the baseline. */
+const ga4None = (last: string) => (last === 'never' ? 'GA4 is connected but has no organic search data yet. Check the GA4 tag on the site.' : `GA4 is connected but has no organic search data for this period — last data: ${agencyDate(last)}. Check the GA4 tag on the site.`)
 
 type Status = 'saved' | 'ready' | 'fill' | 'missing' | 'optional' | 'later'
 
@@ -200,9 +203,9 @@ function SourceCard({ card, state: s, siteId }: { card: (typeof CARDS)[number]; 
       {extra && <div className="-mt-1 text-[12px] text-vv-body">{extra}</div>}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-vv-line pt-3">
         <span className="text-[12px] text-vv-body">
-          {status === 'saved' && shown ? `Saved · ${snapshotDates(shown)}` : status === 'ready' && shown ? `Now · ${snapshotDates(shown)} (not saved yet)` : status === 'fill' && shown ? `Now · ${snapshotDates(shown)}` : status === 'optional' ? 'Optional until the client has a map grid scan' : status === 'later' ? 'No date yet' : 'No numbers yet'}
+          {status === 'saved' && shown ? `Saved · ${snapshotDates(shown)}` : status === 'ready' && shown ? `Now · ${snapshotDates(shown)} (not saved yet)` : status === 'fill' && shown ? `Now · ${snapshotDates(shown)}` : status === 'optional' ? 'Optional until the client has a map grid scan' : status === 'later' ? 'No date yet' : status === 'missing' && src === 'ga4' && s.ga4Last ? ga4None(s.ga4Last) : 'No numbers yet'}
         </span>
-        <CardAction status={status} src={src} siteId={siteId} busy={fill.isPending} onFill={() => setConfirm(true)} />
+        {!(status === 'missing' && src === 'ga4' && s.ga4Last) && <CardAction status={status} src={src} siteId={siteId} busy={fill.isPending} onFill={() => setConfirm(true)} />}
       </div>
       {fill.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(fill.error, 'Couldn’t add it to the baseline.')}</p>}
       <ConfirmDialog

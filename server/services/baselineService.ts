@@ -13,7 +13,7 @@ import type { BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary }
 import { db, must } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { localState } from './localService.js'
-import { googleWindow } from './metricsService.js'
+import { ga4LastData, googleWindow } from './metricsService.js'
 import { rankingsOverview } from './rankService.js'
 
 /** A problem the person can fix (400). */
@@ -104,10 +104,12 @@ function requiredSources(hasGrid: boolean, saved: BaselineSource[]): BaselineSou
 /** Current baseline, history, and what a save would freeze now. */
 export async function baselineState(siteId: string): Promise<BaselineState> {
   const c = await client(siteId)
-  const [{ live, hasGrid }, list] = await Promise.all([
+  const [{ live, hasGrid }, list, linkR] = await Promise.all([
     liveSnapshots(siteId, c.id),
     db().from('seo_baselines').select('id, label, note, is_current, saved_at').eq('client_id', c.id).order('saved_at', { ascending: false }).limit(50),
+    db().from('seo_google_links').select('ga4_property, last_sync_at').eq('client_id', c.id).maybeSingle(),
   ])
+  const link = must(linkR, 'Loading the Google link') as { ga4_property: string | null; last_sync_at: string | null } | null
   const baselines = must(list, 'Loading baselines') as BaselineRow[]
   const rows = baselines.length
     ? (must(await db().from('seo_baseline_values').select('baseline_id, source, metric, value, value_text, date_from, date_to').in('baseline_id', baselines.map((b) => b.id)), 'Loading baseline numbers') as ValueRow[])
@@ -121,6 +123,7 @@ export async function baselineState(siteId: string): Promise<BaselineState> {
     current: cur ? { ...summary(cur, curSources), snapshots: toSnapshots(rows.filter((r) => r.baseline_id === cur.id)) } : null,
     savedRequired: required.filter((s) => curSources.includes(s)).length,
     live,
+    ga4Last: link?.ga4_property && link.last_sync_at && !live.some((s) => s.source === 'ga4') ? (await ga4LastData(c.id)).day ?? 'never' : null,
     history: baselines.map((b) => summary(b, sourcesOf(b.id))),
   }
 }

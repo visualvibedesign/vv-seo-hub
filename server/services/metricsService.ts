@@ -214,11 +214,18 @@ function ga4Totals(byDay: Map<string, Record<string, number>>, from: string, to:
 
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`
 
+/** The last day a linked GA4 had data, and whether that's before the last 28 days (nothing recent to show or save). */
+export async function ga4LastData(clientId: string): Promise<{ day: string | null; old: boolean }> {
+  const day = await lastDay(clientId, 'ga4')
+  return { day, old: !day || day < addDays(iso(Date.now() - DAY), -27) }
+}
+
 type Window<T> = { from: string; to: string; totals: T } | null
 
 /**
  * The last `n` days each Google source has (ending on its own last pulled day), with the same totals the Overview
- * shows. Used by Baseline (the frozen copy) and "Baseline vs now". null = not linked or nothing pulled yet.
+ * shows. Used by Baseline (the frozen copy) and "Baseline vs now". null = not linked or nothing pulled yet, or GA4's last
+ * data is older than the last `n` days (old numbers are never saved as today's). A month (`within`) the data doesn't reach: null too.
  */
 export async function googleWindow(clientId: string, n = 28, within?: { from: string; to: string }): Promise<{ gsc: Window<GscTotals>; ga4: Window<Ga4Totals> }> {
   const link = must(await db().from('seo_google_links').select('gsc_property, ga4_property').eq('client_id', clientId).maybeSingle(), 'Loading the Google link') as { gsc_property: string | null; ga4_property: string | null } | null
@@ -230,6 +237,7 @@ export async function googleWindow(clientId: string, n = 28, within?: { from: st
     if (!pulledTo) return null
     const to = within ? (pulledTo < within.to ? pulledTo : within.to) : pulledTo
     if (within && to < within.from) return null
+    if (!within && source === 'ga4' && to < addDays(iso(Date.now() - DAY), -(n - 1))) return null
     const from = addDays(to, -(n - 1))
     const byDay = new Map<string, Record<string, number>>()
     for await (const r of pagedRows<{ metric: string; day: string; value: string | number }>(
@@ -342,10 +350,7 @@ export async function metricsOverview(siteId: string, range: MetricRange): Promi
   // old numbers are never shown as the latest ones (the tag may be gone from the site).
   const gaDays = [...bySource.ga4.keys()].sort()
   const yesterday = iso(Date.now() - DAY)
-  if (link.ga4_property) {
-    const day = await lastDay(clientId, 'ga4')
-    out.ga4Last = { day, old: !day || day < addDays(yesterday, -27) }
-  }
+  if (link.ga4_property) out.ga4Last = await ga4LastData(clientId)
   if (link.ga4_property && gaDays.length && gaDays[gaDays.length - 1] >= addDays(yesterday, -(n - 1))) {
     const to = gaDays[gaDays.length - 1]
     const from = addDays(to, -(n - 1))

@@ -1062,6 +1062,8 @@ export interface BaselineState {
   savedRequired: number
   /** The numbers a save would freeze right now (also "now" for Baseline vs now). A source with no data is left out. */
   live: BaselineSnapshot[]
+  /** GA4 is linked and was pulled, but has nothing for the last 28 days: its last day of data, or 'never'; else null */
+  ga4Last: string | null
   /** Every baseline for the client, newest first (the current one included) */
   history: BaselineSummary[]
 }
