@@ -852,6 +852,8 @@ export interface MetricsOverview {
     /** sessions per day (28d), week (3m) or month (12m) */
     bars: { label: string; from: string; to: string; sessions: number | null }[]
   }
+  /** Linked GA4: the last day it had data (null = never) and whether that's over 28 days ago; null = GA4 isn't linked */
+  ga4Last: null | { day: string | null; old: boolean }
 }
 
 export interface MetricsSyncResult {

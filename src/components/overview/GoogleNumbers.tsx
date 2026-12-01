@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMetricsOverview, useSyncMetrics } from '../../hooks/useGoogle'
+import { agencyDate } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
 import { TONE, type Tone } from '../../lib/tones'
 import { BTN_GHOST, PILL } from '../../lib/ui'
@@ -319,7 +320,11 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
   const g = o?.gsc ?? null
   const a = o?.ga4 ?? null
   const prevWords = `previous ${RANGE_WORDS[range]}`
-  const noData = o && !g && !a
+  // GA4 is linked and was pulled, but has nothing for this range: say so instead of hiding the card.
+  const ga4Failed = o?.lastSyncOk === false && !!o.lastError?.includes('GA4:')
+  const ga4Empty = !!o?.linked.ga4 && !a && !!o.lastSyncAt
+  const noData = o && !g && !a && !ga4Empty
+  const ga4Day = o?.ga4Last?.day ? agencyDate(o.ga4Last.day) : null
   const by = (k: SortBy) => (x: { clicks: number; impressions: number }, y: { clicks: number; impressions: number }) =>
     k === 'clicks' ? y.clicks - x.clicks || y.impressions - x.impressions : y.impressions - x.impressions || y.clicks - x.clicks
   const queries = g ? [...g.queries].sort(by(sortQ)).slice(0, 10) : []
@@ -382,8 +387,20 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
             <SearchChart series={g.series} shown={shown} baselineDay={g.baselineDay} />
           </Panel>
         )}
+        {ga4Empty && (
+          <Panel title="Website traffic" sub="GA4 · organic search">
+            <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2.5 text-[13px] leading-relaxed text-vv-orange-ink">
+              {ga4Failed
+                ? `GA4 is connected, but the last pull couldn’t read it (see above).${ga4Day ? ` Last data: ${ga4Day}.` : ''}`
+                : ga4Day
+                  ? `GA4 is connected but has no organic search data for this period — last data: ${ga4Day}. Check the GA4 tag on the site.`
+                  : 'GA4 is connected but has no organic search data yet. Check the GA4 tag on the site.'}
+            </p>
+          </Panel>
+        )}
         {a && (
-          <Panel title="Website traffic" sub={`GA4 · organic search · ${shortDay(a.from)} – ${shortDay(a.to)}`}>
+          <Panel title="Website traffic" sub={`GA4 · organic search · ${o?.ga4Last?.old ? `${agencyDate(a.from)} – ${agencyDate(a.to)}` : `${shortDay(a.from)} – ${shortDay(a.to)}`}`}>
+            {o?.ga4Last?.old && !ga4Failed && <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2 text-[13px] text-vv-orange-ink">No organic search data since {ga4Day}. Check the GA4 tag on the site.</p>}
             <span className="flex flex-wrap items-baseline gap-2.5">
               <span className="font-display text-[32px] font-semibold leading-none">{int(a.now.sessions) ?? <Dash />}</span>
               <span className="text-[13px] text-vv-body">sessions</span>

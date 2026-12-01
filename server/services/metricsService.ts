@@ -257,6 +257,7 @@ export async function metricsOverview(siteId: string, range: MetricRange): Promi
     lastError: link?.last_error ?? null,
     gsc: null,
     ga4: null,
+    ga4Last: null,
   }
   if (!link) return out
   const since = iso(Date.now() - (2 * n + 7) * DAY)
@@ -337,9 +338,15 @@ export async function metricsOverview(siteId: string, range: MetricRange): Promi
     }
   }
 
-  // GA4: the range ends on the last day GA4 has (yesterday).
+  // GA4: the range ends on the last day GA4 has (yesterday). If that's before the whole range, there's no data for it:
+  // old numbers are never shown as the latest ones (the tag may be gone from the site).
   const gaDays = [...bySource.ga4.keys()].sort()
-  if (link.ga4_property && gaDays.length) {
+  const yesterday = iso(Date.now() - DAY)
+  if (link.ga4_property) {
+    const day = await lastDay(clientId, 'ga4')
+    out.ga4Last = { day, old: !day || day < addDays(yesterday, -27) }
+  }
+  if (link.ga4_property && gaDays.length && gaDays[gaDays.length - 1] >= addDays(yesterday, -(n - 1))) {
     const to = gaDays[gaDays.length - 1]
     const from = addDays(to, -(n - 1))
     const prevTo = addDays(from, -1)
