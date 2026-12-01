@@ -1,6 +1,6 @@
 // API route: /api/clients/:action  (phase 1, step 3). Signed-in only.
 //   GET  /api/clients/list                          -> { clients: ClientSummary[] }
-//   GET  /api/clients/get?site=<site id>            -> { client: ClientDetail }
+//   GET  /api/clients/get?site=<site id>            -> { client: ClientDetail, via: live | staging | moved }
 //   GET  /api/clients/site-id?url=…&current=<id>    -> SiteIdCheck (live check on the form)
 //   POST /api/clients/save    { siteId?, client }   -> { siteId }   (add when siteId is missing)
 //   POST /api/clients/account { siteId, account }   -> { account }  (one checklist row)
@@ -8,19 +8,31 @@
 //   POST /api/clients/bulk-add     { rows }         -> { added, skipped, industriesAdded, rows, failed }
 //   GET  /api/clients/delete-check?site=<site id>   -> ClientDeleteCheck (counts; nothing deleted)
 //   POST /api/clients/delete  { siteId, name }      -> { filesRemoved, filesLeft } (Archived clients only, exact name typed)
-//   GET  /api/clients/connection?site=<site id>     -> SiteConnection (status; never the key)
+//   GET  /api/clients/connection?site=<site id>&kind=live|staging -> SiteConnection (status; never the key; live when left out)
 //   GET  /api/clients/site-overview                 -> { sites: SiteOverviewRow[] }  (hub Overview)
-//   GET  /api/clients/site-data?site=<site id>      -> SiteData  (Sitemap "Live now", Site check)
-//   POST /api/clients/connection-key { siteId, version } -> { key, last4 }  (the only time the key is sent)
-//   POST /api/clients/connection-off { siteId, version } -> SiteConnection  (removes the key, keeps the data)
+//   GET  /api/clients/site-data?site=<site id>&kind=live|staging -> SiteData  (Sitemap "Live now", Site check)
+//   POST /api/clients/staging-set    { siteId, url }            -> { siteId, siteUrl } (the staging site)
+//   GET  /api/clients/staging-check?site=<site id>              -> { siteUrl, pages, checkins }  (nothing changed)
+//   POST /api/clients/staging-remove { siteId, address, clear } -> { ok }  (clear: deletes what it sent; else kept, hidden)
+//   POST /api/clients/connection-key { siteId, version, kind? } -> { key, last4 }  (the only time the key is sent)
+//   POST /api/clients/connection-off { siteId, version, kind? } -> SiteConnection  (removes the key, keeps the data)
 import { DatabaseError } from '../../server/clients/supabase.js'
 import { checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
 import { addBulk, previewBulk } from '../../server/services/bulkClientService.js'
 import { siteData, siteOverview } from '../../server/services/siteDataService.js'
+import { checkRemoveStaging, removeStagingSite, setStagingSite } from '../../server/services/stagingService.js'
 import { getSiteConnection, makeSiteKey, removeSiteKey, VibeInputError } from '../../server/services/vibeService.js'
 import { requireSession } from '../../server/utils/auth.js'
+import type { SiteKind } from '../../src/types/seo.js'
 import { SiteUrlError } from '../../server/utils/siteId.js'
 import { VibeConfigError } from '../../server/utils/vibeKey.js'
+
+/** Left out = live; anything else that isn't one of the two is refused (never guessed). */
+function kindOf(v: unknown): SiteKind {
+  if (v === undefined || v === null || v === '') return 'live'
+  if (v === 'live' || v === 'staging') return v
+  throw new VibeInputError('That isn’t a site of this client.')
+}
 
 const NO_STORE = { headers: { 'Cache-Control': 'no-store' } }
 
@@ -47,7 +59,7 @@ async function handle(request: Request, method: 'GET' | 'POST') {
     }
     if (method === 'GET' && action === 'get') {
       const client = await getClient(params.get('site') ?? '')
-      return client ? Response.json({ client }) : Response.json({ error: 'not_found' }, { status: 404 })
+      return client ? Response.json(client) : Response.json({ error: 'not_found' }, { status: 404 })
     }
     if (method === 'GET' && action === 'site-id') {
       return Response.json(await checkSiteId(params.get('url') ?? '', params.get('current') ?? undefined))
@@ -72,15 +84,28 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       const body = (await request.json().catch(() => ({}))) as { siteId?: unknown; account?: unknown }
       return Response.json({ account: await saveAccount(String(body.siteId ?? ''), body.account) })
     }
-    if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? ''), NO_STORE)
+    if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? '', kindOf(params.get('kind'))), NO_STORE)
     if (method === 'GET' && action === 'site-overview') return Response.json({ sites: await siteOverview() }, NO_STORE)
-    if (method === 'GET' && action === 'site-data') return Response.json(await siteData(params.get('site') ?? ''), NO_STORE)
+    if (method === 'GET' && action === 'site-data') return Response.json(await siteData(params.get('site') ?? '', kindOf(params.get('kind'))), NO_STORE)
+    if (method === 'GET' && action === 'staging-check') return Response.json(await checkRemoveStaging(params.get('site') ?? ''), NO_STORE)
+    if (method === 'POST' && action === 'staging-set') {
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; url?: unknown }
+      if (typeof body.siteId !== 'string' || typeof body.url !== 'string' || body.url.length > 300) return Response.json({ error: 'invalid', detail: 'Type the staging site’s home URL.' }, { status: 400 })
+      return Response.json(await setStagingSite(body.siteId, body.url), NO_STORE)
+    }
+    if (method === 'POST' && action === 'staging-remove') {
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; address?: unknown; clear?: unknown }
+      if (typeof body.siteId !== 'string' || typeof body.address !== 'string' || typeof body.clear !== 'boolean') return Response.json({ error: 'invalid', detail: 'Reload the page and try again.' }, { status: 400 })
+      await removeStagingSite(body.siteId, body.address, body.clear)
+      return Response.json({ ok: true }, NO_STORE)
+    }
     if (method === 'POST' && (action === 'connection-key' || action === 'connection-off')) {
-      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; version?: unknown }
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; version?: unknown; kind?: unknown }
+      const kind = kindOf(body.kind)
       if (typeof body.siteId !== 'string' || !Number.isInteger(body.version)) return Response.json({ error: 'invalid', detail: 'Reload the page and try again.' }, { status: 400 })
-      if (action === 'connection-key') return Response.json(await makeSiteKey(body.siteId, body.version as number), NO_STORE)
-      await removeSiteKey(body.siteId, body.version as number)
-      return Response.json(await getSiteConnection(body.siteId), NO_STORE)
+      if (action === 'connection-key') return Response.json(await makeSiteKey(body.siteId, body.version as number, kind), NO_STORE)
+      await removeSiteKey(body.siteId, body.version as number, kind)
+      return Response.json(await getSiteConnection(body.siteId, kind), NO_STORE)
     }
     return Response.json({ error: 'Not found' }, { status: 404 })
   } catch (err) {

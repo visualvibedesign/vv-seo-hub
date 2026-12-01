@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation, useOutletContext, useParams } from 'react-router'
+import { Link, Navigate, Outlet, useLocation, useOutletContext, useParams } from 'react-router'
 import { useClient } from '../../hooks/useClients'
 import { useGuide } from '../../hooks/useGuide'
 import { ALL_SECTIONS, clientPath, strategyPath } from '../../lib/clientSetup'
@@ -12,7 +12,7 @@ import HeaderTools from './HeaderTools'
 export default function ClientLayout() {
   const { siteId } = useParams()
   const q = useClient(siteId)
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
   // Pages that show guide progress: start loading it now, not after the client has loaded.
   const rest = pathname.replace(`/clients/${siteId}`, '').replace(/^\/+|\/+$/g, '')
   useGuide(siteId ?? '', ['strategy', 'strategy/guide', 'baseline', 'results'].includes(rest))
@@ -55,6 +55,13 @@ export default function ClientLayout() {
   }
 
   const c = q.data
+  // The id of its staging site (the plugin's "Open in SEO Hub" there), or one from before a move: go to the client.
+  if (c.siteId !== siteId) {
+    const params = new URLSearchParams(search)
+    if (c.via === 'staging') params.set('on', 'staging')
+    const to = rest || (c.via === 'staging' ? 'site' : '')
+    return <Navigate replace to={`${clientPath(c.siteId, to)}${params.size ? `?${params}` : ''}${hash}`} />
+  }
   const [lead, accent] = splitAccent(c.name)
   const path = pathname
     .replace(`/clients/${c.siteId}`, '')

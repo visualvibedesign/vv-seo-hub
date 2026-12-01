@@ -1,9 +1,10 @@
 // What the sites sent (Vibe SEO check-ins). Read-only.
 import { useQuery } from '@tanstack/react-query'
 import { getSiteData, getSiteOverview } from '../lib/api'
+import type { SiteKind } from '../types/seo'
 
-export function useSiteData(siteId: string) {
-  return useQuery({ queryKey: ['site-data', siteId], queryFn: () => getSiteData(siteId), staleTime: 30_000 })
+export function useSiteData(siteId: string, kind: SiteKind) {
+  return useQuery({ queryKey: ['site-data', siteId, kind], queryFn: () => getSiteData(siteId, kind), staleTime: 30_000 })
 }
 
 export function useSiteOverview() {

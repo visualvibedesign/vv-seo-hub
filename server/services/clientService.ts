@@ -147,21 +147,38 @@ export async function clientRow(siteId: string): Promise<ClientRow | null> {
   return must(await db().from('seo_clients').select('*').eq('site_id', siteId).maybeSingle(), 'Loading the client') as ClientRow | null
 }
 
-export async function getClient(siteId: string): Promise<ClientDetail | null> {
+/**
+ * A client by its site id. Links with another id of the client still find it: its staging site's (the plugin's "Open in
+ * SEO Hub" on staging), or one from before a move. A client that has the id itself always wins.
+ */
+export async function getClient(siteId: string): Promise<{ client: ClientDetail; via: 'live' | 'staging' | 'moved' } | null> {
   const c = await clientRow(siteId)
-  return c ? clientDetail(c) : null
+  if (c) return { client: await clientDetail(c), via: 'live' }
+  if (!/^[0-9a-f]{32}$/.test(siteId)) return null
+  const [stagingR, movedR] = await Promise.all([
+    db().from('seo_sites').select('client_id').eq('site_id', siteId).eq('kind', 'staging').is('removed_at', null).maybeSingle(),
+    db().from('seo_site_moves').select('client_id').eq('from_site_id', siteId).order('moved_at', { ascending: false }).limit(1),
+  ])
+  const staging = must(stagingR, 'Loading the client') as { client_id: string } | null
+  const moved = (must(movedR, 'Loading the client') as { client_id: string }[])[0]
+  const owner = staging ?? moved
+  if (!owner) return null
+  const row = must(await db().from('seo_clients').select('*').eq('id', owner.client_id).maybeSingle(), 'Loading the client') as ClientRow | null
+  return row ? { client: await clientDetail(row), via: staging ? 'staging' : 'moved' } : null
 }
 
 /** Everything about one client, from its row (one round of parallel queries). */
 export async function clientDetail(c: ClientRow): Promise<ClientDetail> {
-  const [cats, services, areas, accounts, counts, guides] = await Promise.all([
+  const [cats, services, areas, accounts, counts, guides, stagingR] = await Promise.all([
     db().from('seo_client_categories').select('*').eq('client_id', c.id),
     db().from('seo_client_services').select('*').eq('client_id', c.id).order('sort'),
     db().from('seo_client_areas').select('*').eq('client_id', c.id),
     db().from('seo_client_accounts').select('*').eq('client_id', c.id),
     countsFor([c]),
     guideSummaries([c.id]),
+    db().from('seo_sites').select('site_id, site_url').eq('client_id', c.id).eq('kind', 'staging').is('removed_at', null).maybeSingle(),
   ])
+  const staging = must(stagingR, 'Loading the staging site') as { site_id: string; site_url: string } | null
   const svc = must(services, 'Loading services') as ServiceRow[]
   const categories: ClientCategory[] = (must(cats, 'Loading service categories') as CategoryRow[]).sort(byCode(CATEGORY_CODES)).map((k) => ({
     id: k.id,
@@ -179,6 +196,7 @@ export async function clientDetail(c: ClientRow): Promise<ClientDetail> {
     .map(toAccount)
   return {
     ...summaryOf(c),
+    staging: staging && { siteId: staging.site_id, siteUrl: staging.site_url },
     idealClient: c.ideal_client,
     usp: c.usp,
     success12mo: c.success_12mo,
@@ -196,12 +214,18 @@ export async function clientDetail(c: ClientRow): Promise<ClientDetail> {
   }
 }
 
+/** Whose staging site (in use) this address is, or null. */
+export async function stagingOwner(siteId: string): Promise<string | null> {
+  const r = must(await db().from('seo_sites').select('seo_clients(name)').eq('site_id', siteId).eq('kind', 'staging').is('removed_at', null).maybeSingle(), 'Checking staging sites') as unknown as { seo_clients: { name: string } | null } | null
+  return r ? `${r.seo_clients?.name ?? 'Another client'} (staging site)` : null
+}
+
 /** Live check for the form: cleaned URL, its plugin site id, and whether another client already has it. */
 export async function checkSiteId(url: string, currentSiteId?: string): Promise<SiteIdCheck> {
   const siteUrl = normalizeSiteUrl(url)
   const siteId = siteIdFor(siteUrl)
   const other = siteId === currentSiteId ? null : await clientRow(siteId)
-  return { siteUrl, siteId, takenBy: other?.name ?? null }
+  return { siteUrl, siteId, takenBy: other?.name ?? (await stagingOwner(siteId)) }
 }
 
 // ---- Save (add / edit) --------------------------------------------------------------
