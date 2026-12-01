@@ -8,19 +8,27 @@
 //   POST /api/clients/bulk-add     { rows }         -> { added, skipped, industriesAdded, rows, failed }
 //   GET  /api/clients/delete-check?site=<site id>   -> ClientDeleteCheck (counts; nothing deleted)
 //   POST /api/clients/delete  { siteId, name }      -> { filesRemoved, filesLeft } (Archived clients only, exact name typed)
-//   GET  /api/clients/connection?site=<site id>     -> SiteConnection (status; never the key)
+//   GET  /api/clients/connection?site=<site id>&kind=live|staging -> SiteConnection (status; never the key; live when left out)
 //   GET  /api/clients/site-overview                 -> { sites: SiteOverviewRow[] }  (hub Overview)
 //   GET  /api/clients/site-data?site=<site id>      -> SiteData  (Sitemap "Live now", Site check)
-//   POST /api/clients/connection-key { siteId, version } -> { key, last4 }  (the only time the key is sent)
-//   POST /api/clients/connection-off { siteId, version } -> SiteConnection  (removes the key, keeps the data)
+//   POST /api/clients/connection-key { siteId, version, kind? } -> { key, last4 }  (the only time the key is sent)
+//   POST /api/clients/connection-off { siteId, version, kind? } -> SiteConnection  (removes the key, keeps the data)
 import { DatabaseError } from '../../server/clients/supabase.js'
 import { checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
 import { addBulk, previewBulk } from '../../server/services/bulkClientService.js'
 import { siteData, siteOverview } from '../../server/services/siteDataService.js'
 import { getSiteConnection, makeSiteKey, removeSiteKey, VibeInputError } from '../../server/services/vibeService.js'
 import { requireSession } from '../../server/utils/auth.js'
+import type { SiteKind } from '../../src/types/seo.js'
 import { SiteUrlError } from '../../server/utils/siteId.js'
 import { VibeConfigError } from '../../server/utils/vibeKey.js'
+
+/** Left out = live; anything else that isn't one of the two is refused (never guessed). */
+function kindOf(v: unknown): SiteKind {
+  if (v === undefined || v === null || v === '') return 'live'
+  if (v === 'live' || v === 'staging') return v
+  throw new VibeInputError('That isn’t a site of this client.')
+}
 
 const NO_STORE = { headers: { 'Cache-Control': 'no-store' } }
 
@@ -72,15 +80,16 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       const body = (await request.json().catch(() => ({}))) as { siteId?: unknown; account?: unknown }
       return Response.json({ account: await saveAccount(String(body.siteId ?? ''), body.account) })
     }
-    if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? ''), NO_STORE)
+    if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? '', kindOf(params.get('kind'))), NO_STORE)
     if (method === 'GET' && action === 'site-overview') return Response.json({ sites: await siteOverview() }, NO_STORE)
     if (method === 'GET' && action === 'site-data') return Response.json(await siteData(params.get('site') ?? ''), NO_STORE)
     if (method === 'POST' && (action === 'connection-key' || action === 'connection-off')) {
-      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; version?: unknown }
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; version?: unknown; kind?: unknown }
+      const kind = kindOf(body.kind)
       if (typeof body.siteId !== 'string' || !Number.isInteger(body.version)) return Response.json({ error: 'invalid', detail: 'Reload the page and try again.' }, { status: 400 })
-      if (action === 'connection-key') return Response.json(await makeSiteKey(body.siteId, body.version as number), NO_STORE)
-      await removeSiteKey(body.siteId, body.version as number)
-      return Response.json(await getSiteConnection(body.siteId), NO_STORE)
+      if (action === 'connection-key') return Response.json(await makeSiteKey(body.siteId, body.version as number, kind), NO_STORE)
+      await removeSiteKey(body.siteId, body.version as number, kind)
+      return Response.json(await getSiteConnection(body.siteId, kind), NO_STORE)
     }
     return Response.json({ error: 'Not found' }, { status: 404 })
   } catch (err) {

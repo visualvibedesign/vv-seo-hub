@@ -679,7 +679,12 @@ export interface AiUsage {
 
 export type ConnectionState = 'setup' | 'no_key' | 'disconnected' | 'moved' | 'locked' | 'waiting' | 'refused' | 'connected' | 'silent'
 
+/** A client's live site (Client setup › Site URL) or its staging site (migration 0026). */
+export type SiteKind = 'live' | 'staging'
+
 export interface SiteConnection {
+  kind: SiteKind
+  siteUrl: string
   state: ConnectionState
   /** VIBE_KEY_SECRET is set up on the server. */
   ready: boolean

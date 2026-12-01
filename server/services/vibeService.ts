@@ -1,6 +1,7 @@
 // Vibe SEO ↔ SEO Hub: receives each site's signed check-in (POST /api/vibe/checkin) and holds its key. Read-only: the
 // site only talks to us, nothing is sent back to change it. The signature is the lock (no login cookie):
-//   X-Vibe-Site       the site's home URL → site id (siteIdFor, the same md5 the plugin makes)
+//   X-Vibe-Site       the site's home URL → site id (siteIdFor, the same md5 the plugin makes): a client's live site or
+//                     its staging site (migration 0026), each with its own key. An address that is both is refused.
 //   X-Vibe-Time       unix seconds, within 10 minutes
 //   X-Vibe-Signature  sha256=<hex HMAC-SHA256 of "<time>." + the raw body, keyed with that site's own SEO Hub key>
 // Every refusal is the same 401 after the same work, so nobody can find out which sites exist. Nothing from the body, no
@@ -12,7 +13,7 @@ import { decryptSiteKey, encryptSiteKey, keySecretReady, newSiteKey, VibeConfigE
 import { cleanCheckin } from './vibeCheckin.js'
 import { clientRow } from './clientService.js'
 import { connectionState } from '../../src/lib/siteConnection.js'
-import type { SiteConnection } from '../../src/types/seo.js'
+import type { SiteConnection, SiteKind } from '../../src/types/seo.js'
 
 export class VibeInputError extends Error {}
 
@@ -44,13 +45,14 @@ async function rawBody(request: Request): Promise<Buffer | null> {
   }
 }
 
-type SiteRow = { client_id: string; site_id: string; key_cipher: string | null; key_version: number }
+type SiteRow = { id: string; kind: SiteKind; client_id: string; site_id: string; site_url: string | null; key_cipher: string | null; key_version: number }
+const SITE_COLS = 'id, kind, client_id, site_id, site_url, key_cipher, key_version'
 type Refusal = 'wrong_key' | 'bad_time' | 'bad_body'
 
 /** "A check-in was refused": at most once a minute, time + reason only. Runs for unknown sites too (0 rows). */
 async function noteRefusal(siteId: string, reason: Refusal) {
   const now = new Date()
-  await db().from('seo_sites').update({ refused_at: now.toISOString(), refused_reason: reason }).eq('site_id', siteId).or(`refused_at.is.null,refused_at.lt.${new Date(now.getTime() - NOTE_EVERY_MS).toISOString()}`)
+  await db().from('seo_sites').update({ refused_at: now.toISOString(), refused_reason: reason }).eq('site_id', siteId).is('removed_at', null).or(`refused_at.is.null,refused_at.lt.${new Date(now.getTime() - NOTE_EVERY_MS).toISOString()}`)
 }
 
 /** POST /api/vibe/checkin. Never throws: a problem on our side is a plain 500. */
@@ -74,19 +76,21 @@ async function receive(request: Request): Promise<Response> {
 
   const siteId = siteIdFor(home)
   const [siteR, clientR] = await Promise.all([
-    db().from('seo_sites').select('client_id, site_id, key_cipher, key_version').eq('site_id', siteId).maybeSingle(),
+    db().from('seo_sites').select(SITE_COLS).eq('site_id', siteId).is('removed_at', null).maybeSingle(),
     db().from('seo_clients').select('id, site_url').eq('site_id', siteId).maybeSingle(),
   ])
   const site = must(siteR, 'Loading the site') as SiteRow | null
   const client = must(clientR, 'Loading the client') as { id: string; site_url: string } | null
-  // The key only counts for the site it was made for: a client whose URL changed needs a new one.
-  const known = site && client && site.client_id === client.id && site.key_cipher ? site : null
+  // The key only counts for the site it was made for: a client whose URL changed needs a new one. A staging site's
+  // address can't also be a client's live address.
+  const homeUrl = !site ? null : site.kind === 'staging' ? (client ? null : site.site_url) : site.client_id === client?.id ? client.site_url : null
+  const known = site?.key_cipher && homeUrl ? site : null
   const key = known ? decryptSiteKey(known.key_cipher!, { clientId: known.client_id, siteId: known.site_id, version: known.key_version }) : null
   if (known && key === null) console.error('[vibe] a stored key can’t be opened (VIBE_KEY_SECRET changed?)')
 
   const want = createHmac('sha256', key ?? DUMMY_KEY).update(`${time}.`).update(raw).digest()
   const same = timingSafeEqual(want, Buffer.from(signature, 'hex'))
-  if (!same || !known || !client || key === null) {
+  if (!same || !known || !homeUrl || key === null) {
     await noteRefusal(siteId, 'wrong_key')
     return refused()
   }
@@ -108,10 +112,10 @@ async function receive(request: Request): Promise<Response> {
     return reply({ error: 'bad_body' }, 400)
   }
 
-  const clean = cleanCheckin(sent as Record<string, unknown>, client.site_url)
+  const clean = cleanCheckin(sent as Record<string, unknown>, homeUrl)
   const result = must(
-    await db().rpc('seo_apply_checkin', {
-      p_client: known.client_id,
+    await db().rpc('seo_apply_site_checkin', {
+      p_site_row: known.id,
       p_key_version: known.key_version,
       p_time: Number(time),
       p_body_sha: createHash('sha256').update(raw).digest('hex'),
@@ -133,6 +137,11 @@ async function client(siteId: string) {
   if (!c) throw new VibeInputError('That client doesn’t exist.')
   return c
 }
+
+const NO_STAGING = 'This client has no staging site. Add it in Client setup first.'
+
+/** The client's live site, or its staging site in use (a removed one doesn't count). */
+const siteQuery = (clientId: string, kind: SiteKind, cols: string) => db().from('seo_sites').select(cols).eq('client_id', clientId).eq('kind', kind).is('removed_at', null).maybeSingle()
 
 const CHANGED = 'The key was changed while this page was open. Reload the page.'
 
@@ -156,16 +165,17 @@ export function connectionFacts(s: ConnectionRow | null, siteId: string) {
 }
 
 /** The client's connection for Connect site: never the key or its encrypted form, only its last 4 characters. */
-export async function getSiteConnection(siteId: string): Promise<SiteConnection> {
+export async function getSiteConnection(siteId: string, kind: SiteKind = 'live'): Promise<SiteConnection> {
   const c = await client(siteId)
-  const [rowR, logR] = await Promise.all([
-    db().from('seo_sites').select('client_id, site_id, key_cipher, key_last4, key_version, key_made_at, last_checkin_at, refused_at, refused_reason, vvda_version, vseo_version, seo_plugin').eq('client_id', c.id).maybeSingle(),
-    db().from('seo_site_checkins').select('id, received_at, pages_seen, pages_new, pages_changed, pages_gone, pages_cut').eq('client_id', c.id).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(LOG_ROWS),
-  ])
-  const s = must(rowR, 'Loading the connection') as ConnectionRow | null
-  const log = (must(logR, 'Loading the check-in log') ?? []) as LogRow[]
-  const facts = connectionFacts(s, c.site_id)
+  const s = must(await siteQuery(c.id, kind, `${SITE_COLS}, key_last4, key_made_at, last_checkin_at, refused_at, refused_reason, vvda_version, vseo_version, seo_plugin`), 'Loading the connection') as unknown as ConnectionRow | null
+  if (kind === 'staging' && !s) throw new VibeInputError(NO_STAGING)
+  const log = s
+    ? (must(await db().from('seo_site_checkins').select('id, received_at, pages_seen, pages_new, pages_changed, pages_gone, pages_cut').eq('site', s.id).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(LOG_ROWS), 'Loading the check-in log') as LogRow[])
+    : []
+  const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
   return {
+    kind,
+    siteUrl: kind === 'live' ? c.site_url : s!.site_url!,
     ...facts,
     state: connectionState(facts, Date.now()),
     last4: s?.key_last4 ?? null,
@@ -180,25 +190,27 @@ export async function getSiteConnection(siteId: string): Promise<SiteConnection>
  * Makes (or replaces) the client's key. The key is returned this once and only its encrypted form is kept.
  * `seen` = the key version the page showed: if someone changed the key since, nothing is replaced.
  */
-export async function makeSiteKey(siteId: string, seen?: number): Promise<{ key: string; last4: string }> {
+export async function makeSiteKey(siteId: string, seen?: number, kind: SiteKind = 'live'): Promise<{ key: string; last4: string }> {
   const c = await client(siteId)
-  const old = must(await db().from('seo_sites').select('client_id, site_id, key_cipher, key_version').eq('client_id', c.id).maybeSingle(), 'Loading the site') as SiteRow | null
+  const old = must(await siteQuery(c.id, kind, SITE_COLS), 'Loading the site') as unknown as SiteRow | null
+  if (kind === 'staging' && !old) throw new VibeInputError(NO_STAGING)
+  const address = kind === 'live' ? c.site_id : old!.site_id
   const key = newSiteKey()
   if (seen !== undefined && seen !== (old?.key_version ?? 0)) throw new VibeInputError(CHANGED)
   const ver = (old?.key_version ?? 0) + 1
-  const row = { site_id: c.site_id, key_cipher: encryptSiteKey(key, { clientId: c.id, siteId: c.site_id, version: ver }), key_last4: key.slice(-4), key_version: ver, key_made_at: 'now', refused_at: null, refused_reason: null }
+  const row = { site_id: address, key_cipher: encryptSiteKey(key, { clientId: c.id, siteId: address, version: ver }), key_last4: key.slice(-4), key_version: ver, key_made_at: 'now', refused_at: null, refused_reason: null }
   // key_made_at 'now' = the database's clock, the same one that stamps last_checkin_at.
   // Two people at once: only one key is saved, the other is told to look again (their key would never work).
-  const res = old ? await db().from('seo_sites').update(row).eq('client_id', c.id).eq('key_version', old.key_version).select('client_id') : await db().from('seo_sites').insert({ client_id: c.id, ...row }).select('client_id')
+  const res = old ? await db().from('seo_sites').update(row).eq('id', old.id).eq('key_version', old.key_version).is('removed_at', null).select('client_id') : await db().from('seo_sites').insert({ client_id: c.id, ...row }).select('client_id')
   if (res.error && res.error.code === '23505') throw new VibeInputError('A key was just made for this site. Reload the page.')
   if (!(must(res, 'Saving the key') as unknown[]).length) throw new VibeInputError('A key was just made for this site. Reload the page.')
   return { key, last4: row.key_last4 }
 }
 
 /** Removes the key (check-ins stop working right away). What was received stays. */
-export async function removeSiteKey(siteId: string, seen?: number): Promise<void> {
+export async function removeSiteKey(siteId: string, seen?: number, kind: SiteKind = 'live'): Promise<void> {
   const c = await client(siteId)
-  let q = db().from('seo_sites').update({ key_cipher: null, key_last4: null, refused_at: null, refused_reason: null }).eq('client_id', c.id)
+  let q = db().from('seo_sites').update({ key_cipher: null, key_last4: null, refused_at: null, refused_reason: null }).eq('client_id', c.id).eq('kind', kind).is('removed_at', null)
   if (seen !== undefined) q = q.eq('key_version', seen)
   const done = must(await q.select('client_id'), 'Removing the key') as unknown[]
   if (seen !== undefined && !done.length) throw new VibeInputError(CHANGED)

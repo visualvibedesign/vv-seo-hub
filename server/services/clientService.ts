@@ -196,12 +196,18 @@ export async function clientDetail(c: ClientRow): Promise<ClientDetail> {
   }
 }
 
+/** Whose staging site (in use) this address is, or null. */
+export async function stagingOwner(siteId: string): Promise<string | null> {
+  const r = must(await db().from('seo_sites').select('seo_clients(name)').eq('site_id', siteId).eq('kind', 'staging').is('removed_at', null).maybeSingle(), 'Checking staging sites') as unknown as { seo_clients: { name: string } | null } | null
+  return r ? `${r.seo_clients?.name ?? 'Another client'} (staging site)` : null
+}
+
 /** Live check for the form: cleaned URL, its plugin site id, and whether another client already has it. */
 export async function checkSiteId(url: string, currentSiteId?: string): Promise<SiteIdCheck> {
   const siteUrl = normalizeSiteUrl(url)
   const siteId = siteIdFor(siteUrl)
   const other = siteId === currentSiteId ? null : await clientRow(siteId)
-  return { siteUrl, siteId, takenBy: other?.name ?? null }
+  return { siteUrl, siteId, takenBy: other?.name ?? (await stagingOwner(siteId)) }
 }
 
 // ---- Save (add / edit) --------------------------------------------------------------
