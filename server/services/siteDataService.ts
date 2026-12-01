@@ -1,6 +1,6 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
-import { connectionState } from '../../src/lib/siteConnection.js'
+import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
 import type { LivePage, SiteData, SiteOverviewRow } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
@@ -28,13 +28,16 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
     const siteId = sites.get(s.client_id)
     if (!siteId) return []
     const facts = connectionFacts(s, siteId)
+    const now = Date.now()
+    const state = connectionState(facts, now)
     const sum = facts.moved ? null : s.summary
     const v = facts.moved ? null : s.weekly?.visitors
     return [
       {
         siteId,
-        state: connectionState(facts, Date.now()),
+        state,
         lastCheckinAt: facts.lastCheckinAt,
+        stopped: stoppedCheckingIn(facts, state, now),
         score: scoreOf(sum),
         pages: num(sum?.pages),
         noMeta: num(sum?.missing_desc),

@@ -1,7 +1,7 @@
 // Connect site: what the connection's status is, and how it's said. Shared by the server and the page.
 // Connected = a check-in signed with the current key in the last 48 hours. Anyone can send a bad check-in with a site's
 // address, so a refused one never turns Connected off: it's only an extra line there.
-import type { ConnectionState, SiteConnection } from '../types/seo.js'
+import type { ConnectionState, SiteConnection, SiteData } from '../types/seo.js'
 
 export const SILENT_MS = 48 * 3_600_000
 
@@ -41,6 +41,22 @@ const WHY: Record<ConnectionState, string> = {
   refused: 'The site’s check-in was refused, so it isn’t connected with this key yet.',
   silent: 'Nothing from the site in 48 hours. Check WordPress › Settings › Vibe SEO: its “Last sent” line says why.',
   connected: '',
+}
+
+/**
+ * "Needs you": the site used to check in and hasn't for 48 hours. Not when the key was removed on purpose, and not when
+ * SEO Hub itself isn't set up (that isn't the site's doing).
+ */
+export function stoppedCheckingIn(c: Pick<SiteConnection, 'lastCheckinAt'>, state: ConnectionState, now: number): boolean {
+  if (!c.lastCheckinAt || state === 'connected' || state === 'disconnected' || state === 'no_key' || state === 'setup') return false
+  return now - Date.parse(c.lastCheckinAt) > SILENT_MS
+}
+
+/** Connected, but there's no page list to show (or it's an old one): why. null = nothing to say. */
+export function pageListNote(d: Pick<SiteData, 'state' | 'listAt' | 'seoPlugin'>): string | null {
+  if (d.state !== 'connected') return null
+  if (!d.seoPlugin) return d.listAt ? 'Connected, but the site has no SEO plugin on now (Yoast or Rank Math), so it stopped sending its pages. These are the last ones it sent.' : 'Connected, but the site has no SEO plugin on (Yoast or Rank Math), so it doesn’t send its pages.'
+  return d.listAt ? null : 'Connected, but the site hasn’t sent its page list yet (Vibe SEO 1.3.0 sends it).'
 }
 
 /** Why it isn't connected, in plain words. */

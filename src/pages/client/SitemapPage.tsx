@@ -8,7 +8,7 @@ import { useSiteData } from '../../hooks/useSiteData'
 import { useBackfillPages, usePages, useSaveHotspots, useSiteStructure, useSkipHotspotDraft } from '../../hooks/usePages'
 import { agencyDateTime } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
-import { whyNot } from '../../lib/siteConnection'
+import { pageListNote, whyNot } from '../../lib/siteConnection'
 import { comparePage, matchPages, pathOfUrl, planState, type PlanState } from '../../lib/siteData'
 import { hotspotChecks, inRange, META_RANGE, slugPath, TITLE_RANGE } from '../../lib/hotspots'
 import { ACTION_LABEL, ACTION_TONE, STRUCTURE_LABEL, TYPE_LABEL } from '../../lib/pages'
@@ -391,7 +391,7 @@ function LiveNow({ siteId, siteUrl, page, live: d, failed, action, onAction }: {
             <Bone className="h-10 w-full rounded-xl" />
           ) : !d.listAt ? (
             <span>
-              {d.state === 'connected' ? 'Connected, but the site hasn’t sent its pages yet.' : `Not connected. ${whyNot(d.state)}`} {connect}
+              {pageListNote(d) ?? `Not connected. ${whyNot(d.state)}`} {connect}
             </span>
           ) : (
             <>
@@ -399,6 +399,7 @@ function LiveNow({ siteId, siteUrl, page, live: d, failed, action, onAction }: {
                 Sent {agencyDateTime(d.listAt)} (Manila){l ? ` · ${pathOfUrl(l.url)}` : ''}.{d.state !== 'connected' && ' The site isn’t connected now, so this may be old. '}
                 {d.state !== 'connected' && connect}
               </span>
+              {pageListNote(d) && <span>{pageListNote(d)}</span>}
               {l ? (
                 <>
                   <LiveVsPlan fields={fields} />

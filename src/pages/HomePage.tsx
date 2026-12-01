@@ -29,13 +29,14 @@ function greeting(d = new Date()): string {
 export default function HomePage() {
   const q = useClients()
   const templates = useTemplates()
+  const sites = useSiteOverview()
   const all = q.data ?? []
   const active = all.filter((c) => c.status === 'active')
   const keywords = active.reduce((n, c) => n + c.counts.keywords, 0)
   const tracked = active.reduce((n, c) => n + c.counts.tracked, 0)
   const recent = [...all].filter((c) => c.status !== 'archived').sort((a, b) => b.counts.lastWorkedAt.localeCompare(a.counts.lastWorkedAt)).slice(0, RECENT)
   const needs = active
-    .flatMap((c) => needsYouItems(c).map((item) => ({ item, client: c })))
+    .flatMap((c) => needsYouItems(c, sites.data?.get(c.siteId)).map((item) => ({ item, client: c })))
     .sort((a, b) => a.item.rank - b.item.rank || b.client.counts.lastWorkedAt.localeCompare(a.client.counts.lastWorkedAt))
     .slice(0, 6)
 
@@ -111,7 +112,7 @@ export default function HomePage() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <h2 className="m-0 font-display text-[30px] font-semibold leading-tight phone:text-[24px]">Needs you</h2>
-          <NeedsYou items={needs} pending={q.isPending} />
+          <NeedsYou items={needs} pending={q.isPending || sites.isPending} />
           <div className="flex flex-col items-start gap-2 rounded-[22px] border border-solid border-vv-line bg-vv-green-100 px-6 py-5">
             <h3 className="m-0 text-[17px] font-bold text-vv-green-ink">Templates you reuse</h3>
             <p className="m-0 text-[15px] leading-normal text-vv-green-ink">
