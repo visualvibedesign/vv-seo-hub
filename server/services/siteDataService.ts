@@ -1,7 +1,7 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
 import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
-import type { LivePage, SiteData, SiteOverviewRow } from '../../src/types/seo.js'
+import type { LivePage, SiteData, SiteKind, SiteOverviewRow } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
@@ -51,14 +51,15 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
 
 type PageRow = { wp_id: number; url: string; url_key: string; post_type: string; title: string | null; seo_title: string | null; meta: string | null; keyphrase: string | null; score: number | null; plugin_score: number | null; missing_alt: number | null; orphan: boolean | null; links_in: number | null; indexed: boolean | null; last_edited: string | null }
 
-/** Everything the site last sent about its pages, plus its QA summary and duplicate keyphrases. */
-export async function siteData(siteId: string): Promise<SiteData> {
+/** Everything the live (or staging) site last sent about its pages, plus its QA summary and duplicate keyphrases. */
+export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise<SiteData> {
   const c = await clientRow(siteId)
   if (!c) throw new VibeInputError('That client doesn’t exist.')
-  const rowR = await db().from('seo_sites').select(`${COLS}, qa, dups`).eq('client_id', c.id).eq('kind', 'live').maybeSingle()
+  const rowR = await db().from('seo_sites').select(`${COLS}, qa, dups`).eq('client_id', c.id).eq('kind', kind).is('removed_at', null).maybeSingle()
   const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
-  const facts = connectionFacts(s, c.site_id)
-  const empty: SiteData = { state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0 }
+  if (kind === 'staging' && !s) throw new VibeInputError('This client has no staging site.')
+  const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
+  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0 }
   if (!s || facts.moved) return empty
   const [listR, goneR] = await Promise.all([
     db().from('seo_site_checkins').select('received_at, pages_cut').eq('site', s.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),

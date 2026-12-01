@@ -1,5 +1,6 @@
 import { HIDDEN, plainText, textLength, type FieldCompare, type PlanState } from '../../lib/siteData'
 import { PILL } from '../../lib/ui'
+import type { SiteKind } from '../../types/seo'
 
 // Live page next to the plan: shared by Site check and Sitemap + hotspots (design: docs/design/overview/SiteCheck.dc.html).
 
@@ -20,13 +21,14 @@ const PLAN: Record<PlanState, { text: string; cls: string }> = {
   planned: { text: 'Not live yet', cls: 'bg-vv-st-waiting text-vv-st-waiting-ink' },
 }
 
-export function PlanPill({ state }: { state: PlanState }) {
-  return <span className={`${PILL} !px-2.5 !py-0.5 ${PLAN[state].cls}`}>{PLAN[state].text}</span>
+export function PlanPill({ state, kind = 'live' }: { state: PlanState; kind?: SiteKind }) {
+  const p = kind === 'staging' && (state === 'planned' || state === 'notfound') ? { text: 'Not on staging yet', cls: PLAN.planned.cls } : PLAN[state]
+  return <span className={`${PILL} !px-2.5 !py-0.5 ${p.cls}`}>{p.text}</span>
 }
 
 const size = (f: FieldCompare, v: string | null) => (v && (f.key === 'title' || f.key === 'meta') ? ` · ${textLength(v)} characters` : '')
 
-export function LiveVsPlan({ fields }: { fields: FieldCompare[] }) {
+export function LiveVsPlan({ fields, kind = 'live' }: { fields: FieldCompare[]; kind?: SiteKind }) {
   return (
     <div className="flex flex-col gap-3.5">
       {fields.map((f) => (
@@ -37,7 +39,7 @@ export function LiveVsPlan({ fields }: { fields: FieldCompare[] }) {
             {f.state === 'same' && <span className={`${PILL} !px-2 !py-0 !text-[11px] bg-vv-st-done text-vv-st-done-ink`}>Same</span>}
           </div>
           <div className="rounded-[14px] bg-vv-pink-100 px-3 py-2.5 text-[13px]">
-            <span className="block text-[11px] font-bold text-vv-pink-ink">LIVE{size(f, f.live)}</span>
+            <span className="block text-[11px] font-bold text-vv-pink-ink">{kind === 'staging' ? 'STAGING' : 'LIVE'}{size(f, f.live)}</span>
             <LiveText value={f.live} missing={f.missing} />
           </div>
           <div className="rounded-[14px] bg-vv-lavender-100 px-3 py-2.5 text-[13px]">

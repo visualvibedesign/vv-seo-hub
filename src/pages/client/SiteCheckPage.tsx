@@ -1,18 +1,20 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Dash, PageHead, Panel, Soon, Tile } from '../../components/overview/OverviewParts'
 import { LiveText, LiveVsPlan, PlanPill } from '../../components/pages/LiveVsPlan'
 import { Bone } from '../../components/ui/Loading'
 import { usePages } from '../../hooks/usePages'
 import { useSiteData } from '../../hooks/useSiteData'
+import { useSiteKind } from '../../hooks/useSiteKind'
 import { agencyDateTime } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
 import { pageListNote, whyNot } from '../../lib/siteConnection'
 import { comparePage, HIDDEN, isTemplate, matchPages, META_LEN, pageIssues, pathOfUrl, planState, primaryOf, textLength, TITLE_LEN, type FieldCompare, type Issue, type PlanState } from '../../lib/siteData'
 import { BTN_GHOST, PILL, siteLabel } from '../../lib/ui'
-import type { LivePage, SiteData, SitePage } from '../../types/seo'
+import type { ClientDetail, LivePage, SiteData, SiteKind, SitePage } from '../../types/seo'
 
 // Client Overview › Site check (/clients/{site id}/site-check): every live page the site sent, checked against the plan.
 // Design: docs/design/overview/SiteCheck.dc.html. From the Vibe SEO check-in: title, meta, keyphrase, missing alt,
@@ -20,11 +22,11 @@ import type { LivePage, SiteData, SitePage } from '../../types/seo'
 
 type Row = { key: string; live: LivePage | null; plan: SitePage | null; fields: FieldCompare[]; issues: Issue[]; state: PlanState }
 
-function rowsOf(d: SiteData, plan: SitePage[], siteUrl: string): Row[] {
-  const { byPlan, byLive } = matchPages(plan, d.pages, siteUrl)
+function rowsOf(d: SiteData, plan: SitePage[], siteUrl: string, liveUrl: string): Row[] {
+  const { byPlan, byLive } = matchPages(plan, d.pages, siteUrl, liveUrl)
   const live = d.pages.map((l): Row => {
     const p = byLive.get(l.id) ?? null
-    const fields = comparePage(p, l, siteUrl, d.seoPlugin)
+    const fields = comparePage(p, l, siteUrl, d.seoPlugin, liveUrl)
     return { key: `l${l.id}`, live: l, plan: p, fields, issues: pageIssues(l, p, fields, d.dups ?? []), state: planState(fields, p) }
   })
   const waiting = plan.filter((p) => !byPlan.has(p.id)).map((p): Row => ({ key: `p${p.id}`, live: null, plan: p, fields: [], issues: [], state: p.status === 'live' && d.listAt && !d.cut ? 'notfound' : 'planned' }))
@@ -45,18 +47,20 @@ const FILTERS: { key: string; label: string; test: (r: Row) => boolean }[] = [
 
 export default function SiteCheckPage() {
   const c = useClientContext()
-  return <SiteCheck key={c.siteId} siteId={c.siteId} siteUrl={c.siteUrl} />
+  const { kind, url, setKind } = useSiteKind(c)
+  return <SiteCheck key={`${c.siteId} ${url}`} client={c} kind={kind} siteUrl={url} setKind={setKind} />
 }
 
-function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
+function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail; kind: SiteKind; siteUrl: string; setKind: (k: SiteKind) => void }) {
+  const { siteId, siteUrl: liveUrl } = c
   const pagesQ = usePages(siteId)
-  const dataQ = useSiteData(siteId)
+  const dataQ = useSiteData(siteId, kind)
   const [filter, setFilter] = useState('all')
   const [picked, setPicked] = useState<string | null>(null)
   const detail = useRef<HTMLDivElement>(null)
   const d = dataQ.data
   const plan = pagesQ.data?.pages
-  const rows = useMemo(() => (d && plan ? rowsOf(d, plan, siteUrl) : []), [d, plan, siteUrl])
+  const rows = useMemo(() => (d && plan ? rowsOf(d, plan, siteUrl, liveUrl) : []), [d, plan, siteUrl, liveUrl])
   const problem = dataQ.error ?? pagesQ.error
   const site = siteLabel(siteUrl)
   const checked = Boolean(d?.listAt && plan) // both loaded, so a count is never a passing 0
@@ -75,14 +79,17 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
       <PageHead
         lead="Site check,"
         accent="page by page."
-        sub={d?.listAt ? `${d.pages.length} live page${d.pages.length === 1 ? '' : 's'} from ${site} · sent ${agencyDateTime(d.listAt)} (Manila), checked against the Day 5 plan` : `${site} · live pages show here once the site sends them`}
-      />
+        sub={d?.listAt ? `${d.pages.length} ${kind === 'live' ? 'live ' : ''}page${d.pages.length === 1 ? '' : 's'} from ${site} · sent ${agencyDateTime(d.listAt)} (Manila), checked against the Day 5 plan` : `${site} · its pages show here once the site sends them`}
+      >
+        {c.staging && <SiteSwitch kind={kind} onChange={setKind} />}
+      </PageHead>
+      {kind === 'staging' && <StagingNote />}
       {problem && (
         <p role="alert" className="m-0 text-[14px] font-semibold text-vv-red">
           {problem instanceof ApiError && problem.detail ? problem.detail : 'Couldn’t load the site check. Try again in a moment.'}
         </p>
       )}
-      {d && <ConnectionNote d={d} siteId={siteId} />}
+      {d && <ConnectionNote d={d} siteId={siteId} kind={kind} />}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         <Tile label="SEO score" value={d?.summary?.score ?? <Dash />} note="Out of 100, from Vibe SEO" tone="purple" />
@@ -108,7 +115,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
       )}
 
       <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1100px)]:grid-cols-1">
-        <Panel flush title="Pages" sub={checked ? 'Live pages, then planned pages that aren’t on the site' : 'From the plan · live columns fill in once the site sends its pages'}>
+        <Panel flush title="Pages" sub={checked ? `${kind === 'live' ? 'Live pages' : 'Staging pages'}, then planned pages that aren’t on the site` : 'From the plan · live columns fill in once the site sends its pages'}>
           {(pagesQ.isPending || dataQ.isPending) && !problem && <Bone className="m-5 h-40 rounded-[14px]" />}
           {d && plan && rows.length === 0 && (
             <p className="m-0 px-5 pb-5 text-[13px] text-vv-body">
@@ -120,7 +127,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
             </p>
           )}
           {rows.length > 0 && shown.length === 0 && <p className="m-0 px-5 pb-5 text-[13px] text-vv-body">No pages here.</p>}
-          {shown.length > 0 && <PagesTable rows={shown} selected={picked} onPick={pick} />}
+          {shown.length > 0 && <PagesTable rows={shown} kind={kind} selected={picked} onPick={pick} />}
           {d && d.goneCount > 0 && (
             <details className="border-0 border-t border-solid border-vv-line px-5 py-3 text-[13px]">
               <summary className="cursor-pointer font-semibold">
@@ -142,8 +149,8 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
 
         <div className="flex min-w-0 flex-col gap-4">
           <div ref={detail} className="scroll-mt-4">
-            <Panel title={sel ? (sel.live ? pathOfUrl(sel.live.url) : (sel.plan?.name ?? '')) : 'Live page vs plan'} sub={sel?.plan ? `${sel.plan.code ? `${sel.plan.code} · ` : ''}${sel.plan.name} · keyword owner: ${primaryOf(sel.plan) ?? '—'}` : undefined}>
-              <Detail row={sel} siteId={siteId} />
+            <Panel title={sel ? (sel.live ? pathOfUrl(sel.live.url) : (sel.plan?.name ?? '')) : `${kind === 'live' ? 'Live' : 'Staging'} page vs plan`} sub={sel?.plan ? `${sel.plan.code ? `${sel.plan.code} · ` : ''}${sel.plan.name} · keyword owner: ${primaryOf(sel.plan) ?? '—'}` : undefined}>
+              <Detail row={sel} siteId={siteId} kind={kind} />
             </Panel>
           </div>
           {d && <FromPlugin d={d} />}
@@ -154,7 +161,7 @@ function SiteCheck({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
 }
 
 /** Not connected: say so and why, and that what's shown is the last thing the site sent. */
-function ConnectionNote({ d, siteId }: { d: SiteData; siteId: string }) {
+function ConnectionNote({ d, siteId, kind }: { d: SiteData; siteId: string; kind: SiteKind }) {
   const note = pageListNote(d)
   if (d.state === 'connected' && !note) return null
   return (
@@ -163,7 +170,7 @@ function ConnectionNote({ d, siteId }: { d: SiteData; siteId: string }) {
         {note ?? `Not connected. ${whyNot(d.state)}`}
         {d.state !== 'connected' && d.lastCheckinAt && d.listAt && ` This is what it last sent, on ${agencyDateTime(d.lastCheckinAt)} (Manila).`}
       </span>
-      <Link to={clientPath(siteId, 'site')} className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`}>
+      <Link to={`${clientPath(siteId, 'site')}${kind === 'staging' ? '?on=staging' : ''}`} className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`}>
         Site connection
       </Link>
     </div>
@@ -184,7 +191,7 @@ function Length({ value, missing, range }: { value: string | null; missing: bool
   return <Chip cls={n >= range[0] && n <= range[1] ? GOOD : WARN}>{n}</Chip>
 }
 
-function PagesTable({ rows, selected, onPick }: { rows: Row[]; selected: string | null; onPick: (key: string) => void }) {
+function PagesTable({ rows, kind, selected, onPick }: { rows: Row[]; kind: SiteKind; selected: string | null; onPick: (key: string) => void }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[860px] border-collapse text-[13px]">
@@ -212,7 +219,7 @@ function PagesTable({ rows, selected, onPick }: { rows: Row[]; selected: string 
                   <div className="text-[11px] text-vv-body">{l ? <LiveText value={l.title} /> : 'In the plan'}</div>
                 </td>
                 <td className="px-2 py-2.5">
-                  <PlanPill state={r.state} />
+                  <PlanPill state={r.state} kind={kind} />
                 </td>
                 <td className="px-2 py-2.5">{l ? <Length value={l.seoTitle} missing={false} range={TITLE_LEN} /> : <Dash />}</td>
                 <td className="px-2 py-2.5">{l ? <Length value={l.meta} missing={f('meta')!.missing} range={META_LEN} /> : <Dash />}</td>
@@ -247,12 +254,12 @@ function PagesTable({ rows, selected, onPick }: { rows: Row[]; selected: string 
   )
 }
 
-function Detail({ row: r, siteId }: { row: Row | null; siteId: string }) {
-  if (!r) return <p className="m-0 text-[13px] leading-relaxed text-vv-body">Pick a page to see its live title and meta next to the planned ones, and a fix list.</p>
+function Detail({ row: r, siteId, kind }: { row: Row | null; siteId: string; kind: SiteKind }) {
+  if (!r) return <p className="m-0 text-[13px] leading-relaxed text-vv-body">Pick a page to see its title and meta on the site next to the planned ones, and a fix list.</p>
   if (!r.live)
     return (
       <p className="m-0 text-[13px] leading-relaxed text-vv-body">
-        {r.state === 'notfound' ? 'The plan says this page is live, but the site didn’t send a page with its URL. Check the URL in the plan.' : 'Planned: no live page with its URL yet.'}{' '}
+        {kind === 'staging' ? 'Planned: no page with its path on the staging site yet.' : r.state === 'notfound' ? 'The plan says this page is live, but the site didn’t send a page with its URL. Check the URL in the plan.' : 'Planned: no live page with its URL yet.'}{' '}
         <Link to={`${strategyPath(siteId, 'pages')}?page=${r.plan!.id}`} className="font-semibold text-vv-purple-deep">
           Open in Sitemap
         </Link>
@@ -262,9 +269,9 @@ function Detail({ row: r, siteId }: { row: Row | null; siteId: string }) {
   return (
     <>
       <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-vv-purple-deep [overflow-wrap:anywhere]">
-        Open the live page ↗
+        Open the {kind === 'live' ? 'live' : 'staging'} page ↗
       </a>
-      <LiveVsPlan fields={r.fields} />
+      <LiveVsPlan fields={r.fields} kind={kind} />
       <div className="flex flex-col gap-1.5">
         <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-vv-purple-ink">Fix list</span>
         {r.issues.length === 0 && <span className="text-[13px] text-vv-body">Nothing to fix from what the site sends.</span>}

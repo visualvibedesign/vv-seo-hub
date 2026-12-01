@@ -119,6 +119,8 @@ export interface ClientSummary {
 }
 
 export interface ClientDetail extends ClientSummary {
+  /** The staging site in use (migration 0026), or null */
+  staging: { siteId: string; siteUrl: string } | null
   idealClient: string | null
   usp: string | null
   success12mo: string | null
@@ -742,6 +744,7 @@ export interface LivePage {
 }
 
 export interface SiteData {
+  kind: SiteKind
   state: ConnectionState
   lastCheckinAt: string | null
   /** When the last page list came (null = never) */

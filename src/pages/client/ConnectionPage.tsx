@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { LilacTable, PageHead, Panel, Soon } from '../../components/overview/OverviewParts'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
 import { useConnection, useDisconnect, useMakeKey } from '../../hooks/useConnection'
+import { useSiteKind } from '../../hooks/useSiteKind'
 import { agencyDateTime } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
 import { logText, openRefusal, whyNot } from '../../lib/siteConnection'
 import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL, PILL_DONE, siteLabel } from '../../lib/ui'
-import type { ClientDetail, SiteConnection } from '../../types/seo'
+import type { ClientDetail, SiteConnection, SiteKind } from '../../types/seo'
 
 // Client Overview › Site connection (/clients/{site id}/site): the per-site SEO Hub key (shown once), whether the Vibe
 // SEO plugin is checking in, and the check-in log. Design: docs/design/overview/Connection.dc.html. "Ask for a
@@ -28,20 +31,33 @@ const message = (e: unknown, fallback: string) => (e instanceof ApiError && e.de
 
 export default function ConnectionPage() {
   const c = useClientContext()
-  const site = siteLabel(c.siteUrl)
+  const { kind, url, setKind } = useSiteKind(c)
+  const site = siteLabel(url)
   return (
     <>
-      <PageHead lead="Site connection," accent="via Vibe SEO." sub={`The plugin on ${site} checks in once a day. Nothing is pushed to the site without your OK.`} />
-      {/* A new client starts clean: a key just made for another client can't stay on screen. */}
-      <Connection key={c.siteId} client={c} site={site} />
+      <PageHead lead="Site connection," accent="via Vibe SEO." sub={`The plugin on ${site} checks in once a day. Nothing is pushed to the site without your OK.`}>
+        {c.staging && <SiteSwitch kind={kind} onChange={setKind} />}
+      </PageHead>
+      {kind === 'staging' && <StagingNote />}
+      {/* Another client or site starts clean: a key just made for one can't stay on screen. */}
+      <Connection key={`${c.siteId} ${url}`} client={c} site={site} kind={kind} />
+      {!c.staging && (
+        <p className="m-0 text-[13px] text-vv-body">
+          Building a new site? Add its staging address in{' '}
+          <Link to={`/clients/${c.siteId}/strategy/setup`} className="font-semibold text-vv-purple-deep">
+            Client setup
+          </Link>{' '}
+          to connect it too.
+        </p>
+      )}
     </>
   )
 }
 
-function Connection({ client: c, site }: { client: ClientDetail; site: string }) {
-  const q = useConnection(c.siteId)
-  const make = useMakeKey(c.siteId)
-  const off = useDisconnect(c.siteId)
+function Connection({ client: c, site, kind }: { client: ClientDetail; site: string; kind: SiteKind }) {
+  const q = useConnection(c.siteId, kind)
+  const make = useMakeKey(c.siteId, kind)
+  const off = useDisconnect(c.siteId, kind)
   const [newKey, setNewKey] = useState<string | null>(null)
   const [askNew, setAskNew] = useState(false)
   const [askOff, setAskOff] = useState(false)
@@ -92,7 +108,7 @@ function Connection({ client: c, site }: { client: ClientDetail; site: string })
           {error}
         </p>
       )}
-      <Status s={s} client={c} site={site} busy={busy} making={make.isPending} onMake={makeKey} />
+      <Status s={s} site={site} busy={busy} making={make.isPending} onMake={makeKey} />
 
       <div className="grid grid-cols-2 items-start gap-4 [@media(max-width:1000px)]:grid-cols-1">
         <Panel title="Connection key">
@@ -194,12 +210,12 @@ function Connection({ client: c, site }: { client: ClientDetail; site: string })
   )
 }
 
-function Status({ s, client: c, site, busy, making, onMake }: { s: SiteConnection; client: ClientDetail; site: string; busy: boolean; making: boolean; onMake: () => void }) {
+function Status({ s, site, busy, making, onMake }: { s: SiteConnection; site: string; busy: boolean; making: boolean; onMake: () => void }) {
   const on = s.state === 'connected'
   const refusal = openRefusal(s)
   const last = s.lastCheckinAt ? `Last check-in ${when(s.lastCheckinAt)}` : 'No check-in yet'
   const openSite = (
-    <a href={c.siteUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} min-h-11 px-[18px] text-[13px]`}>
+    <a href={s.siteUrl} target="_blank" rel="noopener noreferrer" className={`${BTN_GHOST} min-h-11 px-[18px] text-[13px]`}>
       Open site ↗
     </a>
   )

@@ -27,14 +27,28 @@ export function urlKey(url: string): string | null {
   }
 }
 
-/** A planned URL ("/about/" or a full one) as a key, on this client's site. */
-function planKey(url: string | null, siteUrl: string): string | null {
+/**
+ * A planned URL ("/about/" or a full one) on the site being looked at. The plan is written for the live site: on the
+ * staging site it's the same path there (the host, and a folder the live site may be in, are swapped).
+ */
+function planUrl(url: string | null, siteUrl: string, liveUrl: string): string | null {
   if (!url?.trim()) return null
   try {
-    return urlKey(new URL(url.trim(), siteUrl).href)
+    const u = new URL(url.trim(), liveUrl)
+    if (siteUrl === liveUrl) return u.href
+    const live = new URL(liveUrl)
+    const base = live.pathname.replace(/\/+$/, '')
+    const bare = (h: string) => h.toLowerCase().replace(/^www\./, '')
+    if (bare(u.host) !== bare(live.host) || (base && u.pathname !== base && !u.pathname.startsWith(`${base}/`))) return null
+    return new URL(siteUrl.replace(/\/+$/, '') + (u.pathname.slice(base.length) || '/') + u.search).href
   } catch {
     return null
   }
+}
+
+const planKey = (url: string | null, siteUrl: string, liveUrl: string) => {
+  const u = planUrl(url, siteUrl, liveUrl)
+  return u ? urlKey(u) : null
 }
 
 /** "/about/" from a full URL. */
@@ -48,12 +62,12 @@ export function pathOfUrl(url: string): string {
 }
 
 /** Each planned page with its live page (its current URL first, then the URL it's moving to), and what's left over. */
-export function matchPages(plan: SitePage[], live: LivePage[], siteUrl: string): { byPlan: Map<string, LivePage>; byLive: Map<number, SitePage>; unplanned: LivePage[] } {
+export function matchPages(plan: SitePage[], live: LivePage[], siteUrl: string, liveUrl = siteUrl): { byPlan: Map<string, LivePage>; byLive: Map<number, SitePage>; unplanned: LivePage[] } {
   const byKey = new Map(live.map((l) => [l.urlKey, l]))
   const byPlan = new Map<string, LivePage>()
   const byLive = new Map<number, SitePage>()
   for (const p of plan) {
-    const hit = [p.url, p.urlTarget].map((u) => planKey(u, siteUrl)).map((k) => (k ? byKey.get(k) : undefined)).find(Boolean)
+    const hit = [p.url, p.urlTarget].map((u) => planKey(u, siteUrl, liveUrl)).map((k) => (k ? byKey.get(k) : undefined)).find(Boolean)
     if (!hit) continue
     byPlan.set(p.id, hit)
     if (!byLive.has(hit.id)) byLive.set(hit.id, p)
@@ -95,7 +109,7 @@ export const primaryOf = (p: SitePage) => p.keywords.find((k) => k.role === 'pri
  * Live next to planned, field by field. With no SEO plugin on the site, an empty meta / keyphrase is unknown.
  * A page with no SEO title of its own uses the plugin's default, so an empty one is unknown too.
  */
-export function comparePage(p: SitePage | null, l: LivePage, siteUrl: string, seoPlugin: string | null): FieldCompare[] {
+export function comparePage(p: SitePage | null, l: LivePage, siteUrl: string, seoPlugin: string | null, liveUrl = siteUrl): FieldCompare[] {
   const field = (key: 'title' | 'meta' | 'keyphrase', label: string, live: string | null, plan: string | null, canMiss: boolean, fold = false): FieldCompare => {
     const missing = canMiss && live === null && Boolean(seoPlugin)
     const same = (a: string, b: string) => (fold ? norm(a).toLowerCase() === norm(b).toLowerCase() : norm(a) === norm(b))
@@ -106,13 +120,13 @@ export function comparePage(p: SitePage | null, l: LivePage, siteUrl: string, se
     else state = missing ? 'differs' : 'unknown'
     return { key, label, live, plan: plan?.trim() || null, state, missing }
   }
-  const planUrl = p?.urlTarget || p?.url || null
-  const planned = planKey(planUrl, siteUrl)
+  const wanted = planUrl(p?.urlTarget || p?.url || null, siteUrl, liveUrl)
+  const planned = wanted ? urlKey(wanted) : null
   return [
     field('title', 'SEO title', l.seoTitle, p?.seoTitle ?? null, false),
     field('meta', 'Meta description', l.meta, p?.metaDescription ?? null, true),
     field('keyphrase', 'Keyphrase', l.keyphrase, p ? primaryOf(p) : null, true, true),
-    { key: 'url', label: 'URL', live: pathOfUrl(l.url), plan: planned && planUrl ? pathOfUrl(new URL(planUrl.trim(), siteUrl).href) : null, state: !planned ? 'noplan' : planned === l.urlKey ? 'same' : 'differs', missing: false },
+    { key: 'url', label: 'URL', live: pathOfUrl(l.url), plan: planned && wanted ? pathOfUrl(wanted) : null, state: !planned ? 'noplan' : planned === l.urlKey ? 'same' : 'differs', missing: false },
   ]
 }
 
