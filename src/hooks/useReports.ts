@@ -1,6 +1,6 @@
 // Phase 2f · Monthly reports: list (+ months, clicks per month), one report, preview, create, refresh, status, actions.
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { approveReportNotes, createReport, discardReportNotes, draftReportNotes, estimateReportNotes, getReport, getReports, previewReport, refreshReport, saveReportActions, setReportStatus } from '../lib/api'
+import { approveReportNotes, createReport, discardReportNotes, draftReportNotes, estimateReportNotes, getReport, getReports, getReportsOverview, previewReport, refreshReport, saveReportActions, setReportStatus } from '../lib/api'
 import type { Report, ReportAction } from '../types/seo'
 
 export function useReports(siteId: string) {
@@ -47,3 +47,8 @@ export function useReportNotesEstimate(siteId: string, id: string, asked: boolea
 export const useDraftNotes = (siteId: string) => useReportMutation(siteId, (id: string) => draftReportNotes(siteId, id))
 export const useApproveNotes = (siteId: string) => useReportMutation(siteId, (v: { id: string; text: string }) => approveReportNotes(siteId, v.id, v.text))
 export const useDiscardNotes = (siteId: string) => useReportMutation(siteId, (id: string) => discardReportNotes(siteId, id))
+
+/** Hub Reports page: every client's report for one month (null = last month). */
+export function useReportsOverview(month: string | null) {
+  return useQuery({ queryKey: ['reports-overview', month], queryFn: () => getReportsOverview(month), staleTime: 30_000, placeholderData: (prev) => prev })
+}

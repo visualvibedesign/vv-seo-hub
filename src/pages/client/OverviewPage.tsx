@@ -11,6 +11,7 @@ import RankingsCard from '../../components/overview/RankingsCard'
 import { GbpCard, MapGridCard } from '../../components/overview/LocalCards'
 import SourcesButton from '../../components/overview/SourcesButton'
 import GoogleNumbers from '../../components/overview/GoogleNumbers'
+import WebsiteVisits from '../../components/overview/WebsiteVisits'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
 import { stepLabel, stepDay } from '../../lib/guide'
 import { NOTE_KIND_LABEL } from '../../lib/notes'
@@ -73,6 +74,7 @@ export default function OverviewPage() {
         {tab === 'traffic' && (
           <>
             <LinkedNumbers siteId={c.siteId} part="traffic" />
+            <WebsiteVisits siteId={c.siteId} siteUrl={c.siteUrl} />
           </>
         )}
         {tab === 'local' && (

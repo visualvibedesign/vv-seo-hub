@@ -720,6 +720,9 @@ export interface SiteOverviewRow {
   noKeyphrase: number | null
   noAlt: number | null
   visitors: { now: number; before: number | null } | null
+  /** Plugin versions from the last check-in (Site connections page). */
+  vibeSeo: string | null
+  vibeAdmin: string | null
 }
 
 /** A published page as the site last sent it. Texts: null = none / not sent, '' = hidden (looked like an address). */
@@ -759,6 +762,20 @@ export interface SiteData {
   /** Pages that stopped coming (newest first, at most 50) */
   gone: { url: string; title: string | null; at: string }[]
   goneCount: number
+  /** Vibe Admin's own visit counter, as the last check-in sent it. null = not sent (SEO client off, counter off, never checked in). */
+  visits: SiteVisits | null
+  /** Same counter, last 30 days vs the 30 before (Vibe SEO 1.4.0+). null = the site doesn't send it yet. */
+  visitsMonth: SiteVisits | null
+}
+
+/** One period (7 or 30 days) on the site's own counter vs the period before. Counts are exactly what the site sent. */
+export interface SiteVisits {
+  from: string | null
+  to: string | null
+  visitors: { now: number; before: number | null } | null
+  views: { now: number; before: number | null } | null
+  top: { title: string | null; views: number; path: string | null }[]
+  sources: { name: string; visits: number }[]
 }
 
 export interface ClientDeleteCheck {
@@ -1110,6 +1127,36 @@ export interface ReportSummary {
   hasNotes: boolean
   hasDraft: boolean
   updatedAt: string
+}
+
+/** Hub Review queue: one open suggestion / draft (seo_autofill kind) or report notes ('report_notes'). */
+export interface ReviewQueueItem {
+  id: string
+  siteId: string
+  kind: string
+  source: 'claude' | 'rules'
+  summary: string
+  count: number
+  createdAt: string
+  /** Report notes only: the report to open */
+  reportId: string | null
+}
+
+/** Hub Reports page: every client's report for one month. */
+export interface ReportsOverview {
+  /** YYYY-MM-01 */
+  month: string
+  /** "November 2026 report" */
+  title: string
+  /** The months that can be picked, newest first ("December 2026") */
+  months: { month: string; title: string }[]
+  rows: {
+    siteId: string
+    report: ReportSummary | null
+    hasBaseline: boolean
+    /** First month this client can have a report (the month its baseline ends in); null = no baseline */
+    firstMonth: string | null
+  }[]
 }
 
 export interface Report extends ReportSummary {

@@ -123,20 +123,35 @@ const path = (v: unknown) => {
   return t && t.startsWith('/') && !addressIn(decode(t).replace(/[-_+]+/g, ' ')) ? t : null
 }
 
-function weekly(v: unknown) {
-  if (!isObj(v)) return null
-  const care = isObj(v.care_now) ? { done: int(v.care_now.done), total: int(v.care_now.total) } : null
+/** The site's own visit counter for one period: totals (this period, the one before), top pages, sources. */
+function traffic(v: Obj) {
   return {
     from: when(v.from),
     to: when(v.to),
     visitors: pair(v.visitors),
     views: pair(v.views),
+    top: list(v.top).slice(0, 5).map(list).map((t) => ({ title: text(t[0], 120), views: int(t[1]), path: path(t[2]) })).filter((t) => t.views !== null && (t.title || t.path)),
+    sources: (isObj(v.sources) ? Object.entries(v.sources) : []).slice(0, 4).map(([k, n]) => ({ name: text(k, 60), visits: int(n) })).filter((s) => s.name && !s.name.includes('@') && s.visits !== null),
+  }
+}
+
+/** Vibe SEO 1.4.0+: the last 30 days vs the 30 before, same shape as the week's traffic. null = not sent. */
+function month(v: unknown) {
+  if (!isObj(v)) return null
+  const t = traffic(v)
+  return t.visitors || t.views ? t : null
+}
+
+function weekly(v: unknown) {
+  if (!isObj(v)) return null
+  const care = isObj(v.care_now) ? { done: int(v.care_now.done), total: int(v.care_now.total) } : null
+  return {
+    ...traffic(v),
     forms: pair(v.forms), // a count only
     score: pair(v.score, 100),
     redirects: int(v.redirects),
     care,
-    top: list(v.top).slice(0, 5).map(list).map((t) => ({ title: text(t[0], 120), views: int(t[1]), path: path(t[2]) })).filter((t) => t.views !== null && (t.title || t.path)),
-    sources: (isObj(v.sources) ? Object.entries(v.sources) : []).slice(0, 4).map(([k, n]) => ({ name: text(k, 60), visits: int(n) })).filter((s) => s.name && !s.name.includes('@') && s.visits !== null),
+    month: month(v.month),
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }

@@ -1,7 +1,7 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
 import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
-import type { LivePage, SiteData, SiteKind, SiteOverviewRow } from '../../src/types/seo.js'
+import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteVisits } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
@@ -9,12 +9,40 @@ import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeServi
 const COLS = 'id, kind, client_id, site_id, site_url, key_cipher, key_last4, key_version, key_made_at, last_checkin_at, refused_at, refused_reason, vvda_version, vseo_version, seo_plugin, summary, weekly'
 
 type Summary = Record<string, number | null> | null
-type Weekly = { visitors?: [number, number | null] | null } | null
+type Weekly = Record<string, unknown> | null
 type DataRow = ConnectionRow & { summary: Summary; weekly: Weekly }
 
 const GONE_SHOWN = 50
 
 const num = (v: unknown): number | null => (typeof v === 'number' ? v : null)
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : [])
+
+/** [this week, last week] as stored by the check-in → { now, before }. */
+function pairOf(v: unknown): { now: number; before: number | null } | null {
+  return Array.isArray(v) && num(v[0]) !== null ? { now: v[0] as number, before: num(v[1]) } : null
+}
+
+/** A stored traffic block (`weekly`, or its `month`; already cleaned on check-in) → one period of the Website visits card. null = no traffic in it. */
+function visitsOf(w: unknown): SiteVisits | null {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return null
+  return period(w as Record<string, unknown>)
+}
+
+function period(w: Record<string, unknown>): SiteVisits | null {
+  if (!w) return null
+  const visitors = pairOf(w.visitors)
+  const views = pairOf(w.views)
+  if (!visitors && !views) return null
+  return {
+    from: str(w.from),
+    to: str(w.to),
+    visitors,
+    views,
+    top: rows(w.top).flatMap((t) => (num(t.views) === null ? [] : [{ title: str(t.title), views: t.views as number, path: str(t.path) }])),
+    sources: rows(w.sources).flatMap((s) => (str(s.name) && num(s.visits) !== null ? [{ name: s.name as string, visits: s.visits as number }] : [])),
+  }
+}
 
 /** The plugin says score 0 for a site with no pages to score: that's "no score", not 0. */
 const scoreOf = (s: Summary) => (s && s.pages !== 0 ? num(s.score) : null)
@@ -31,7 +59,7 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
     const now = Date.now()
     const state = connectionState(facts, now)
     const sum = facts.moved ? null : s.summary
-    const v = facts.moved ? null : s.weekly?.visitors
+    const v = facts.moved ? null : visitsOf(s.weekly)?.visitors
     return [
       {
         siteId,
@@ -43,7 +71,9 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
         noMeta: num(sum?.missing_desc),
         noKeyphrase: num(sum?.missing_kw),
         noAlt: num(sum?.missing_alt),
-        visitors: Array.isArray(v) && num(v[0]) !== null ? { now: v[0], before: num(v[1]) } : null,
+        visitors: v ?? null,
+        vibeSeo: s.vseo_version,
+        vibeAdmin: s.vvda_version,
       },
     ]
   })
@@ -59,7 +89,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
   if (kind === 'staging' && !s) throw new VibeInputError('This client has no staging site.')
   const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
-  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0 }
+  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null }
   if (!s || facts.moved) return empty
   const [listR, goneR] = await Promise.all([
     db().from('seo_site_checkins').select('received_at, pages_cut').eq('site', s.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),
@@ -83,5 +113,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     pages,
     gone: gone.map((g) => ({ url: g.url, title: g.title, at: g.gone_on })),
     goneCount: goneR.count ?? gone.length,
+    visits: visitsOf(s.weekly),
+    visitsMonth: visitsOf(s.weekly?.month),
   }
 }

@@ -11,6 +11,8 @@
 //   POST /api/clients/delete  { siteId, name }      -> { filesRemoved, filesLeft } (Archived clients only, exact name typed)
 //   GET  /api/clients/connection?site=<site id>&kind=live|staging -> SiteConnection (status; never the key; live when left out)
 //   GET  /api/clients/site-overview                 -> { sites: SiteOverviewRow[] }  (hub Overview)
+//   GET  /api/clients/review-queue                  -> { items: ReviewQueueItem[] }  (hub Review queue; reads only)
+//   GET  /api/clients/reports-overview?month=YYYY-MM-01 -> ReportsOverview  (hub Reports; last month when left out)
 //   GET  /api/clients/site-data?site=<site id>&kind=live|staging -> SiteData  (Sitemap "Live now", Site check)
 //   POST /api/clients/staging-set    { siteId, url }            -> { siteId, siteUrl } (the staging site)
 //   GET  /api/clients/staging-check?site=<site id>              -> { siteUrl, pages, checkins }  (nothing changed)
@@ -21,6 +23,8 @@ import { DatabaseError } from '../../server/clients/supabase.js'
 import { addClient, checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
 import { addBulk, previewBulk } from '../../server/services/bulkClientService.js'
 import { siteData, siteOverview } from '../../server/services/siteDataService.js'
+import { reportsOverview } from '../../server/services/reportService.js'
+import { reviewQueue } from '../../server/services/autofillService.js'
 import { checkRemoveStaging, removeStagingSite, setStagingSite } from '../../server/services/stagingService.js'
 import { getSiteConnection, makeSiteKey, removeSiteKey, VibeInputError } from '../../server/services/vibeService.js'
 import { requireSession } from '../../server/utils/auth.js'
@@ -88,6 +92,8 @@ async function handle(request: Request, method: 'GET' | 'POST') {
     }
     if (method === 'GET' && action === 'connection') return Response.json(await getSiteConnection(params.get('site') ?? '', kindOf(params.get('kind'))), NO_STORE)
     if (method === 'GET' && action === 'site-overview') return Response.json({ sites: await siteOverview() }, NO_STORE)
+    if (method === 'GET' && action === 'review-queue') return Response.json({ items: await reviewQueue() }, NO_STORE)
+    if (method === 'GET' && action === 'reports-overview') return Response.json(await reportsOverview(params.get('month')), NO_STORE)
     if (method === 'GET' && action === 'site-data') return Response.json(await siteData(params.get('site') ?? '', kindOf(params.get('kind'))), NO_STORE)
     if (method === 'GET' && action === 'staging-check') return Response.json(await checkRemoveStaging(params.get('site') ?? ''), NO_STORE)
     if (method === 'POST' && action === 'staging-set') {

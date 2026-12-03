@@ -178,7 +178,9 @@ export function legacyClientPath(rest: string, search: string): string {
 export const HUB_SECTIONS: ClientSection[] = [
   { key: 'hub-overview', label: 'Overview', path: '/', live: true, tag: '' },
   { key: 'clients', label: 'Clients', path: '/clients', live: true, tag: '' },
-  { key: 'templates', label: 'Templates', path: '/templates', live: true, tag: '' },
+  { key: 'review-queue', label: 'Review queue', path: '/review', live: true, tag: '' },
+  { key: 'reports-hub', label: 'Reports', path: '/reports', live: true, tag: '' },
+  { key: 'connections', label: 'Site connections', path: '/connections', live: true, tag: '' },
   { key: 'settings', label: 'Settings', path: '/settings', live: true, tag: '' },
 ]
 

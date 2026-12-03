@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router'
 import { useClients } from '../../hooks/useClients'
+import { useReviewQueue } from '../../hooks/useReviewQueue'
 import { clientPath, HUB_SECTIONS, OVERVIEW_GROUPS, OVERVIEW_TOP, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
 import { stepDay, stepLabel, strategyCurrent } from '../../lib/guide'
 import type { ClientSummary } from '../../types/seo'
@@ -10,7 +11,7 @@ import ThemeToggle from '../ui/ThemeToggle'
 
 // Left navigation (design: docs/design/Sidebar.png, Client.png). Same colors, Switch app and phone Menu as HQ.
 // Modes:
-//   - Hub (no client open): Overview · Clients · Templates · Settings, + Add client. Clients are NEVER listed
+//   - Hub (no client open): Overview · Clients · Settings (Templates + Add client removed, Angel Dec 4). Clients are NEVER listed
 //     here (50+ clients): they live on Clients and in the client switcher.
 //   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): the switcher (no back link),
 //     the Overview items, and the Strategy Builder button.
@@ -32,6 +33,9 @@ const ICON: Record<string, NavIconName> = {
   'hub-overview': 'overview',
   clients: 'projects',
   templates: 'sops',
+  connections: 'apps',
+  'reports-hub': 'reports',
+  'review-queue': 'review',
   automation: 'automations',
   settings: 'settings',
   overview: 'overview',
@@ -218,27 +222,15 @@ const sidebarTag = (s: ClientSection) => (s.tag === 'Later' ? s.tag : undefined)
 
 /** No client open. */
 function HubNav({ mini, onGo }: { mini: boolean; onGo: () => void }) {
+  // How many suggestions / drafts wait for review (all clients), shown next to Review queue.
+  const waiting = useReviewQueue().data?.length ?? 0
   return (
-    <>
-      <div className="flex flex-col gap-1">
-        {HUB_SECTIONS.map((s) => (
-          // All clients stays active on /clients/new (the Add client page, design NewClient.png).
-          <Item key={s.key} to={s.path} end={s.path === '/'} label={s.label} iconKey={s.key} mini={mini} onGo={onGo} />
-        ))}
-      </div>
-      <Link
-        to="/clients/new"
-        onClick={onGo}
-        title={mini ? 'Add client' : undefined}
-        aria-label={mini ? 'Add client' : undefined}
-        className={`box-border inline-flex min-h-[50px] items-center justify-center gap-1.5 rounded-full bg-vv-green text-[16px] font-bold text-vv-on-green no-underline hover:text-vv-on-green ${
-          mini ? 'mx-auto h-[50px] w-[50px] px-0' : 'mx-1'
-        }`}
-      >
-        <span aria-hidden="true">+</span>
-        {!mini && 'Add client'}
-      </Link>
-    </>
+    <div className="flex flex-col gap-1">
+      {HUB_SECTIONS.map((s) => (
+        // All clients stays active on /clients/new (the Add client page, design NewClient.png).
+        <Item key={s.key} to={s.path} end={s.path === '/'} label={s.label} iconKey={s.key} mini={mini} onGo={onGo} tag={s.key === 'review-queue' && waiting ? String(waiting) : undefined} />
+      ))}
+    </div>
   )
 }
 

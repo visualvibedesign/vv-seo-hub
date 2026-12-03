@@ -41,7 +41,22 @@ const body = JSON.stringify({
     vseo: '1.3.0',
     seo_plugin: 'Yoast SEO',
     seo: { pages: 7, score: 73, missing_desc: 1, missing_kw: 1, missing_alt: 4, orphans: 1 },
-    weekly: { visitors: [128, 97] },
+    weekly: {
+      from: Math.floor(Date.now() / 1000) - 7 * 86_400,
+      to: Math.floor(Date.now() / 1000),
+      visitors: [128, 97],
+      views: [210, 180],
+      top: [['Home', 90, '/'], ['Services', 41, '/services/'], ['Contact', 12, '/contact/']],
+      sources: { Google: 60, Direct: 40, Facebook: 18, ig: 10 },
+      month: {
+        from: Math.floor(Date.now() / 1000) - 30 * 86_400,
+        to: Math.floor(Date.now() / 1000),
+        visitors: [512, 430],
+        views: [890, 760],
+        top: [['Home', 380, '/'], ['Services', 170, '/services/'], ['Contact', 55, '/contact/']],
+        sources: { Google: 240, Direct: 150, Facebook: 70, ig: 52 },
+      },
+    },
     qa: { time: now - 7200, pages: 7, bad: 3, warn: 5, done: 2 },
     dups: [{ keyphrase: 'service one', ids: [4, 5] }],
     pages: [

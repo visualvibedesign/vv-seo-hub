@@ -12,7 +12,7 @@
 // Notes: `notes` holds approved text only; Claude's draft (step 3) waits in `notes_draft`.
 import { z } from 'zod'
 import { AI_MODELS, AI_TASKS, costUsd } from '../../src/lib/aiModels.js'
-import type { BaselineSnapshot, BaselineSource, Report, ReportAction, ReportActionKind, ReportNotesEstimate, ReportNumbers, ReportsState, ReportSummary } from '../../src/types/seo.js'
+import type { BaselineSnapshot, BaselineSource, Report, ReportAction, ReportActionKind, ReportNotesEstimate, ReportNumbers, ReportsOverview, ReportsState, ReportSummary } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { currentBaseline } from './baselineService.js'
 import { callStructured, countInputTokens } from './aiService.js'
@@ -487,4 +487,40 @@ export async function discardReportNotes(siteId: string, raw: unknown): Promise<
   const { r } = await draftable(siteId, (raw as { id?: unknown } | null)?.id)
   const row = must(await db().from('seo_reports').update({ notes_draft: null, notes_draft_at: null }).eq('id', r.id).select(REPORT_COLS).single(), 'Saving the report') as ReportRow
   return toReport(row)
+}
+
+// ---- Hub: every client's report for one month (Reports page) -------------------------------------------------------
+
+/**
+ * One row per client (archived left out) for `rawMonth` (YYYY-MM-01; last month when missing or bad): its report for that
+ * month, whether it has a current baseline and the first month it can have a report. Reads only, 4 queries in all.
+ */
+export async function reportsOverview(rawMonth: unknown): Promise<ReportsOverview> {
+  const thisMonth = `${todayIso().slice(0, 7)}-01`
+  const months = Array.from({ length: 6 }, (_, i) => addMonths(thisMonth, -i))
+  const month = typeof rawMonth === 'string' && months.includes(rawMonth) ? rawMonth : addMonths(thisMonth, -1)
+  const [clientsR, reportsR, baselinesR] = await Promise.all([
+    db().from('seo_clients').select('id, site_id, status').neq('status', 'archived'),
+    db().from('seo_reports').select(REPORT_COLS).eq('month', month),
+    db().from('seo_baselines').select('id, client_id, saved_at').eq('is_current', true),
+  ])
+  const clients = must(clientsR, 'Loading clients') as { id: string; site_id: string }[]
+  const reports = new Map((must(reportsR, 'Loading reports') as ReportRow[]).map((r) => [r.client_id, r]))
+  const baselines = must(baselinesR, 'Loading baselines') as { id: string; client_id: string; saved_at: string }[]
+  // The month a baseline ends in = the latest "to" day of its numbers (else the day it was saved), as firstReportMonth.
+  const ends = new Map<string, string>()
+  if (baselines.length) {
+    const vals = must(await db().from('seo_baseline_values').select('baseline_id, date_to').in('baseline_id', baselines.map((b) => b.id)).not('date_to', 'is', null), 'Loading baseline dates') as { baseline_id: string; date_to: string }[]
+    for (const v of vals) if (v.date_to > (ends.get(v.baseline_id) ?? '')) ends.set(v.baseline_id, v.date_to)
+  }
+  const first = new Map(baselines.map((b) => [b.client_id, `${(ends.get(b.id) ?? agencyDay(b.saved_at)).slice(0, 7)}-01`]))
+  return {
+    month,
+    title: titleOf(month),
+    months: months.map((m) => ({ month: m, title: monthName(m) })),
+    rows: clients.map((c) => {
+      const r = reports.get(c.id)
+      return { siteId: c.site_id, report: r ? toSummary(r) : null, hasBaseline: first.has(c.id), firstMonth: first.get(c.id) ?? null }
+    }),
+  }
 }

@@ -3,7 +3,7 @@
 // still has no role / no service at that moment (never overwrites what Angel set). Rejecting changes nothing.
 import { z } from 'zod'
 import { scopeHit, suggestRoles, suggestScope, suggestServices, type KeywordLite, type ScopeWords, type ServiceRef, type Words } from '../../src/lib/autofillRules.js'
-import type { AutofillDecision, AutofillItem, AutofillKind, AutofillRow, AutofillStatus, KeywordRole } from '../../src/types/seo.js'
+import type { AutofillDecision, AutofillItem, AutofillKind, AutofillRow, AutofillStatus, KeywordRole, ReviewQueueItem } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow, type ClientRow } from './clientService.js'
 
@@ -533,4 +533,32 @@ async function decideSetup(c: ClientRow, row: Row, decisions: AutofillDecision[]
     'Saving the decisions',
   )
   return listAutofill(siteId)
+}
+
+// ---- Hub: everything waiting for review, every client (Review queue) -------------------------------------------------
+
+/**
+ * Open ("Ready to review") suggestions and drafts of every client that isn't archived, plus monthly reports whose Claude
+ * notes wait for approval. Newest first. Reads only (no payloads): reviewing still happens on each client's own page.
+ */
+export async function reviewQueue(): Promise<ReviewQueueItem[]> {
+  const [clientsR, rowsR, reportsR] = await Promise.all([
+    db().from('seo_clients').select('id, site_id').neq('status', 'archived'),
+    db().from('seo_autofill').select('id, client_id, kind, source, summary, item_count, created_at').eq('status', 'ready').order('created_at', { ascending: false }).limit(500),
+    db().from('seo_reports').select('id, client_id, month, notes_draft_at, updated_at').eq('status', 'draft').not('notes_draft', 'is', null),
+  ])
+  const sites = new Map((must(clientsR, 'Loading clients') as { id: string; site_id: string }[]).map((c) => [c.id, c.site_id]))
+  const rows = must(rowsR, 'Loading suggestions') as { id: string; client_id: string; kind: string; source: string; summary: string; item_count: number; created_at: string }[]
+  const reports = must(reportsR, 'Loading reports') as { id: string; client_id: string; month: string; notes_draft_at: string | null; updated_at: string }[]
+  const out: ReviewQueueItem[] = []
+  for (const r of rows) {
+    const siteId = sites.get(r.client_id)
+    if (siteId) out.push({ id: r.id, siteId, kind: r.kind, source: r.source === 'claude' ? 'claude' : 'rules', summary: r.summary, count: r.item_count, createdAt: r.created_at, reportId: null })
+  }
+  for (const r of reports) {
+    const siteId = sites.get(r.client_id)
+    const month = new Date(`${r.month}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    if (siteId) out.push({ id: r.id, siteId, kind: 'report_notes', source: 'claude', summary: `${month} report notes · Ready to review`, count: 1, createdAt: r.notes_draft_at ?? r.updated_at, reportId: r.id })
+  }
+  return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }

@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import HeaderTools from '../components/layout/HeaderTools'
 import { Bone } from '../components/ui/Loading'
+import Select from '../components/ui/Select'
 import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
 import { useIndustryLabel } from '../hooks/useIndustries'
-import { GUIDE, GUIDE_STEPS, stepDay } from '../lib/guide'
+import { GUIDE, stepDay } from '../lib/guide'
 import { needsYouItems } from '../lib/needsYou'
 import { scoreTone } from '../lib/siteData'
-import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL, PILL_DONE, PILL_TODO, PILL_WAITING, siteLabel } from '../lib/ui'
+import { BTN_LIME, CARD, FIELD, PILL, PILL_DONE, PILL_TODO, PILL_WAITING, siteLabel } from '../lib/ui'
 import type { ClientStatus, ClientSummary, SiteOverviewRow } from '../types/seo'
 
 // All clients (/clients), design docs/design/Clients.png: search, status pills, step filter, sort,
@@ -45,8 +46,6 @@ export default function ClientsPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [sort, setSort] = useState<Sort>('recent')
-  /** '' = any step; '0'…'8' = current guide step; '9' = all done (monthly). */
-  const [step, setStep] = useState('')
   const [page, setPage] = useState(0)
 
   const all = useMemo(() => q.data ?? [], [q.data])
@@ -55,7 +54,6 @@ export default function ClientsPage() {
     const list = all.filter(
       (c) =>
         (status === 'all' || c.status === status) &&
-        (step === '' || c.guide.current === Number(step)) &&
         (!term || [c.name, siteLabel(c.siteUrl), c.city ?? '', c.state ?? ''].some((v) => v.toLowerCase().includes(term))),
     )
     return list.sort((a, b) =>
@@ -65,7 +63,7 @@ export default function ClientsPage() {
           ? b.counts.keywords - a.counts.keywords || a.name.localeCompare(b.name)
           : b.counts.lastWorkedAt.localeCompare(a.counts.lastWorkedAt),
     )
-  }, [all, search, status, sort, step])
+  }, [all, search, status, sort])
 
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE))
   const cur = Math.min(page, pages - 1)
@@ -89,9 +87,6 @@ export default function ClientsPage() {
           <p className="m-0 max-w-[680px] text-[17px] leading-normal text-vv-body">Search, filter and sort. Clients live here, not in the sidebar, so it stays tidy with 50+.</p>
         </div>
         <HeaderTools>
-          <Link to="/clients/import" className={BTN_GHOST}>
-            Add from CSV
-          </Link>
           <Link to="/clients/new" className={BTN_LIME}>
             + Add client
           </Link>
@@ -107,7 +102,7 @@ export default function ClientsPage() {
           </svg>
           <input
             type="search"
-            className={`${FIELD} rounded-full pl-11`}
+            className={`${FIELD} min-h-11 rounded-full pl-11`}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
@@ -116,7 +111,7 @@ export default function ClientsPage() {
             placeholder="Search by name, site or city"
           />
         </label>
-        <div role="radiogroup" aria-label="Status" className="flex flex-none flex-wrap gap-1.5 phone:basis-full phone:gap-1">
+        <div role="radiogroup" aria-label="Status" className="flex flex-none items-center gap-1 rounded-full bg-vv-lavender-50 p-1 phone:basis-full">
           {(['all', 'active', 'paused', 'archived'] as StatusFilter[]).map((s) => (
             <button
               key={s}
@@ -127,48 +122,29 @@ export default function ClientsPage() {
                 setStatus(s)
                 reset()
               }}
-              className={`min-h-11 rounded-full border border-solid px-4 font-body text-[15px] font-semibold phone:px-3 phone:text-[14px] ${
-                status === s ? 'border-vv-lavender bg-vv-lavender text-vv-ink' : 'border-vv-field-line bg-vv-surface text-vv-body hover:bg-vv-lavender-50'
+              className={`min-h-9 cursor-pointer rounded-full border-0 px-4 font-body text-[14px] font-semibold phone:flex-1 phone:px-2 ${
+                status === s ? 'bg-vv-lavender text-vv-ink shadow-[0_4px_10px_-6px_rgba(91,63,208,0.6)]' : 'bg-transparent text-vv-body hover:bg-vv-lavender-100'
               }`}
             >
               {s === 'all' ? 'All' : STATUS_LABEL[s]}
             </button>
           ))}
         </div>
-        <label className="block w-[170px] flex-none phone:w-auto phone:min-w-0 phone:flex-1">
-          <span className="sr-only">Sam step</span>
-          <select
-            className={`${FIELD} rounded-full`}
-            value={step}
-            onChange={(e) => {
-              setStep(e.target.value)
-              reset()
-            }}
-          >
-            <option value="">Any step</option>
-            {GUIDE.map((g) => (
-              <option key={g.n} value={g.n}>
-                {g.title}
-              </option>
-            ))}
-            <option value={GUIDE_STEPS}>Monthly (all done)</option>
-          </select>
-        </label>
-        <label className="block w-[210px] flex-none phone:w-auto phone:min-w-0 phone:flex-1">
-          <span className="sr-only">Sort</span>
-          <select
-            className={`${FIELD} rounded-full`}
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as Sort)
-              reset()
-            }}
-          >
-            <option value="recent">Recently worked on</option>
-            <option value="name">Name A–Z</option>
-            <option value="keywords">Most keywords</option>
-          </select>
-        </label>
+        <Select<Sort>
+          label="Sort"
+          value={sort}
+          onChange={(v) => {
+            setSort(v)
+            reset()
+          }}
+          options={[
+            { value: 'recent', label: 'Recently worked on' },
+            { value: 'name', label: 'Name A–Z' },
+            { value: 'keywords', label: 'Most keywords' },
+          ]}
+          className={`${FIELD} min-h-11 rounded-full`}
+          wrapClassName="w-[210px] flex-none phone:w-auto phone:flex-1"
+        />
       </div>
 
       {q.isPending && (
