@@ -5,6 +5,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import { Dash, PageHead, Panel, Tile } from '../../components/overview/OverviewParts'
 import { LiveText } from '../../components/pages/LiveVsPlan'
 import { Bone } from '../../components/ui/Loading'
+import Select from '../../components/ui/Select'
 import { usePages } from '../../hooks/usePages'
 import { useSiteData } from '../../hooks/useSiteData'
 import { useSiteKind } from '../../hooks/useSiteKind'
@@ -13,7 +14,7 @@ import { ApiError } from '../../lib/api'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
 import { pageListNote, whyNot } from '../../lib/siteConnection'
 import { comparePage, HIDDEN, isTemplate, matchPages, META_LEN, pageIssues, pathOfUrl, planState, textLength, TITLE_LEN, type FieldCompare, type Issue, type PlanState } from '../../lib/siteData'
-import { BTN_GHOST, FIELD, PILL, siteLabel } from '../../lib/ui'
+import { BTN_GHOST, PILL, siteLabel } from '../../lib/ui'
 import type { ClientDetail, LivePage, SiteData, SiteKind, SitePage } from '../../types/seo'
 
 // Client Overview › Site check (/clients/{site id}/site-check): every live page the site sent, checked against the plan.
@@ -89,16 +90,17 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
       </div>
 
       {checked && (
-        <label className="flex flex-wrap items-center gap-2.5 text-[13px] font-semibold text-vv-body">
-          Show
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} className={`${FIELD} !w-auto min-h-10 !py-2 text-[14px] font-semibold`}>
-            {FILTERS.map((f) => (
-              <option key={f.key} value={f.key}>
-                {f.label} · {f.key === 'dup' && d?.dups === null ? '—' : rows.filter(f.test).length}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex items-center gap-2.5">
+          <span className="text-[13px] font-semibold text-vv-body">Show</span>
+          <Select
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map((f) => ({ value: f.key, label: `${f.label} · ${f.key === 'dup' && d?.dups === null ? '—' : rows.filter(f.test).length}` }))}
+            wrapClassName="w-[240px] max-w-full"
+            className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink"
+          />
+        </div>
       )}
 
       <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1100px)]:grid-cols-1">
