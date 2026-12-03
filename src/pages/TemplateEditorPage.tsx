@@ -148,7 +148,7 @@ function Editor({ existing }: { existing?: Template }) {
               <select className={FIELD} value={samStep} onChange={(e) => setSamStep(Number(e.target.value))}>
                 {GUIDE.map((g) => (
                   <option key={g.n} value={g.n}>
-                    {g.day.replace(' + monthly', '')} · {g.short}
+                    {g.short}
                   </option>
                 ))}
               </select>

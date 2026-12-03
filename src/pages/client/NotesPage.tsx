@@ -274,7 +274,7 @@ function NotesCard({ client: c, notes, earlier }: { client: ClientDetail; notes:
             <KindPicker value={kind} onChange={setKind} name="new-note-kind" />
           </div>
           <label className={`${LABEL} w-[150px]`}>
-            Day
+            Step
             <select className={`${FIELD} min-h-10 py-1.5 text-[14px]`} value={isAgency || day === null ? '' : String(day)} disabled={isAgency} onChange={(e) => setDay(e.target.value === '' ? null : Number(e.target.value))}>
               <option value="">No day</option>
               {DAY_OPTIONS.map((d) => (
@@ -346,7 +346,7 @@ function EarlierNotes({ siteId, text, author }: { siteId: string; text: string; 
       <ConfirmDialog
         open={asking}
         title="Move the earlier notes?"
-        body="The text becomes one Day 1 Note in the feed (as written, you can edit it after), and the old Notes box in Edit client is emptied. Nothing is lost."
+        body="The text becomes one Setup note in the feed (as written, you can edit it after), and the old Notes box in Edit client is emptied. Nothing is lost."
         confirmLabel="Move to notes"
         cancelLabel="Not now"
         busy={move.isPending}

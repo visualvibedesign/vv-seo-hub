@@ -48,7 +48,7 @@ export default function GbpCarePage() {
           <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             Keep the profile <em className="font-medium text-vv-purple">alive.</em>
           </h1>
-          <p className="m-0 text-[17px] leading-normal text-vv-body">Day 7 · products, reviews, a quarter of posts · from the GBP templates</p>
+          <p className="m-0 text-[17px] leading-normal text-vv-body">Products, reviews, a quarter of posts · from the GBP templates</p>
         </div>
         <HeaderTools>
           <button type="button" className={BTN_LIME} disabled={!s?.care.postsStartOn || !!s?.postsDraft} onClick={() => setRunning('posts')} title={s?.care.postsStartOn ? 'Claude plans the quarter (Ready to review)' : 'Pick week 1’s date in the Post calendar first'}>
@@ -133,7 +133,7 @@ function Products({ s, siteId, onDraft }: { s: GbpCareState; siteId: string; onD
         </span>
       </div>
       {cards.length === 0 ? (
-        <p className="m-0 rounded-2xl border border-dashed border-vv-line px-4 py-6 text-center text-[14px] text-vv-body">No service pages yet. Add them in Sitemap + hotspots (Day 5), then each gets a product card here.</p>
+        <p className="m-0 rounded-2xl border border-dashed border-vv-line px-4 py-6 text-center text-[14px] text-vv-body">No service pages yet. Add them in Sitemap + hotspots, then each gets a product card here.</p>
       ) : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 p-0 phone:grid-cols-2 phone:gap-2">
           {cards.map(({ page, product }) => {

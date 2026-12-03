@@ -99,7 +99,8 @@ export const OVERVIEW_SECTIONS: ClientSection[] = [
   { key: 'results', label: 'Results', path: 'results', live: true, tag: 'P2', area: 'overview' },
   { key: 'site-check', label: 'Site check', path: 'site-check', live: true, tag: 'P3', area: 'overview' },
   { key: 'site', label: 'Site connection', path: 'site', live: true, tag: 'Plugin', area: 'overview' },
-  { key: 'notes', label: 'Notes & links', path: 'notes', live: true, tag: '', area: 'overview' },
+  // Notes & links hidden from the sidebar for now (page + route still work at /notes).
+  // { key: 'notes', label: 'Notes & links', path: 'notes', live: true, tag: '', area: 'overview' },
   { key: 'conversions', label: 'Conversions', path: 'conversions', live: false, tag: 'Later', area: 'overview' },
   { key: 'client-settings', label: 'Settings', path: 'settings', live: true, tag: '', area: 'overview' },
 ]
@@ -112,10 +113,10 @@ export const STRATEGY_TOP: ClientSection[] = [
 ]
 
 export const STRATEGY_GROUPS: ClientGroup[] = [
-  { key: 'day1', label: 'Day 1 · Setup', step: 0, items: [{ key: 'setup', label: 'Client setup', path: 'strategy/setup', live: true, tag: '' }] },
+  { key: 'day1', label: 'Setup', step: 0, items: [{ key: 'setup', label: 'Client setup', path: 'strategy/setup', live: true, tag: '' }] },
   {
     key: 'keywords',
-    label: 'Day 2 · Keywords',
+    label: 'Keywords',
     step: 1,
     items: [
       { key: 'matrix', label: 'Matrix', path: 'strategy/keywords', live: true, tag: '' },
@@ -124,19 +125,19 @@ export const STRATEGY_GROUPS: ClientGroup[] = [
       { key: 'import', label: 'Import', path: 'strategy/keywords/import', live: true, tag: '' },
     ],
   },
-  { key: 'day4', label: 'Day 4 · GBP check', step: 3, items: [{ key: 'gbp', label: 'GBP check', path: 'strategy/gbp', live: true, tag: '' }] },
+  { key: 'day4', label: 'GBP check', step: 3, items: [{ key: 'gbp', label: 'GBP check', path: 'strategy/gbp', live: true, tag: '' }] },
   {
     key: 'day5',
-    label: 'Day 5 · Sitemap',
+    label: 'Sitemap',
     step: 4,
     items: [
       { key: 'pages', label: 'Sitemap + hotspots', path: 'strategy/pages', live: true, tag: '' },
       { key: 'plan', label: 'Site plan', path: 'strategy/plan', live: true, tag: '' },
     ],
   },
-  { key: 'day6', label: 'Day 6 · Page briefs', step: 5, items: [{ key: 'briefs', label: 'Page briefs', path: 'strategy/briefs', live: true, tag: '' }] },
-  { key: 'day7', label: 'Day 7 · GBP care', step: 6, items: [{ key: 'gbp-care', label: 'GBP care', path: 'strategy/gbp-care', live: true, tag: '' }] },
-  { key: 'day89', label: 'Days 8–9 · Links', step: 7, items: [{ key: 'links', label: 'Link database', path: 'strategy/links', live: true, tag: '' }] },
+  { key: 'day6', label: 'Page briefs', step: 5, items: [{ key: 'briefs', label: 'Page briefs', path: 'strategy/briefs', live: true, tag: '' }] },
+  { key: 'day7', label: 'GBP care', step: 6, items: [{ key: 'gbp-care', label: 'GBP care', path: 'strategy/gbp-care', live: true, tag: '' }] },
+  { key: 'day89', label: 'Links', step: 7, items: [{ key: 'links', label: 'Link database', path: 'strategy/links', live: true, tag: '' }] },
 ]
 
 /** Every client section, flat; grouped ones carry their group's label (for the breadcrumb). */
@@ -181,13 +182,13 @@ export const TAB_COMING: Record<string, string> = {
   matrix: 'The 3×3 matrix: Home + S1–S3 × A1–A3, a primary keyword per cell with backups, N/A and Pending, plus Export tracked list.',
   clusters: 'One row per page: priority, primary keyword, secondary and FAQ keywords, and why. A keyword can only sit on one page.',
   reports: 'Baseline vs now: Semrush rankings, Search Console, GA4, GBP numbers, the map grid and a monthly report archive.',
-  review: 'Day 10: start with the goal, compare like with like, work worth explaining, the six buckets, the client update and up to 3 next actions.',
+  review: 'Start with the goal, compare like with like, work worth explaining, the six buckets, the client update and up to 3 next actions.',
   pages: 'Ideal sitemap (P1, P2… keep / improve / new) with the keyword owner per page and SEO hotspots: title, meta, H1, URL with live counters and a Google preview.',
   plan: 'How the pages connect (service first / location first / flat) and the redirects queue when a URL changes.',
   briefs: 'BrandScript once per client, then StoryBrand page copy (11 sections, V1 / V2). Only real facts, [brackets] for the rest.',
   gbp: 'Who’s in the map pack per service, the Whitespark top map factors and the public business details (private address never stored).',
   'gbp-care': 'Products (one per service page), the review email + tracker and a 13-week post calendar.',
-  links: 'Citations in 3 waves (BrightLocal), Backlink Gap, local + premier links, and Sam’s Day 9 opportunity list.',
+  links: 'Citations in 3 waves (BrightLocal), Backlink Gap, local + premier links, and Sam’s opportunity list.',
   site: 'The per-site SEO Hub key, the last check-in and the check-in log (Vibe SEO plugin).',
   notes: 'Quick links to the client’s tools and the rules and decisions the team needs to remember.',
   conversions: 'Conversion insights (calls, forms, Clarity). Moves over from the agency hub later.',

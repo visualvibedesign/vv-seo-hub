@@ -37,7 +37,7 @@ export default function SitePlanPage() {
           <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             Site <em className="font-medium text-vv-purple">plan.</em>
           </h1>
-          <p className="m-0 text-[17px] leading-normal text-vv-body">Day 5 · how the pages connect · URL changes go to the redirects queue</p>
+          <p className="m-0 text-[17px] leading-normal text-vv-body">How the pages connect · URL changes go to the redirects queue</p>
         </div>
         <HeaderTools>
           <span className={`${BTN_GHOST} pointer-events-none opacity-60`} title="Reading an existing website's pages comes later">
@@ -148,7 +148,7 @@ function Tree({ siteId, s }: { siteId: string; s: PagesState }) {
         </Link>
       </div>
       {s.pages.length === 0 ? (
-        <p className="m-0 text-[14px] text-vv-body">No pages yet. Pages come from the keyword clusters (Day 2) or “+ Add page”.</p>
+        <p className="m-0 text-[14px] text-vv-body">No pages yet. Pages come from the keyword clusters or “+ Add page”.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {home.map((p) => node(p, 0))}

@@ -122,7 +122,7 @@ export const GUIDE: GuideStep[] = [
       { key: 'pages', label: 'Page list P1, P2…: keep / improve / new' },
       { key: 'owner', label: 'One keyword owner per page; check which page Google shows' },
       { key: 'hotspots', label: 'Hotspots: title 50–60, meta 150–160 ending with a CTA, H1, URL' },
-      { key: 'brief', label: 'Pick the first page for Day 6' },
+      { key: 'brief', label: 'Pick the first page for the page brief' },
     ],
     tools: 'SEO Hub pages · Google search (owner check)',
     tip: 'If Google flips between two pages for one keyword, that’s cannibalization: de-optimize one.',
@@ -215,13 +215,13 @@ export const GUIDE_STEPS = GUIDE.length
 /** "Day 2 · Keywords"; all done → "Monthly". */
 export function stepLabel(current: number): string {
   const s = GUIDE[current]
-  return s ? `${s.day.replace(' + monthly', '')} · ${s.short}` : 'Monthly'
+  return s ? s.short : 'Monthly' // no day numbers in the app (Angel, Dec 4)
 }
 
 /** "Day 2"; all done → "Monthly". */
 export function stepDay(current: number): string {
   const s = GUIDE[current]
-  return s ? s.day.replace(' + monthly', '') : 'Monthly'
+  return s ? s.short : 'Monthly' // no day numbers in the app (Angel, Dec 4)
 }
 
 // ---- Two areas (Angel, Nov 26): Day 3 (baseline) and Day 10 (results) live in the client Overview; every other day is
@@ -241,5 +241,5 @@ export function strategyCurrent(isDone: (n: number) => boolean): number {
 /** The thin line for a step that lives in the Overview: "Day 3 · Tracking + baseline", "Day 10 · Results". */
 export function overviewLine(n: number): string {
   const s = GUIDE[n]
-  return `${s.day.replace(' + monthly', '')} · ${n === 8 ? 'Results' : s.title}`
+  return n === 8 ? 'Results' : s.title
 }

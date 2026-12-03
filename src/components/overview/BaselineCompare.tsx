@@ -29,7 +29,7 @@ export default function BaselineCompare({ siteId }: { siteId: string }) {
       </Link>
     </span>
   )
-  const sub = cur ? `${cur.label ?? 'Baseline'} · saved ${savedOn(cur.savedAt)} vs the latest numbers` : 'The Day 3 baseline compared with the latest numbers'
+  const sub = cur ? `${cur.label ?? 'Baseline'} · saved ${savedOn(cur.savedAt)} vs the latest numbers` : 'The baseline compared with the latest numbers'
 
   if (q.isPending)
     return (
@@ -51,7 +51,7 @@ export default function BaselineCompare({ siteId }: { siteId: string }) {
               <Link to={clientPath(siteId, 'baseline')} className="font-semibold text-vv-purple-deep">
                 Baseline
               </Link>{' '}
-              (Day 3) and the numbers show here.
+              and the numbers show here.
             </>
           )}
         </p>

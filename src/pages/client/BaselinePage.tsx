@@ -45,7 +45,7 @@ export default function BaselinePage() {
 
   return (
     <>
-      <PageHead lead="Baseline," accent="where we started." sub="Day 3 · the starting numbers, each saved with its exact dates. Results compares everything against this.">
+      <PageHead lead="Baseline," accent="where we started." sub="The starting numbers, each saved with its exact dates. Results compares everything against this.">
         {s && (
           <span className={`${PILL} !px-3.5 !py-2 !text-[13px] ${!cur ? 'bg-vv-st-todo text-vv-st-todo-ink' : all ? 'bg-vv-green-100 text-vv-green-ink' : 'bg-vv-orange-100 text-vv-orange-ink'}`}>
             {s.savedRequired} of {s.required.length} saved
@@ -100,7 +100,7 @@ export default function BaselinePage() {
 }
 
 function SaveForm({ mode, state: s, busy, error, onCancel, onSave }: { mode: 'save' | 'new'; state: BaselineState; busy: boolean; error: unknown; onCancel: () => void; onSave: (label: string, note: string) => void }) {
-  const [label, setLabel] = useState(mode === 'save' ? 'Day 3' : '')
+  const [label, setLabel] = useState(mode === 'save' ? 'Baseline' : '')
   const [note, setNote] = useState('')
   const has = (src: BaselineSource) => s.live.some((l) => l.source === src)
   const missing = s.required.filter((r) => !has(r))
@@ -134,7 +134,7 @@ function SaveForm({ mode, state: s, busy, error, onCancel, onSave }: { mode: 'sa
       </ul>
       <label className={LABEL}>
         Name (optional)
-        <input className={FIELD} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Day 3, or After the site rebuild" />
+        <input className={FIELD} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Baseline, or After the site rebuild" />
       </label>
       <label className={LABEL}>
         Note (optional)

@@ -7,11 +7,11 @@ export type UploadDay = { key: string; label: string; step: number; live: boolea
 
 // Strategy Builder days only: Day 3 (baseline) and Day 10 (results) uploads live in the client Overview (Nov 26).
 export const UPLOAD_DAYS: UploadDay[] = [
-  { key: 'day1', label: 'Day 1 · Setup', step: 0, live: true },
-  { key: 'day2', label: 'Day 2 · Keywords', step: 1, live: true },
-  { key: 'day4', label: 'Day 4 · GBP check', step: 3, live: false, phase: '4' },
-  { key: 'day56', label: 'Day 5–6 · Pages', step: 4, live: false, phase: '3' },
-  { key: 'day79', label: 'Day 7–9 · GBP + links', step: 6, live: false, phase: '4' },
+  { key: 'day1', label: 'Setup', step: 0, live: true },
+  { key: 'day2', label: 'Keywords', step: 1, live: true },
+  { key: 'day4', label: 'GBP check', step: 3, live: false, phase: '4' },
+  { key: 'day56', label: 'Pages', step: 4, live: false, phase: '3' },
+  { key: 'day79', label: 'GBP + links', step: 6, live: false, phase: '4' },
 ]
 
 export type Need = {

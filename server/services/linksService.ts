@@ -271,7 +271,7 @@ export async function saveOpportunity(siteId: string, raw: unknown): Promise<Lin
   const prev = id ? others.find((o) => o.id === id) : null
   if (!prev || prev.domain !== domain) {
     const w = await citationWave(c.id, domain)
-    if (w) throw new LinksInputError(`${domain} is already on citation wave ${w}. It isn’t added twice (Sam, Day 9).`)
+    if (w) throw new LinksInputError(`${domain} is already on citation wave ${w}. It isn’t added twice (Sam’s rule).`)
   }
   if (pageUrl && rest.some((o) => o.page_url && o.page_url.toLowerCase() === pageUrl.toLowerCase())) throw new LinksInputError('That exact page is already on the list.')
   const rowNo = whole(b.rowNo, 'Row #', 1, 999) ?? (id ? others.find((o) => o.id === id)!.row_no : Math.max(0, ...others.map((o) => o.row_no)) + 1)

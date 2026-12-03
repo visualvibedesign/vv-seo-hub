@@ -141,7 +141,7 @@ function Editor({ siteId, b }: { siteId: string; b: PageBrief }) {
       )}
 
       <details className="rounded-[16px] border border-solid border-vv-line px-4 py-3" open={Object.keys(b.worksheet).length === 0 && !!draft}>
-        <summary className="cursor-pointer text-[14px] font-semibold text-vv-ink">Page brief (Day 5) · {Object.values(ws).filter((x) => x?.trim()).length} of {WORKSHEET.length} filled</summary>
+        <summary className="cursor-pointer text-[14px] font-semibold text-vv-ink">Page brief · {Object.values(ws).filter((x) => x?.trim()).length} of {WORKSHEET.length} filled</summary>
         <div className="mt-3 flex flex-col gap-3">
           {WORKSHEET.map((w) => {
             const d = draft?.worksheet[w.key]

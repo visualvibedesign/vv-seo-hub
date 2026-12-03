@@ -63,7 +63,7 @@ export default function SitemapPage() {
             Ideal sitemap + <em className="font-medium text-vv-purple">hotspots.</em>
           </h1>
           <div className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[17px] leading-normal text-vv-body">
-            Day 5 · one page per keyword cluster · structure: {s ? <StructurePicker siteId={c.siteId} value={s.structure} /> : '…'}
+            One page per keyword cluster · structure: {s ? <StructurePicker siteId={c.siteId} value={s.structure} /> : '…'}
           </div>
         </div>
         <HeaderTools>
@@ -86,7 +86,7 @@ export default function SitemapPage() {
 
       {s && s.pages.length === 0 && (
         <section className={`${CARD} items-start`}>
-          <p className="m-0 text-[15px] text-vv-body">No pages yet. Pages come from the keyword clusters (Day 2): build them in Clusters, or add one here.</p>
+          <p className="m-0 text-[15px] text-vv-body">No pages yet. Pages come from the keyword clusters: build them in Clusters, or add one here.</p>
           <Link to={`/clients/${c.siteId}/strategy/keywords/clusters`} className={BTN_GHOST}>
             Open Clusters
           </Link>
@@ -184,7 +184,7 @@ function PageList({ pages, drafts, selectedId, onSelect, stateOf, kind, footer }
           )
         })}
       </ul>
-      <p className="m-0 px-3 pb-1 pt-2 text-[12px] text-vv-muted">{pages.length} pages · from Clusters (Day 2)</p>
+      <p className="m-0 px-3 pb-1 pt-2 text-[12px] text-vv-muted">{pages.length} pages · from Clusters</p>
       {footer && <p className="m-0 px-3 pb-2 text-[13px]">{footer}</p>}
     </section>
   )

@@ -565,7 +565,7 @@ function DbHeader({ siteId, onExport }: { siteId: string; onExport?: () => void 
         <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
           Keyword <em className="font-medium text-vv-purple">database.</em>
         </h1>
-        <p className="m-0 text-[17px] leading-normal text-vv-body">Day 2 · every keyword for this client · volumes kept exactly as exported</p>
+        <p className="m-0 text-[17px] leading-normal text-vv-body">Every keyword for this client · volumes kept exactly as exported</p>
       </div>
       <HeaderTools>
         <button type="button" className={BTN_GHOST} disabled={!onExport} onClick={onExport} title={onExport ? undefined : 'No keyword has Track on yet'}>

@@ -148,7 +148,7 @@ export default function ClientsPage() {
             <option value="">Any step</option>
             {GUIDE.map((g) => (
               <option key={g.n} value={g.n}>
-                {g.day.replace(' + monthly', '')} · {g.title}
+                {g.title}
               </option>
             ))}
             <option value={GUIDE_STEPS}>Monthly (all done)</option>

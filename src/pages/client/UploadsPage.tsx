@@ -65,7 +65,7 @@ export default function UploadsPage() {
         <section className={`${CARD} items-start`}>
           <span className={`${PILL} bg-vv-st-todo text-vv-st-todo-ink`}>Coming in phase {day.phase}</span>
           <h2 className="m-0 font-display text-[24px] font-semibold">{day.label}</h2>
-          <p className="m-0 max-w-[680px] text-[15px] text-vv-body">This day’s exports, how-to steps and auto-fill come with phase {day.phase}. Day 1 and Day 2 work now.</p>
+          <p className="m-0 max-w-[680px] text-[15px] text-vv-body">This day’s exports, how-to steps and auto-fill come with phase {day.phase}. Setup and Keywords work now.</p>
         </section>
       ) : (
         <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-6 [@media(max-width:1100px)]:grid-cols-1">
@@ -128,7 +128,7 @@ function Day1Needs({ client: c }: { client: ClientDetail }) {
         ))}
       </ul>
       <p className="m-0 border-0 border-t border-solid border-vv-line pt-4 text-[14px] text-vv-body">
-        Day 1 needs no exports. Paste notes or the client’s Services page on the right and Claude suggests services, areas and scope / brand words.
+        Setup needs no exports. Paste notes or the client’s Services page on the right and Claude suggests services, areas and scope / brand words.
       </p>
     </section>
   )
@@ -428,7 +428,7 @@ function ClaudeFilled({ day }: { day: string }) {
         ))}
       </ul>
       <p className="m-0 border-0 border-t border-solid border-vv-line pt-3.5 text-[14px] text-vv-body">
-        Day 1 auto-fill reads pasted notes and the Services page, so it uses Claude: it comes in step 6c. Everything it fills waits here as “Ready to review”.
+        Setup auto-fill reads pasted notes and the Services page, so it uses Claude: it comes in step 6c. Everything it fills waits here as “Ready to review”.
       </p>
     </section>
   )
@@ -470,7 +470,7 @@ function NeedsYou({ client: c, day }: { client: ClientDetail; day: string }) {
       {kws.isPending || matrix.isPending ? (
         <Bone className="h-24 w-full rounded-xl" />
       ) : items.length === 0 ? (
-        <p className="m-0 border-0 border-t border-solid border-[#f0d894] py-3.5 text-[15px] text-vv-body dark:border-vv-line">Nothing needs you for Day 2 right now.</p>
+        <p className="m-0 border-0 border-t border-solid border-[#f0d894] py-3.5 text-[15px] text-vv-body dark:border-vv-line">Nothing needs you for Keywords right now.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((i) => (

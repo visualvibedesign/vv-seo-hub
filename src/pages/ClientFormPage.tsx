@@ -85,7 +85,7 @@ function EditForm({ existing }: { existing: ClientDetail }) {
         <Link to={`/clients/${existing.siteId}/strategy`} className="text-vv-muted no-underline hover:text-vv-purple-deep">
           Strategy Builder
         </Link>{' '}
-        <span aria-hidden="true">›</span> <strong className="text-vv-ink">Day 1 · Setup › Client setup</strong>
+        <span aria-hidden="true">›</span> <strong className="text-vv-ink">Setup › Client setup</strong>
       </span>
       <header className="flex flex-wrap items-end justify-between gap-5">
         <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
@@ -162,7 +162,7 @@ function EditForm({ existing }: { existing: ClientDetail }) {
             Scope &amp; brand words
           </h2>
           <p className="m-0 text-sm text-vv-muted">
-            Keywords with one of these words get no role, service or intent suggestions. They go to the “Out of scope &amp; neighbourhoods” list on Uploads → Day 2 for you to confirm. Separate with commas.
+            Keywords with one of these words get no role, service or intent suggestions. They go to the “Out of scope &amp; neighbourhoods” list on Uploads → Keywords for you to confirm. Separate with commas.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-4 phone:grid-cols-1">

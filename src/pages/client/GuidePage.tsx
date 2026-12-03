@@ -131,7 +131,7 @@ function Guide({ guide: g, siteId, selected, onSelect }: { guide: GuideState; si
                   <span className="flex min-w-0 flex-col">
                     <span className="text-[16px] font-semibold text-vv-ink">{s.title}</span>
                     <span className="text-[13px] text-vv-body">
-                      {s.day}
+                      {s.short}
                       {st.status === 'in_progress' && !done ? ' · in progress' : ''}
                     </span>
                   </span>
@@ -186,7 +186,7 @@ export function StepDetail({ step: s, state: st, here, siteId, onNext, showOpen 
   return (
     <section className={`${CARD} !gap-5 !p-7 phone:!p-5`} aria-labelledby="step-h">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>{s.day}</span>
+        <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>{s.short}</span>
         {done ? (
           <span className={PILL_DONE}>Done{st.doneAt ? ` · ${new Date(st.doneAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</span>
         ) : here ? (

@@ -41,7 +41,7 @@ export default function ClustersPage() {
             Keyword <em className="font-medium text-vv-purple">clusters.</em>
           </h1>
           <p className="m-0 text-[17px] leading-normal text-vv-body">
-            Day 2 · one page per cluster · a keyword sits on one page only{pages.length ? ` · ${pages.length} pages` : ''}
+            One page per cluster · a keyword sits on one page only{pages.length ? ` · ${pages.length} pages` : ''}
           </p>
         </div>
         <HeaderTools>

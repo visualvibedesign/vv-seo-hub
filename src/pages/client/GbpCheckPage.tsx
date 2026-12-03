@@ -54,7 +54,7 @@ export default function GbpCheckPage() {
           <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             Who’s in the <em className="font-medium text-vv-purple">map pack?</em>
           </h1>
-          <p className="m-0 text-[17px] leading-normal text-vv-body">Day 4 · Google Maps search per service · categories with Pleper · reviews counted by hand</p>
+          <p className="m-0 text-[17px] leading-normal text-vv-body">Google Maps search per service · categories with Pleper · reviews counted by hand</p>
         </div>
         <HeaderTools>
           <button type="button" className={BTN_GHOST} disabled={!s} onClick={() => setShotOpen(true)} title="Claude reads a Google Maps / PlePer screenshot into rows you check first">

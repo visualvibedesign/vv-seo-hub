@@ -49,7 +49,7 @@ export default function ResultsPage() {
     if (openId) view.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [openId])
 
-  const sub = latest ? `Day 10 + every month · each number compared with the ${latest.numbers.baseline.label ?? ''} baseline (saved ${savedOn(latest.numbers.baseline.savedAt)})`.replace('the  baseline', 'the baseline') : 'Day 10 + every month · each number compared with the baseline.'
+  const sub = latest ? `Every month · each number compared with the ${latest.numbers.baseline.label ?? ''} baseline (saved ${savedOn(latest.numbers.baseline.savedAt)})`.replace('the  baseline', 'the baseline') : 'Every month · each number compared with the baseline.'
 
   return (
     <>

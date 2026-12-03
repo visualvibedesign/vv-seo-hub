@@ -96,7 +96,7 @@ export default function LinksPage() {
           <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             Build <em className="font-medium text-vv-purple">authority.</em>
           </h1>
-          <p className="m-0 text-[17px] leading-normal text-vv-body">Days 8–9 · citations in 3 waves, then competitor and local links · address hidden everywhere</p>
+          <p className="m-0 text-[17px] leading-normal text-vv-body">Citations in 3 waves, then competitor and local links · address hidden everywhere</p>
         </div>
         <HeaderTools>
           <button type="button" className={BTN_GHOST} disabled={!s} onClick={() => { setTab('gap'); setPasting('gap') }}>

@@ -230,7 +230,7 @@ export async function saveProduct(siteId: string, raw: unknown): Promise<GbpCare
   const pages = await pagesOf(c.id)
   const page = pageId ? pages.find((p) => p.id === pageId) : null
   if (pageId && !page) throw new GbpCareInputError('That page doesn’t exist. Reload the page.')
-  if (page && page.page_type === 'home') throw new GbpCareInputError('A product links to its service page, not Home (Sam, Day 7).')
+  if (page && page.page_type === 'home') throw new GbpCareInputError('A product links to its service page, not Home (Sam’s rule).')
   const name = text(b.name, 'Product name', 120) ?? page?.name.slice(0, 120) ?? null
   if (!name) throw new GbpCareInputError('Type the product name.')
   const row = {

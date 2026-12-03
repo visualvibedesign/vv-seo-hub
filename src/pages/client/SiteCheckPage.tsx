@@ -70,7 +70,7 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
       <PageHead
         lead="Site check,"
         accent="page by page."
-        sub={d?.listAt ? `${d.pages.length} ${kind === 'live' ? 'live ' : ''}page${d.pages.length === 1 ? '' : 's'} from ${site} · sent ${agencyDateTime(d.listAt)} (Manila), checked against the Day 5 plan` : `${site} · its pages show here once the site sends them`}
+        sub={d?.listAt ? `${d.pages.length} ${kind === 'live' ? 'live ' : ''}page${d.pages.length === 1 ? '' : 's'} from ${site} · sent ${agencyDateTime(d.listAt)} (Manila), checked against the site plan` : `${site} · its pages show here once the site sends them`}
       >
         {c.staging && <SiteSwitch kind={kind} onChange={setKind} />}
       </PageHead>

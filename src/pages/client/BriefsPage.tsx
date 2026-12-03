@@ -41,7 +41,7 @@ export default function BriefsPage() {
           <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             Page <em className="font-medium text-vv-purple">brief.</em>
           </h1>
-          <p className="m-0 text-[17px] leading-normal text-vv-body">Day 6 · BrandScript once per client, then StoryBrand copy per page · only real facts, [brackets] for the rest</p>
+          <p className="m-0 text-[17px] leading-normal text-vv-body">BrandScript once per client, then StoryBrand copy per page · only real facts, [brackets] for the rest</p>
         </div>
       </header>
 
@@ -154,7 +154,7 @@ function DraftDialog({ siteId, hasAnswers, onClose }: { siteId: string; hasAnswe
   const run = useDraftBrandScript(siteId)
   return (
     <Modal open title="Draft the BrandScript with Claude" onClose={() => !run.isPending && onClose()}>
-      <p className="m-0 text-[13px] text-vv-body">Claude drafts A–P from Day 1 setup: business name, site, city, services, areas, ideal client, what makes them different and 12-month success{hasAnswers ? ', keeping the facts in the answers already written' : ''}. It never invents services, prices, guarantees, reviews or results: anything unknown becomes a [bracketed question] for the owner. Never the address or account details.</p>
+      <p className="m-0 text-[13px] text-vv-body">Claude drafts A–P from Client setup: business name, site, city, services, areas, ideal client, what makes them different and 12-month success{hasAnswers ? ', keeping the facts in the answers already written' : ''}. It never invents services, prices, guarantees, reviews or results: anything unknown becomes a [bracketed question] for the owner. Never the address or account details.</p>
       <div className="rounded-xl bg-vv-lavender-50 px-3 py-2.5 text-[13px]">
         {est.isPending ? (
           <span className="flex items-center gap-2 text-vv-body">

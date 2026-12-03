@@ -73,7 +73,7 @@ function StepsCard({ client: c }: { client: ClientDetail }) {
           Sam’s 10 days
         </h2>
         <Link to={strategyPath(c.siteId, 'guide')} className="text-[15px] font-semibold text-vv-purple-deep underline">
-          {current < GUIDE_STEPS ? `${stepDay(current)} is next` : 'All Strategy days done'} · open the guide ›
+          {current < GUIDE_STEPS ? `${stepDay(current)} is next` : 'All Strategy steps done'} · open the guide ›
         </Link>
       </div>
       {g.isError && <p className="m-0 text-[14px] font-semibold text-vv-red">Couldn’t load the guide progress.</p>}
@@ -99,7 +99,7 @@ function StepsCard({ client: c }: { client: ClientDetail }) {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-[16px] font-semibold">{s.overview.title}</span>
                   <span className="truncate text-[14px] text-vv-body phone:whitespace-normal phone:text-[13px]">
-                    {s.day} · {blurb}
+                    {blurb}
                   </span>
                 </span>
                 {g.isPending ? <Spinner /> : <span className={STATUS_PILL[status].cls}>{STATUS_PILL[status].text}</span>}
