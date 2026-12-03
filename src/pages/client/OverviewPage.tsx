@@ -24,6 +24,7 @@ import type { ClientDetail, NoteKind } from '../../types/seo'
 export default function OverviewPage() {
   const c = useClientContext()
   const [googleOpen, setGoogleOpen] = useState(false)
+  const [tab, setTab] = useState<Tab>(readTab)
   return (
     <>
       <PageHead
@@ -55,26 +56,104 @@ export default function OverviewPage() {
       <SourcesButton client={c} onChangeGoogle={() => setGoogleOpen(true)} />
 
       <ConnectGoogle client={c} open={googleOpen} setOpen={setGoogleOpen} />
-      <LinkedNumbers siteId={c.siteId} />
 
-      <RankingsCard client={c} />
+      <OverviewTabs tab={tab} setTab={setTab} />
 
-      <div className="grid grid-cols-2 items-start gap-4 [@media(max-width:760px)]:grid-cols-1">
-        <MapGridCard siteId={c.siteId} />
-        <GbpCard siteId={c.siteId} />
+      <div role="tabpanel" id={`ov-panel-${tab}`} aria-labelledby={`ov-tab-${tab}`} className="flex flex-col gap-5">
+        {tab === 'search' && (
+          <>
+            <LinkedNumbers siteId={c.siteId} part="search" />
+            <RankingsCard client={c} />
+          </>
+        )}
+        {tab === 'traffic' && (
+          <>
+            <LinkedNumbers siteId={c.siteId} part="traffic" />
+          </>
+        )}
+        {tab === 'local' && (
+          <div className="grid grid-cols-2 items-start gap-4 [@media(max-width:760px)]:grid-cols-1">
+            <MapGridCard siteId={c.siteId} />
+            <GbpCard siteId={c.siteId} />
+          </div>
+        )}
+        {tab === 'progress' && (
+          <>
+            <BaselineCompare siteId={c.siteId} />
+            <NotesPreview client={c} />
+          </>
+        )}
       </div>
-
-      <BaselineCompare siteId={c.siteId} />
-
-      <NotesPreview client={c} />
     </>
   )
 }
 
-/** Search Console + GA4 numbers, once Google is linked for this client. */
-function LinkedNumbers({ siteId }: { siteId: string }) {
+/** Overview tabs (Angel, Dec 4): one group of cards at a time instead of one long page. The pick is remembered in this browser. */
+const TABS = [
+  { key: 'search', label: 'Search' },
+  { key: 'traffic', label: 'Traffic' },
+  { key: 'local', label: 'Local' },
+  { key: 'progress', label: 'Progress' },
+] as const
+type Tab = (typeof TABS)[number]['key']
+const TAB_KEY = 'seo-hub:overview-tab'
+
+function readTab(): Tab {
+  try {
+    const v = localStorage.getItem(TAB_KEY)
+    return TABS.some((t) => t.key === v) ? (v as Tab) : 'search'
+  } catch {
+    return 'search'
+  }
+}
+
+function OverviewTabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  const pick = (t: Tab) => {
+    setTab(t)
+    try {
+      localStorage.setItem(TAB_KEY, t)
+    } catch {
+      /* private mode: just not remembered */
+    }
+  }
+  // Arrow keys move between tabs, like any tab list.
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null
+    if (n === null) return
+    e.preventDefault()
+    const t = TABS[(n + TABS.length) % TABS.length]!
+    pick(t.key)
+    document.getElementById(`ov-tab-${t.key}`)?.focus()
+  }
+  return (
+    <div role="tablist" aria-label="Overview" className="flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-solid border-vv-field-line bg-vv-surface p-1">
+      {TABS.map((t, i) => {
+        const on = t.key === tab
+        return (
+          <button
+            key={t.key}
+            id={`ov-tab-${t.key}`}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            aria-controls={`ov-panel-${t.key}`}
+            tabIndex={on ? 0 : -1}
+            onClick={() => pick(t.key)}
+            onKeyDown={(e) => onKey(e, i)}
+            className={`min-h-10 cursor-pointer rounded-full border-0 px-5 font-body text-[14px] font-semibold ${on ? 'bg-vv-purple text-white' : 'bg-transparent text-vv-body hover:bg-vv-lavender-50 hover:text-vv-ink'}`}
+          >
+            {t.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Search Console or GA4 numbers, once Google is linked for this client. */
+function LinkedNumbers({ siteId, part }: { siteId: string; part: 'search' | 'traffic' }) {
   const link = useGoogleSetup(siteId).data?.link
-  return link && (link.gscProperty || link.ga4Property) ? <GoogleNumbers siteId={siteId} /> : null
+  return link && (link.gscProperty || link.ga4Property) ? <GoogleNumbers siteId={siteId} part={part} /> : null
 }
 
 const KIND_PILL: Record<NoteKind, string> = {

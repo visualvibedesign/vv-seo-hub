@@ -309,7 +309,9 @@ function Bars({ bars }: { bars: NonNullable<MetricsOverview['ga4']>['bars'] }) {
   )
 }
 
-export default function GoogleNumbers({ siteId }: { siteId: string }) {
+/** `part` (Overview tabs, Angel Dec 4): 'search' = Search Console tiles, chart and top tables; 'traffic' = GA4 only. */
+export default function GoogleNumbers({ siteId, part }: { siteId: string; part: 'search' | 'traffic' }) {
+  const isSearch = part === 'search'
   const [range, setRange] = useState<MetricRange>('28d')
   const [shown, setShown] = useState<Shown>({ impressions: true, clicks: true })
   const [sortQ, setSortQ] = useState<SortBy>('clicks')
@@ -333,7 +335,7 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
   const word = (k: SortBy, n: number) => (k === 'clicks' ? (n === 1 ? 'click' : 'clicks') : n === 1 ? 'impression' : 'impressions')
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Search Console and GA4 numbers">
+    <section className="flex flex-col gap-4" aria-label={isSearch ? 'Search Console numbers' : 'GA4 numbers'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="radiogroup" aria-label="Range" className="flex rounded-full border border-solid border-vv-field-line bg-vv-surface p-1">
           {RANGES.map((r) => (
@@ -369,7 +371,7 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
         </p>
       )}
 
-      {g && (
+      {isSearch && g && (
         <>
           <div className="grid grid-cols-4 gap-4 [@media(max-width:1200px)]:grid-cols-2 phone:grid-cols-1">
             <KpiTile label="Impressions" value={compact(g.now.impressions)} c={change(g.now.impressions, g.prev.impressions, 'count', g.comparable)} tone="pink" line="text-vv-chart-impr" spark={g.series.map((s) => s.impressions)} note={`${prevWords}: ${compact(g.prev.impressions) ?? '—'} · Search Console`} />
@@ -381,13 +383,17 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
         </>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1100px)]:grid-cols-1">
-        {g && (
+      {isSearch && g && (
           <Panel title="Search performance" sub={`Google Search Console · ${shortDay(g.from)} – ${shortDay(g.to)}${range === '12m' ? ' · per week' : ' · per day'}`} right={<MeasureToggles shown={shown} setShown={setShown} />}>
             <SearchChart series={g.series} shown={shown} baselineDay={g.baselineDay} />
           </Panel>
-        )}
-        {ga4Empty && (
+      )}
+      {o && !(isSearch ? o.linked.gsc : o.linked.ga4) && (
+        <p className="m-0 rounded-2xl border border-dashed border-vv-lavender bg-vv-surface px-4 py-5 text-[14px] text-vv-body">
+          {isSearch ? 'Search Console' : 'GA4'} isn’t linked for this client. Pick a property under <strong>Sources</strong> above.
+        </p>
+      )}
+      {!isSearch && ga4Empty && (
           <Panel title="Website traffic" sub="GA4 · organic search">
             <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2.5 text-[13px] leading-relaxed text-vv-orange-ink">
               {ga4Failed
@@ -398,7 +404,7 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
             </p>
           </Panel>
         )}
-        {a && (
+      {!isSearch && a && (
           <Panel title="Website traffic" sub={`GA4 · organic search · ${o?.ga4Last?.old ? `${agencyDate(a.from)} – ${agencyDate(a.to)}` : `${shortDay(a.from)} – ${shortDay(a.to)}`}`}>
             {o?.ga4Last?.old && !ga4Failed && <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2 text-[13px] text-vv-orange-ink">No organic search data since {ga4Day}. Check the GA4 tag on the site.</p>}
             <span className="flex flex-wrap items-baseline gap-2.5">
@@ -420,10 +426,9 @@ export default function GoogleNumbers({ siteId }: { siteId: string }) {
               ))}
             </div>
           </Panel>
-        )}
-      </div>
+      )}
 
-      {g && (
+      {isSearch && g && (
         <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1100px)]:grid-cols-1">
           <Panel flush title="Top searches" sub={`Search Console · queries · ${RANGE_WORDS[range]}`} right={<SortToggle value={sortQ} onChange={setSortQ} />}>
             {queries.length === 0 ? (
