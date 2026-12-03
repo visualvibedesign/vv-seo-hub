@@ -6,12 +6,12 @@ import HeaderTools from '../components/layout/HeaderTools'
 import { Spinner } from '../components/ui/Loading'
 import { useAddClient } from '../hooks/useClients'
 import { ApiError } from '../lib/api'
-import { strategyPath } from '../lib/clientSetup'
+import { clientPath } from '../lib/clientSetup'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 
 // Add client (/clients/new): only what's needed to make the client (Angel, Dec 4): business name + website home URL
 // (its site id is the client's address), city + state optional. Template, services, areas and accounts are filled in
-// on Client setup, where this lands, and Overview › Accounts. Was the 4-step wizard of docs/design/NewClient.png.
+// on Client setup and Overview › Accounts; it lands on the client's Overview (Angel, Dec 4). Was the 4-step wizard of docs/design/NewClient.png.
 // There is NO address field on purpose.
 export default function AddClientPage() {
   const navigate = useNavigate()
@@ -38,7 +38,7 @@ export default function AddClientPage() {
     setError('')
     try {
       const res = await add.mutateAsync(f)
-      navigate(strategyPath(res.siteId, 'setup'))
+      navigate(clientPath(res.siteId))
     } catch (err) {
       setError(err instanceof ApiError && err.detail ? err.detail : 'Couldn’t save. Check your connection and try again.')
     }
@@ -57,7 +57,7 @@ export default function AddClientPage() {
           <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             New client, <em className="font-medium text-vv-purple">head start.</em>
           </h1>
-          <p className="m-0 text-[17px] text-vv-body">Name and website. Services, areas and accounts come next, on Client setup.</p>
+          <p className="m-0 text-[17px] text-vv-body">Name and website. Then it opens the client’s Overview: services and areas go in Client setup, accounts on Overview.</p>
         </div>
         <HeaderTools />
       </header>
