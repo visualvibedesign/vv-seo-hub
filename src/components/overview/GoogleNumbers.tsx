@@ -6,6 +6,7 @@ import { TONE, type Tone } from '../../lib/tones'
 import { BTN_GHOST, PILL } from '../../lib/ui'
 import type { MetricRange, MetricsOverview } from '../../types/seo'
 import { Bone, Spinner } from '../ui/Loading'
+import Select from '../ui/Select'
 import { Dash, LilacTable, Panel } from './OverviewParts'
 
 // Client Overview › Search Console + GA4 numbers (phase 2b; design docs/design/overview/Main.dc.html). Read from the
@@ -337,20 +338,15 @@ export default function GoogleNumbers({ siteId, part }: { siteId: string; part: 
   return (
     <section className="flex flex-col gap-4" aria-label={isSearch ? 'Search Console numbers' : 'GA4 numbers'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Range" className="flex rounded-full border border-solid border-vv-field-line bg-vv-surface p-1">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              role="radio"
-              aria-checked={range === r.key}
-              onClick={() => setRange(r.key)}
-              className={`min-h-9 rounded-full border-0 px-4 font-body text-[13px] font-semibold ${range === r.key ? 'bg-vv-purple text-white' : 'bg-transparent text-vv-body hover:text-vv-ink'}`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        {/* A small dropdown, not a third row of pills under Sources and the tabs (Angel, Dec 4). */}
+        <Select
+          label="Range"
+          value={range}
+          onChange={setRange}
+          options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+          wrapClassName="w-[150px]"
+          className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink"
+        />
         <span className="flex flex-wrap items-center gap-3 text-[12px] text-vv-body">
           {o?.lastSyncAt && <span>Pulled {new Date(o.lastSyncAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>}
           <button type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} disabled={sync.isPending} onClick={() => sync.mutate()}>

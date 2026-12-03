@@ -53,11 +53,15 @@ export default function OverviewPage() {
         }
       />
 
-      <SourcesButton client={c} onChangeGoogle={() => setGoogleOpen(true)} />
-
       <ConnectGoogle client={c} open={googleOpen} setOpen={setGoogleOpen} />
 
-      <OverviewTabs tab={tab} setTab={setTab} />
+      {/* One row: tabs on the left, Sources on the right (Angel, Dec 4: three pill rows was too much). */}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-0 border-b border-solid border-vv-line">
+        <OverviewTabs tab={tab} setTab={setTab} />
+        <div className="pb-2">
+          <SourcesButton client={c} onChangeGoogle={() => setGoogleOpen(true)} alignRight />
+        </div>
+      </div>
 
       <div role="tabpanel" id={`ov-panel-${tab}`} aria-labelledby={`ov-tab-${tab}`} className="flex flex-col gap-5">
         {tab === 'search' && (
@@ -126,7 +130,7 @@ function OverviewTabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
     document.getElementById(`ov-tab-${t.key}`)?.focus()
   }
   return (
-    <div role="tablist" aria-label="Overview" className="flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-solid border-vv-field-line bg-vv-surface p-1">
+    <div role="tablist" aria-label="Overview" className="-mb-px flex max-w-full gap-1 overflow-x-auto">
       {TABS.map((t, i) => {
         const on = t.key === tab
         return (
@@ -140,7 +144,7 @@ function OverviewTabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
             tabIndex={on ? 0 : -1}
             onClick={() => pick(t.key)}
             onKeyDown={(e) => onKey(e, i)}
-            className={`min-h-10 cursor-pointer rounded-full border-0 px-5 font-body text-[14px] font-semibold ${on ? 'bg-vv-purple text-white' : 'bg-transparent text-vv-body hover:bg-vv-lavender-50 hover:text-vv-ink'}`}
+            className={`min-h-11 flex-none cursor-pointer border-0 border-b-[3px] border-solid bg-transparent px-4 font-body text-[15px] ${on ? 'border-vv-purple font-bold text-vv-ink' : 'border-transparent font-semibold text-vv-body hover:border-vv-field-line hover:text-vv-ink'}`}
           >
             {t.label}
           </button>

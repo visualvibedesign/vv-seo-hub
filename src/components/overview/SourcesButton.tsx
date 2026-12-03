@@ -14,7 +14,8 @@ type State = 'on' | 'part' | 'off' | 'warn' | 'optional'
 const DOT: Record<State, string> = { on: 'bg-vv-green', part: 'bg-vv-purple', off: 'bg-vv-muted opacity-50', warn: 'bg-vv-orange-ink', optional: 'box-border border border-dashed border-vv-muted' }
 const short = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-export default function SourcesButton({ client: c, onChangeGoogle }: { client: ClientDetail; onChangeGoogle: () => void }) {
+/** `alignRight`: at the right end of a row (the Overview tab row), the list opens from the right edge. */
+export default function SourcesButton({ client: c, onChangeGoogle, alignRight = false }: { client: ClientDetail; onChangeGoogle: () => void; alignRight?: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -86,7 +87,7 @@ export default function SourcesButton({ client: c, onChangeGoogle }: { client: C
           id="ov-sources"
           role="dialog"
           aria-label="Sources"
-          className="absolute left-0 top-full z-30 mt-2 flex w-[min(380px,calc(100vw-32px))] flex-col gap-3 rounded-[20px] border border-solid border-vv-line bg-vv-surface p-4 shadow-[0_24px_48px_-24px_rgba(42,28,110,0.45)]"
+          className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full z-30 mt-2 flex w-[min(380px,calc(100vw-32px))] flex-col gap-3 rounded-[20px] border border-solid border-vv-line bg-vv-surface p-4 shadow-[0_24px_48px_-24px_rgba(42,28,110,0.45)]`}
         >
           <ul className="m-0 flex list-none flex-col p-0">
             {list.map((s) => (
