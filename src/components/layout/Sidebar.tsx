@@ -12,7 +12,7 @@ import ThemeToggle from '../ui/ThemeToggle'
 // Modes:
 //   - Hub (no client open): Overview · Clients · Templates · Settings, + Add client. Clients are NEVER listed
 //     here (50+ clients): they live on Clients and in the client switcher.
-//   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): ← All clients, the switcher,
+//   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): the switcher (no back link),
 //     the Overview items, and the Strategy Builder button.
 //   - Strategy Builder (/clients/{site id}/strategy/…): ← Client overview, the switcher, Strategy home, guide,
 //     uploads, then one group per Sam day; each folds (remembered in this browser), the current day is always open.
@@ -260,20 +260,23 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
     })
   const done = new Set(current?.guide.doneSteps ?? [])
   const strategyNow = strategyCurrent((n) => done.has(n))
-  const back = inStrategy ? { to: base, label: 'Client overview' } : { to: '/clients', label: 'All clients' }
+  // No "← All clients" link (Angel, Dec 4): All clients is at the bottom of the client list. The Strategy
+  // Builder keeps "← Client overview" (its only way back).
 
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link
-          to={back.to}
-          onClick={onGo}
-          title={mini ? back.label : undefined}
-          className={`flex min-h-8 items-center gap-1.5 rounded-[14px] text-[15px] font-medium text-vv-body no-underline hover:text-vv-purple-deep ${mini ? 'justify-center' : 'px-3'}`}
-        >
-          <span aria-hidden="true">←</span>
-          <span className={mini ? 'sr-only' : ''}>{back.label}</span>
-        </Link>
+        {inStrategy && (
+          <Link
+            to={base}
+            onClick={onGo}
+            title={mini ? 'Client overview' : undefined}
+            className={`flex min-h-8 items-center gap-1.5 rounded-[14px] text-[15px] font-medium text-vv-body no-underline hover:text-vv-purple-deep ${mini ? 'justify-center' : 'px-3'}`}
+          >
+            <span aria-hidden="true">←</span>
+            <span className={mini ? 'sr-only' : ''}>Client overview</span>
+          </Link>
+        )}
         {mini ? (
           <Link to={base} onClick={onGo} title={current?.name ?? 'Client'} className="mx-auto no-underline">
             <Avatar name={current?.name ?? '?'} />
