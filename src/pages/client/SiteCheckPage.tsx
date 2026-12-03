@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Dash, PageHead, Panel, Soon, Tile } from '../../components/overview/OverviewParts'
-import { LiveText, LiveVsPlan, PlanPill } from '../../components/pages/LiveVsPlan'
+import { LiveText, LiveVsPlan } from '../../components/pages/LiveVsPlan'
 import { Bone } from '../../components/ui/Loading'
 import { usePages } from '../../hooks/usePages'
 import { useSiteData } from '../../hooks/useSiteData'
@@ -127,7 +127,7 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
             </p>
           )}
           {rows.length > 0 && shown.length === 0 && <p className="m-0 px-5 pb-5 text-[13px] text-vv-body">No pages here.</p>}
-          {shown.length > 0 && <PagesTable rows={shown} kind={kind} selected={picked} onPick={pick} />}
+          {shown.length > 0 && <PagesTable rows={shown} selected={picked} onPick={pick} />}
           {d && d.goneCount > 0 && (
             <details className="border-0 border-t border-solid border-vv-line px-5 py-3 text-[13px]">
               <summary className="cursor-pointer font-semibold">
@@ -191,13 +191,13 @@ function Length({ value, missing, range }: { value: string | null; missing: bool
   return <Chip cls={n >= range[0] && n <= range[1] ? GOOD : WARN}>{n}</Chip>
 }
 
-function PagesTable({ rows, kind, selected, onPick }: { rows: Row[]; kind: SiteKind; selected: string | null; onPick: (key: string) => void }) {
+function PagesTable({ rows, selected, onPick }: { rows: Row[]; selected: string | null; onPick: (key: string) => void }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[860px] border-collapse text-[13px]">
+      <table className="w-full min-w-[680px] border-collapse text-[13px]">
         <thead>
           <tr className="bg-vv-lavender-50 text-left text-[11px] uppercase tracking-[0.05em] text-vv-purple-ink">
-            {['Page', 'Plan', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Noindex', 'H1', 'Speed'].map((h) => (
+            {['Page', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Noindex'].map((h) => (
               <th key={h} scope="col" className="px-2 py-2.5 font-bold first:pl-5 last:pr-5">
                 {h}
               </th>
@@ -218,9 +218,6 @@ function PagesTable({ rows, kind, selected, onPick }: { rows: Row[]; kind: SiteK
                   </button>
                   <div className="text-[11px] text-vv-body">{l ? <LiveText value={l.title} /> : 'In the plan'}</div>
                 </td>
-                <td className="px-2 py-2.5">
-                  <PlanPill state={r.state} kind={kind} />
-                </td>
                 <td className="px-2 py-2.5">{l ? <Length value={l.seoTitle} missing={false} range={TITLE_LEN} /> : <Dash />}</td>
                 <td className="px-2 py-2.5">{l ? <Length value={l.meta} missing={f('meta')!.missing} range={META_LEN} /> : <Dash />}</td>
                 <td className="max-w-[160px] px-2 py-2.5">
@@ -238,13 +235,7 @@ function PagesTable({ rows, kind, selected, onPick }: { rows: Row[]; kind: SiteK
                   )}
                 </td>
                 <td className="px-2 py-2.5 tabular-nums">{l && l.missingAlt !== null ? l.missingAlt > 0 ? <Chip cls={WARN}>{l.missingAlt}</Chip> : 0 : <Dash />}</td>
-                <td className="px-2 py-2.5">{l && l.indexed !== null ? l.indexed ? <span className="text-vv-muted">No</span> : <Chip cls={BAD}>Yes</Chip> : <Dash />}</td>
-                <td className="px-2 py-2.5">
-                  <Dash />
-                </td>
-                <td className="py-2.5 pl-2 pr-5">
-                  <Dash />
-                </td>
+                <td className="py-2.5 pl-2 pr-5">{l && l.indexed !== null ? l.indexed ? <span className="text-vv-muted">No</span> : <Chip cls={BAD}>Yes</Chip> : <Dash />}</td>
               </tr>
             )
           })}
