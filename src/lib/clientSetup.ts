@@ -85,25 +85,40 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = { ready: 'Rea
  */
 export type ClientArea = 'overview' | 'strategy'
 export type ClientSection = { key: string; label: string; path: string; live: boolean; tag: string; group?: string; area?: ClientArea }
-export type ClientGroup = { key: string; label: string; step: number; items: ClientSection[] }
+export type ClientGroup = { key: string; label: string; step?: number; items: ClientSection[] }
 
 /** /clients/{site id}[/path] */
 export const clientPath = (siteId: string, path = '') => `/clients/${siteId}${path ? `/${path.replace(/^\/+/, '')}` : ''}`
 /** /clients/{site id}/strategy[/path] */
 export const strategyPath = (siteId: string, path = '') => clientPath(siteId, path ? `strategy/${path.replace(/^\/+/, '')}` : 'strategy')
 
-/** Overview area: results + quick access. */
-export const OVERVIEW_SECTIONS: ClientSection[] = [
-  { key: 'overview', label: 'Overview', path: '', live: true, tag: '', area: 'overview' },
-  { key: 'baseline', label: 'Baseline', path: 'baseline', live: true, tag: 'P2', area: 'overview' },
-  { key: 'results', label: 'Results', path: 'results', live: true, tag: 'P2', area: 'overview' },
-  { key: 'site-check', label: 'Site check', path: 'site-check', live: true, tag: 'P3', area: 'overview' },
-  { key: 'site', label: 'Site connection', path: 'site', live: true, tag: 'Plugin', area: 'overview' },
+/** Overview area: results + quick access. Overview on top, then foldable groups like Strategy Builder's (Angel, Dec 4). */
+export const OVERVIEW_TOP: ClientSection[] = [{ key: 'overview', label: 'Overview', path: '', live: true, tag: '', area: 'overview' }]
+
+export const OVERVIEW_GROUPS: ClientGroup[] = [
+  {
+    key: 'ov-results',
+    label: 'Results',
+    items: [
+      { key: 'baseline', label: 'Baseline', path: 'baseline', live: true, tag: 'P2', area: 'overview' },
+      { key: 'results', label: 'Results', path: 'results', live: true, tag: 'P2', area: 'overview' },
+      { key: 'conversions', label: 'Conversions', path: 'conversions', live: false, tag: 'Later', area: 'overview' },
+    ],
+  },
+  {
+    key: 'ov-website',
+    label: 'Website',
+    items: [
+      { key: 'site-check', label: 'Site check', path: 'site-check', live: true, tag: 'P3', area: 'overview' },
+      { key: 'site', label: 'Site connection', path: 'site', live: true, tag: 'Plugin', area: 'overview' },
+    ],
+  },
   // Notes & links hidden from the sidebar for now (page + route still work at /notes).
-  // { key: 'notes', label: 'Notes & links', path: 'notes', live: true, tag: '', area: 'overview' },
-  { key: 'conversions', label: 'Conversions', path: 'conversions', live: false, tag: 'Later', area: 'overview' },
-  { key: 'client-settings', label: 'Settings', path: 'settings', live: true, tag: '', area: 'overview' },
+  { key: 'ov-client', label: 'Client', items: [{ key: 'client-settings', label: 'Settings', path: 'settings', live: true, tag: '', area: 'overview' }] },
 ]
+
+/** The Overview area, flat. */
+export const OVERVIEW_SECTIONS: ClientSection[] = [...OVERVIEW_TOP, ...OVERVIEW_GROUPS.flatMap((g) => g.items)]
 
 /** Strategy Builder: the top items, then one group per Sam day. */
 export const STRATEGY_TOP: ClientSection[] = [

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router'
 import { useClients } from '../../hooks/useClients'
-import { clientPath, HUB_SECTIONS, OVERVIEW_SECTIONS, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
+import { clientPath, HUB_SECTIONS, OVERVIEW_GROUPS, OVERVIEW_TOP, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
 import { stepDay, stepLabel, strategyCurrent } from '../../lib/guide'
 import type { ClientSummary } from '../../types/seo'
 import Logo from '../ui/Logo'
@@ -306,17 +306,20 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
           {STRATEGY_GROUPS.map((g) => (
             <Group key={g.key} group={g} siteId={siteId} mini={mini} open={mini || g.step === strategyNow || !folded.includes(g.key)} onToggle={() => toggleGroup(g.key)} onGo={onGo} />
           ))}
-          <div className="-mt-2 flex flex-col gap-1 border-0 border-t border-solid border-vv-field-line pt-3">
-            <Item to={clientPath(siteId, 'notes')} end label="Notes & links" iconKey="notes" mini={mini} onGo={onGo} />
-          </div>
+          {/* Notes & links hidden for now (page + route still work at /notes). */}
         </>
       ) : (
         <>
           <div className="flex flex-col gap-1">
-            {OVERVIEW_SECTIONS.map((s) => (
+            {OVERVIEW_TOP.map((s) => (
               <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} />
             ))}
           </div>
+          {OVERVIEW_GROUPS.map((g) => {
+            // The group holding the page you're on is always open; the others fold like Strategy Builder's.
+            const here = g.items.some((s) => s.path && (pathname === clientPath(siteId, s.path) || pathname.startsWith(`${clientPath(siteId, s.path)}/`)))
+            return <Group key={g.key} group={g} siteId={siteId} mini={mini} open={mini || here || !folded.includes(g.key)} onToggle={() => toggleGroup(g.key)} onGo={onGo} />
+          })}
           <Link
             to={strategyPath(siteId)}
             onClick={onGo}
