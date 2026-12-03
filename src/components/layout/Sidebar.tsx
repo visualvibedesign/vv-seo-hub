@@ -369,9 +369,9 @@ function Avatar({ name }: { name: string }) {
 }
 
 /**
- * Client card + switcher (design: avatar, name on one line, a line under it, ⇅ button). Opens a list with
+ * Client switcher: a small "Client" label and a slim pill with the name and ▾ (Angel, Dec 4: was an avatar card). Opens a list with
  * search; switching keeps you in the same section (…/keywords/import → other client's …/keywords/import).
- * The line under the name is the client's guide step ("Day 2 · Keywords").
+ * Each client in the list shows its guide step ("Day 2 · Keywords") and city; the current one has a check.
  */
 function ClientSwitcher({ siteId, current, clients, onGo }: { siteId: string; current?: ClientSummary; clients: ClientSummary[]; onGo: () => void }) {
   const navigate = useNavigate()
@@ -415,28 +415,26 @@ function ClientSwitcher({ siteId, current, clients, onGo }: { siteId: string; cu
   const name = current?.name ?? 'Loading…'
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative flex flex-col gap-1.5">
+      <span className="px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-vv-muted">Client</span>
+      {/* Slim pill like the house Select (Angel, Dec 4): no avatar, name on one line, ▾. */}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={listId}
         aria-label={`Client: ${name}. Switch client`}
-        className="box-border flex w-full items-center gap-3 rounded-[18px] border border-solid border-vv-field-line bg-vv-surface p-2.5 text-left font-body shadow-[0_14px_30px_-24px_rgba(91,63,208,.45)] hover:border-vv-lavender"
+        title={name}
+        className="box-border flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 text-left font-body text-[14px] font-bold text-vv-ink hover:border-vv-lavender"
       >
-        <Avatar name={current?.name ?? '?'} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="line-clamp-2 text-[14px] font-bold leading-tight text-vv-ink" title={name}>{name}</span>
-        </span>
-        <span aria-hidden="true" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-vv-lavender-100 text-vv-purple-deep">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m7 9 5-5 5 5M7 15l5 5 5-5" />
-          </svg>
-        </span>
+        <span className="min-w-0 truncate">{name}</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`flex-none text-vv-purple-deep transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
 
       {open && (
-        <div id={listId} className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 flex flex-col gap-1.5 rounded-[18px] border border-solid border-vv-field-line bg-vv-surface p-2 shadow-[0_18px_40px_-20px_rgba(75,51,181,.55)] phone:static phone:mt-1.5">
+        <div id={listId} className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 flex flex-col gap-1.5 rounded-[20px] border border-solid border-vv-line bg-vv-surface p-1.5 shadow-[0_20px_40px_-18px_rgba(42,28,110,0.35)] phone:static phone:mt-1.5">
           <input
             autoFocus
             value={q}
@@ -459,14 +457,21 @@ function ClientSwitcher({ siteId, current, clients, onGo }: { siteId: string; cu
                   type="button"
                   onClick={() => go(c.siteId)}
                   aria-current={c.siteId === siteId ? 'true' : undefined}
-                  className={`box-border flex min-h-11 w-full flex-col items-start justify-center rounded-xl border-0 px-3 py-1.5 text-left font-body ${
-                    c.siteId === siteId ? 'bg-vv-lavender' : 'bg-transparent hover:bg-vv-lavender-50'
+                  className={`box-border flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-0 px-3 py-1.5 text-left font-body ${
+                    c.siteId === siteId ? 'bg-vv-lavender-100 dark:bg-vv-lavender-200' : 'bg-transparent hover:bg-vv-lavender-50'
                   }`}
                 >
-                  <span className="line-clamp-2 w-full text-[14px] font-bold leading-tight text-vv-ink">{c.name}</span>
-                  <span className="w-full truncate text-[12px] text-vv-body">
-                    {[stepLabel(c.guide.current), [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+                  <span className="flex min-w-0 flex-col">
+                    <span className={`line-clamp-2 text-[14px] leading-tight ${c.siteId === siteId ? 'font-bold text-vv-purple-ink' : 'font-semibold text-vv-ink'}`}>{c.name}</span>
+                    <span className="truncate text-[12px] text-vv-body">
+                      {[stepLabel(c.guide.current), [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
+                  {c.siteId === siteId && (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-vv-purple-deep">
+                      <path d="M5 12.5 10 17l9-10" />
+                    </svg>
+                  )}
                 </button>
               </li>
             ))}
