@@ -135,7 +135,7 @@ export function GuideChecklist({ siteId, step }: { siteId: string; step: number 
             {hidden ? 'Show' : 'Hide'}
           </button>
           {done ? (
-          <button type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} disabled={change.isPending} onClick={() => change.mutate({ kind: 'step', step, done: false })}>
+          <button type="button" className={`${BTN_GHOST} !min-h-8 !px-3.5 !text-[12px]`} disabled={change.isPending} onClick={() => change.mutate({ kind: 'step', step, done: false })}>
             {change.isPending && <Spinner />}
             Reopen
           </button>
