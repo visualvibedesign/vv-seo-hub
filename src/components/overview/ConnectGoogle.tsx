@@ -82,21 +82,31 @@ function Panel({ client: c, setup: s, onClose }: { client: ClientDetail; setup: 
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <ol className="m-0 flex flex-col gap-1.5 pl-5 text-[14px] text-vv-body">
-        <li>
-          Add{' '}
-          <button
-            type="button"
-            className="rounded-md border-0 bg-vv-lavender-100 px-1.5 py-0.5 font-mono text-[13px] text-vv-purple-ink"
-            title="Copy"
-            onClick={() => void navigator.clipboard?.writeText(s.serviceEmail!).then(() => setCopied(true))}
-          >
-            {s.serviceEmail}
-          </button>{' '}
-          {copied && <span className="text-[12px] text-vv-green-ink">copied</span>} in <strong>Search Console › Settings › Users and permissions</strong> (Restricted is enough) and in <strong>GA4 › Admin › Property access management</strong> (Viewer).
-        </li>
-        <li>Pick the two properties below (or type them), press Test, then Save.</li>
-      </ol>
+      {/* The steps fold away (closed by default): click "How to connect" to open them. */}
+      <details className="rounded-2xl bg-vv-lavender-50 px-4 py-3 text-[14px] text-vv-body">
+        <summary className="cursor-pointer select-none font-semibold text-vv-ink marker:text-vv-purple">How to connect (4 steps)</summary>
+        <ul className="m-0 mt-2.5 flex flex-col gap-1.5 pl-5">
+          <li>
+            Copy the service account email:{' '}
+            <button
+              type="button"
+              className="rounded-md border-0 bg-vv-lavender-100 px-1.5 py-0.5 font-mono text-[13px] text-vv-purple-ink"
+              title="Copy"
+              onClick={() => void navigator.clipboard?.writeText(s.serviceEmail!).then(() => setCopied(true))}
+            >
+              {s.serviceEmail}
+            </button>
+            {copied && <span className="ml-1.5 text-[12px] text-vv-green-ink">copied</span>}
+          </li>
+          <li>
+            Add it in <strong>Search Console › Settings › Users and permissions</strong> (Restricted is enough).
+          </li>
+          <li>
+            Add it in <strong>GA4 › Admin › Property access management</strong> (Viewer).
+          </li>
+          <li>Pick the two properties below (or type them), press Test, then Save.</li>
+        </ul>
+      </details>
       {!s.tableReady && <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2 text-[13px] font-semibold text-vv-orange-ink">Migration 0016 hasn’t been run yet: Test works, Save needs it.</p>}
       {s.listErrors.map((e) => (
         <p key={e} className="m-0 text-[13px] text-vv-orange-ink">
