@@ -347,10 +347,11 @@ function Group({ group: g, siteId, mini, open, onToggle, onGo }: { group: Client
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={listId}
-          className="flex min-h-9 w-full items-center justify-between rounded-[10px] border-0 bg-transparent px-4 font-body text-xs font-semibold uppercase tracking-[0.14em] text-vv-muted hover:text-vv-ink"
+          title={open ? `Fold ${g.label}` : `Open ${g.label}`}
+          className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-[14px] border-0 bg-transparent px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body transition-colors hover:bg-vv-lavender-50 hover:text-vv-purple-deep focus-visible:bg-vv-lavender-50 motion-reduce:transition-none"
         >
           {g.label}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}>
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
