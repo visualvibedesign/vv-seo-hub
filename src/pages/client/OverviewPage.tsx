@@ -17,7 +17,7 @@ import { ApiError } from '../../lib/api'
 import { ACCOUNT_ICON, ACCOUNTS, ACCOUNT_STATUS_LABEL, accountOpenUrl, clientPath, strategyPath } from '../../lib/clientSetup'
 import { stepLabel, stepDay } from '../../lib/guide'
 import { NOTE_KIND_LABEL } from '../../lib/notes'
-import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE, FIELD, PILL, siteLabel } from '../../lib/ui'
+import { BTN_GHOST, BTN_LINK, CARD, CARD_TITLE, FIELD, PILL, siteLabel } from '../../lib/ui'
 import type { AccountStatus, ClientAccount, ClientDetail, NoteKind } from '../../types/seo'
 
 // Client Overview (/clients/{site id}): the default page when you open a client: results + quick access. Design:
@@ -53,11 +53,7 @@ export default function OverviewPage() {
             </span>
           </div>
         }
-      >
-        <Link to={strategyPath(c.siteId)} className={BTN_LIME}>
-          Strategy Builder
-        </Link>
-      </PageHead>
+      />
 
       <SourcesButton client={c} onChangeGoogle={() => setGoogleOpen(true)} />
 
