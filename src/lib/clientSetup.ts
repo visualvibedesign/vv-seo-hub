@@ -101,6 +101,7 @@ export const OVERVIEW_SECTIONS: ClientSection[] = [
   { key: 'site', label: 'Site connection', path: 'site', live: true, tag: 'Plugin', area: 'overview' },
   { key: 'notes', label: 'Notes & links', path: 'notes', live: true, tag: '', area: 'overview' },
   { key: 'conversions', label: 'Conversions', path: 'conversions', live: false, tag: 'Later', area: 'overview' },
+  { key: 'client-settings', label: 'Settings', path: 'settings', live: true, tag: '', area: 'overview' },
 ]
 
 /** Strategy Builder: the top items, then one group per Sam day. */

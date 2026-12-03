@@ -100,7 +100,7 @@ function Day1Needs({ client: c }: { client: ClientDetail }) {
   const pending = c.accounts.filter((a) => CORE_ACCOUNT_KINDS.includes(a.kind) && a.status === 'pending').length
   const items = [
     { title: 'Services & areas', how: 'Home + S1–S3 with their services, A1 (and A2 / A3 or N/A)', done: setupGaps(c).length === 0, link: `/clients/${c.siteId}/strategy/setup`, label: 'Client setup' },
-    { title: 'Account checklist', how: 'Search Console, GA4, GBP, Semrush, Whitespark, Clarity', done: pending === 0, link: `/clients/${c.siteId}`, label: 'Overview › Accounts' },
+    { title: 'Account checklist', how: 'Search Console, GA4, GBP, Semrush, Whitespark, Clarity', done: pending === 0, link: `/clients/${c.siteId}/settings`, label: 'Settings › Accounts' },
   ]
   const n = items.filter((i) => i.done).length
   return (

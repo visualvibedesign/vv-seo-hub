@@ -57,6 +57,7 @@ const ICON: Record<string, NavIconName> = {
   site: 'settings',
   notes: 'notes',
   conversions: 'review',
+  'client-settings': 'settings',
 }
 
 function readStored<T>(key: string, fallback: T, parse: (raw: string) => T): T {

@@ -4,7 +4,6 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
 import BaselineCompare from '../../components/overview/BaselineCompare'
-import { useSaveAccount } from '../../hooks/useClients'
 import { useNotes } from '../../hooks/useNotes'
 import { useGoogleSetup } from '../../hooks/useGoogle'
 import ConnectGoogle from '../../components/overview/ConnectGoogle'
@@ -12,16 +11,14 @@ import RankingsCard from '../../components/overview/RankingsCard'
 import { GbpCard, MapGridCard } from '../../components/overview/LocalCards'
 import SourcesButton from '../../components/overview/SourcesButton'
 import GoogleNumbers from '../../components/overview/GoogleNumbers'
-import { LinkEditor, OpenButton } from '../../components/client/AccountParts'
-import { ApiError } from '../../lib/api'
-import { ACCOUNT_ICON, ACCOUNTS, ACCOUNT_STATUS_LABEL, accountOpenUrl, clientPath, strategyPath } from '../../lib/clientSetup'
+import { clientPath, strategyPath } from '../../lib/clientSetup'
 import { stepLabel, stepDay } from '../../lib/guide'
 import { NOTE_KIND_LABEL } from '../../lib/notes'
-import { BTN_GHOST, BTN_LINK, CARD, CARD_TITLE, FIELD, PILL, siteLabel } from '../../lib/ui'
-import type { AccountStatus, ClientAccount, ClientDetail, NoteKind } from '../../types/seo'
+import { PILL, siteLabel } from '../../lib/ui'
+import type { ClientDetail, NoteKind } from '../../types/seo'
 
 // Client Overview (/clients/{site id}): the default page when you open a client: results + quick access. Design:
-// docs/design/overview/Main.dc.html. Real data now: the client, tracked keywords, accounts, notes. Search Console,
+// docs/design/overview/Main.dc.html. Real data now: the client, tracked keywords, notes (accounts moved to Settings, Dec 4). Search Console,
 // GA4, Semrush positions, GBP and the map grid come in phase 2: honest empty states, never sample numbers.
 
 export default function OverviewPage() {
@@ -69,10 +66,7 @@ export default function OverviewPage() {
 
       <BaselineCompare siteId={c.siteId} />
 
-      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1000px)]:grid-cols-1">
-        <Accounts client={c} />
-        <NotesPreview client={c} />
-      </div>
+      <NotesPreview client={c} />
     </>
   )
 }
@@ -114,163 +108,6 @@ function NotesPreview({ client: c }: { client: ClientDetail }) {
         </div>
       ))}
     </Panel>
-  )
-}
-
-/** Quick access: one tile per account that opens the tool; "Edit" shows the full status + link editor. */
-function Accounts({ client: c }: { client: ClientDetail }) {
-  const [editing, setEditing] = useState(false)
-  const core = c.accounts.filter((a) => ACCOUNTS.find((d) => d.kind === a.kind)?.core)
-  const ready = core.filter((a) => a.status === 'ready').length
-  const counted = core.filter((a) => a.status !== 'n_a').length
-  if (editing) return <AccountsCard client={c} onDone={() => setEditing(false)} />
-  const tiles = ACCOUNTS.flatMap((def) => {
-    const a = c.accounts.find((x) => x.kind === def.kind)
-    if (!a || a.status === 'n_a') return []
-    return [{ def, a, url: accountOpenUrl(a.kind, a.link, c.siteUrl) }]
-  })
-  return (
-    <Panel
-      title="Accounts"
-      right={
-        <span className="flex items-center gap-3">
-          <span className={`text-[12px] font-semibold ${ready === counted ? 'text-vv-green-ink' : 'text-vv-orange-ink'}`}>
-            {ready} of {counted} ready
-          </span>
-          <button type="button" className={`${BTN_LINK} min-h-8 text-[13px]`} onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        </span>
-      }
-    >
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
-        {tiles.map(({ def, a, url }) => {
-          const inner = (
-            <>
-              <span className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-lg bg-vv-lavender-100 text-[12px] font-bold text-vv-purple-deep">{ACCOUNT_ICON[def.kind]}</span>
-              <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight">{def.label}</span>
-              {a.status === 'pending' && <span title="Pending" className="h-2 w-2 flex-none rounded-full bg-vv-orange-ink" />}
-            </>
-          )
-          const cls = 'box-border flex min-h-11 items-center gap-2.5 rounded-[12px] border border-solid border-vv-field-line px-3 py-2.5 text-vv-ink no-underline'
-          return url ? (
-            <a key={def.kind} href={url} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-vv-lavender-50`} title={a.link ? 'Open the client’s page in this tool' : 'Open the tool (no client link yet)'}>
-              {inner}
-            </a>
-          ) : (
-            <span key={def.kind} className={`${cls} opacity-70`} title="No link yet">
-              {inner}
-            </span>
-          )
-        })}
-      </div>
-      <p className="m-0 text-[12px] text-vv-muted">Links and status only. Never usernames or passwords.</p>
-    </Panel>
-  )
-}
-
-/** The 6 core accounts (count toward "pending" + the guide tick), then "More accounts", both always shown. Each row opens the tool. */
-function AccountsCard({ client: c, onDone }: { client: ClientDetail; onDone: () => void }) {
-  const rows = (core: boolean) =>
-    ACCOUNTS.filter((d) => d.core === core).flatMap((def) => {
-      const a = c.accounts.find((x) => x.kind === def.kind)
-      return a ? [<AccountRow key={def.kind} siteId={c.siteId} siteUrl={c.siteUrl} account={a} label={def.label} />] : []
-    })
-  const core = c.accounts.filter((a) => ACCOUNTS.find((d) => d.kind === a.kind)?.core)
-  const ready = core.filter((a) => a.status === 'ready').length
-  const counted = core.filter((a) => a.status !== 'n_a').length
-  const more = rows(false)
-  return (
-    <section className={CARD} aria-labelledby="ov-accounts">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="ov-accounts" className={CARD_TITLE}>
-          Accounts
-        </h2>
-        <span className="flex items-center gap-3">
-          <span className="text-sm font-semibold text-vv-muted">
-            {ready} of {counted} ready
-          </span>
-          <button type="button" className={`${BTN_GHOST} min-h-9 px-4 text-[13px]`} onClick={onDone}>
-            Done
-          </button>
-        </span>
-      </div>
-      <ul className="m-0 flex list-none flex-col p-0">{rows(true)}</ul>
-      {more.length > 0 && (
-        <div className="flex flex-col border-0 border-t border-solid border-vv-line pt-3">
-          <h3 className="m-0 text-[14px] font-bold text-vv-ink">More accounts ({more.length})</h3>
-          <p className="m-0 pb-1 text-[12px] text-vv-muted">Optional. They don’t count toward “accounts pending”.</p>
-          <ul className="m-0 flex list-none flex-col p-0">{more}</ul>
-        </div>
-      )}
-      <p className="m-0 text-[13px] text-vv-muted">Links and status only. Never usernames or passwords.</p>
-    </section>
-  )
-}
-
-const STATUS_STYLE: Record<AccountStatus, string> = {
-  ready: 'border-vv-green-100 bg-vv-green-100 text-vv-green-ink',
-  pending: 'border-vv-st-waiting bg-vv-st-waiting text-vv-st-waiting-ink',
-  n_a: 'border-vv-st-todo bg-vv-st-todo text-vv-st-todo-ink',
-}
-
-/** Name + Open (client link, else the tool's main page) + status pill, a client-link field, and a "next step" line for anything not ready. */
-function AccountRow({ siteId, siteUrl, account, label }: { siteId: string; siteUrl: string; account: ClientAccount; label: string }) {
-  const save = useSaveAccount(siteId)
-  const [next, setNext] = useState(account.nextAction ?? '')
-  const [open, setOpen] = useState(false)
-  const send = (status: AccountStatus, nextAction: string, link?: string) => save.mutate({ kind: account.kind, status, nextAction, note: account.note ?? '', ...(link !== undefined ? { link } : {}) })
-  const showNext = account.status !== 'ready' && (open || !!next)
-  const saveError = save.error instanceof ApiError && save.error.detail ? save.error.detail : ''
-
-  return (
-    <li className="flex flex-col gap-1.5 border-0 border-t border-solid border-vv-line py-2 first:border-t-0">
-      <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">{label}</span>
-        <span className="flex flex-none items-center gap-2">
-          <OpenButton url={accountOpenUrl(account.kind, account.link, siteUrl)} label={label} />
-          <span className="w-4 text-vv-muted" aria-live="polite">
-            {save.isPending ? <Spinner /> : save.isError ? <span title="Couldn’t save" className="font-bold text-vv-red">!</span> : null}
-          </span>
-          <select
-            aria-label={`${label} status`}
-            value={account.status}
-            onChange={(e) => send(e.target.value as AccountStatus, next)}
-            className={`min-h-9 cursor-pointer rounded-full border border-solid px-3 font-body text-[13px] font-bold ${STATUS_STYLE[account.status]}`}
-          >
-            {(Object.keys(ACCOUNT_STATUS_LABEL) as AccountStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {ACCOUNT_STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
-        </span>
-      </div>
-      <div className="flex flex-wrap items-baseline gap-x-4">
-        <LinkEditor value={account.link ?? ''} label={label} busy={save.isPending} onSave={(link) => send(account.status, next, link)} />
-        {account.status !== 'ready' && !showNext && (
-          <button type="button" onClick={() => setOpen(true)} aria-label={`Add a next step for ${label}`} className={`${BTN_LINK} min-h-6 flex-none text-[12px]`}>
-            + Next step
-          </button>
-        )}
-      </div>
-      {showNext ? (
-        <input
-          aria-label={`${label} next step`}
-          autoFocus={open && !next}
-          className={`${FIELD} min-h-9 py-1.5 text-[13px]`}
-          value={next}
-          placeholder="Next step…"
-          onChange={(e) => setNext(e.target.value)}
-          onBlur={() => {
-            if (next !== (account.nextAction ?? '')) send(account.status, next)
-            if (!next) setOpen(false)
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
-      ) : null}
-      {saveError && <span className="text-[12px] font-semibold text-vv-red">{saveError}</span>}
-    </li>
   )
 }
 

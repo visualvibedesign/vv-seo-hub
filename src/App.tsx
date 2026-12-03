@@ -47,6 +47,7 @@ const router = createBrowserRouter([
               { path: 'notes', lazy: page(() => import('./pages/client/NotesPage')) },
               { path: 'site', lazy: page(() => import('./pages/client/ConnectionPage')) },
               { path: 'conversions', lazy: page(() => import('./pages/client/ComingSoonPage')) },
+              { path: 'settings', lazy: page(() => import('./pages/client/ClientSettingsPage')) },
               // Strategy Builder
               { path: 'strategy', lazy: page(() => import('./pages/client/StrategyHomePage')) },
               { path: 'strategy/guide', lazy: page(() => import('./pages/client/GuidePage')) },

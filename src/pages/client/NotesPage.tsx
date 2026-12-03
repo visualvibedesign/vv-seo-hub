@@ -13,7 +13,7 @@ import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE, FIELD, LABEL, PILL, si
 import type { ClientDetail, ClientLink, ClientNote, NoteKind } from '../../types/seo'
 
 // Site › Notes & links (/clients/{site id}/notes), design docs/design/Notes.png.
-// Links: the website, the client's account links (same rows as Overview › Accounts, not stored twice) and extra links
+// Links: the website, the client's account links (same rows as Settings › Accounts, not stored twice) and extra links
 // (the Sheet, ClickUp…). Notes: Rule / Decision / Note feed with author + guide day; agency rules show on every client.
 // Links only, never logins. Never a street address in a note.
 
@@ -110,7 +110,7 @@ function LinksCard({ client: c, links }: { client: ClientDetail; links: ClientLi
         ))}
       </ul>
       <p className="m-0 text-[12px] text-vv-muted">
-        Account links are edited in <Link to={`/clients/${c.siteId}`} className="font-semibold text-vv-purple-deep">Overview › Accounts</Link>. Links only, never usernames or passwords.
+        Account links are edited in <Link to={`/clients/${c.siteId}/settings`} className="font-semibold text-vv-purple-deep">Settings › Accounts</Link>. Links only, never usernames or passwords.
       </p>
     </section>
   )

@@ -403,7 +403,7 @@ const AddSchema = z.object({ siteUrl: z.string().max(300), name: text(120).min(1
 
 /**
  * Add client (/clients/new, Angel Dec 4): only the business name + website URL (city and state optional).
- * Template, services, areas and accounts are filled in later on Client setup and Overview › Accounts.
+ * Template, services, areas and accounts are filled in later on Client setup and Settings › Accounts.
  * Same basic client as the CSV import, but every account starts Pending (nobody has checked them yet).
  */
 export async function addClient(raw: unknown): Promise<{ siteId: string }> {

@@ -131,7 +131,7 @@ export default function ClientLayout() {
 }
 
 /** Sections that have their own page header (title + tools) from the design. */
-const OWN_HEADER = new Set(['guide', 'uploads', 'database', 'matrix', 'clusters', 'notes', 'strategy', 'baseline', 'results', 'site-check', 'site', 'pages', 'plan', 'briefs', 'gbp', 'gbp-care', 'links'])
+const OWN_HEADER = new Set(['guide', 'uploads', 'database', 'matrix', 'clusters', 'notes', 'strategy', 'baseline', 'results', 'site-check', 'site', 'pages', 'plan', 'briefs', 'gbp', 'gbp-care', 'links', 'client-settings'])
 
 /** The client loaded by ClientLayout, for its tab pages. */
 // eslint-disable-next-line react-refresh/only-export-components

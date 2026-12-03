@@ -26,6 +26,6 @@ export function needsYouItems(c: ClientSummary, site?: SiteOverviewRow): NeedsYo
   if (n.needsRole > 0)
     out.push({ rank: 2, tone: 'orange', title: `${plural(n.needsRole, 'keyword needs', 'keywords need')} a role`, where: 'Strategy › Database', path: 'strategy/keywords/database' })
   if (n.keywords > 0 && n.tracked === 0) out.push({ rank: 3, tone: 'purple', title: 'Pick keywords to track', where: 'Strategy › Database', path: 'strategy/keywords/database' })
-  if (n.accountsPending > 0) out.push({ rank: 4, tone: 'purple', title: `${plural(n.accountsPending, 'account', 'accounts')} pending`, where: 'Overview › Accounts', path: '' })
+  if (n.accountsPending > 0) out.push({ rank: 4, tone: 'purple', title: `${plural(n.accountsPending, 'account', 'accounts')} pending`, where: 'Settings › Accounts', path: 'settings' })
   return out
 }
