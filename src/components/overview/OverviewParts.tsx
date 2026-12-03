@@ -95,6 +95,7 @@ export const Dash = () => <span className="text-vv-muted">—</span>
 /**
  * The Day 3 (step 2) or Day 10 (step 8) checklist from the guide: same tasks, same saved ticks. Auto tasks tick
  * themselves from the data. "Mark Day 3 done" / "Reopen" like the guide.
+ * No day numbers on these pages (Angel, Dec 4): "Checklist", "Mark done", "Reopen".
  */
 export function GuideChecklist({ siteId, step }: { siteId: string; step: number }) {
   const q = useGuide(siteId)
@@ -106,22 +107,21 @@ export function GuideChecklist({ siteId, step }: { siteId: string; step: number 
   const isDone = (key: string, auto?: boolean) => (auto ? st.autoDone.includes(key) : st.tasksDone.includes(key))
   const ticked = s.tasks.filter((t) => isDone(t.key, t.auto)).length
   const done = st.status === 'done'
-  const day = s.day.replace(' + monthly', '')
   const error = change.error ? (change.error instanceof ApiError && change.error.detail ? change.error.detail : 'Couldn’t save. Try again.') : ''
   return (
     <Panel
-      title={`${day} checklist`}
+      title="Checklist"
       sub={`${ticked} of ${s.tasks.length} ticked · ${s.title}`}
       right={
         done ? (
           <button type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} disabled={change.isPending} onClick={() => change.mutate({ kind: 'step', step, done: false })}>
             {change.isPending && <Spinner />}
-            Reopen {day}
+            Reopen
           </button>
         ) : (
           <button type="button" className={`${BTN_LIME} min-h-10 px-4 text-[13px]`} disabled={change.isPending} onClick={() => change.mutate({ kind: 'step', step, done: true })}>
             {change.isPending && <Spinner />}
-            Mark {day} done ({ticked}/{s.tasks.length})
+            Mark done ({ticked}/{s.tasks.length})
           </button>
         )
       }
