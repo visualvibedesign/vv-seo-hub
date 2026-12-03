@@ -13,8 +13,8 @@ import DeleteClient from '../components/client/DeleteClient'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientDetail, ClientStatus } from '../types/seo'
 
-// Edit client (/clients/:siteId/edit): everything on one page. Adding a client is the 4-step wizard
-// (AddClientPage, /clients/new). There is NO address field on purpose.
+// Client setup (/clients/:siteId/strategy/setup): everything on one page. Add client (/clients/new) only makes the
+// client (name + site) and lands here to fill in the rest. There is NO address field on purpose.
 export default function ClientFormPage() {
   const { siteId } = useParams()
   const q = useClient(siteId)

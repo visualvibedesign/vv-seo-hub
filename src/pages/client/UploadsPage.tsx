@@ -12,7 +12,7 @@ import ErrorBoundary from '../../components/ui/ErrorBoundary'
 import Day2Autofill from '../../components/autofill/Day2Autofill'
 import ClientSheetImport from '../../components/import/ClientSheetImport'
 import { ApiError } from '../../lib/api'
-import { areaState, CORE_ACCOUNT_KINDS } from '../../lib/clientSetup'
+import { areaState, CORE_ACCOUNT_KINDS, setupGaps } from '../../lib/clientSetup'
 import { guessFilter, REPORTS, sourceOf } from '../../lib/importRules'
 import { applyMap, fileToBase64, initialMap, MAX_FILE_BYTES, readCsvFile } from '../../lib/readCsv'
 import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../../lib/ui'
@@ -97,12 +97,9 @@ export default function UploadsPage() {
 // ---- Day 1 ------------------------------------------------------------------------------------
 
 function Day1Needs({ client: c }: { client: ClientDetail }) {
-  const cat = (code: string) => c.categories.find((k) => k.code === code)
-  const servicesOk = ['Home', 'S1', 'S2', 'S3'].every((k) => cat(k)?.name.trim()) && ['S1', 'S2', 'S3'].every((k) => (cat(k)?.services.length ?? 0) > 0)
-  const a1 = c.areas.find((a) => a.code === 'A1')
   const pending = c.accounts.filter((a) => CORE_ACCOUNT_KINDS.includes(a.kind) && a.status === 'pending').length
   const items = [
-    { title: 'Services & areas', how: 'Home + S1–S3 with their services, A1 (and A2 / A3 or N/A)', done: servicesOk && !!a1?.name, link: `/clients/${c.siteId}/strategy/setup`, label: 'Client setup' },
+    { title: 'Services & areas', how: 'Home + S1–S3 with their services, A1 (and A2 / A3 or N/A)', done: setupGaps(c).length === 0, link: `/clients/${c.siteId}/strategy/setup`, label: 'Client setup' },
     { title: 'Account checklist', how: 'Search Console, GA4, GBP, Semrush, Whitespark, Clarity', done: pending === 0, link: `/clients/${c.siteId}`, label: 'Overview › Accounts' },
   ]
   const n = items.filter((i) => i.done).length

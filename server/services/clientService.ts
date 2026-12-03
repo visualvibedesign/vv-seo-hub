@@ -27,6 +27,7 @@ import type {
 import type { ClientDeleteCheck } from '../../src/types/seo.js'
 import { DatabaseError, db, must } from '../clients/supabase.js'
 import { normalizeSiteUrl, siteIdFor, SiteUrlError } from '../utils/siteId.js'
+import { looksLikeAddress } from '../../src/lib/importRules.js'
 
 /** A problem the person can fix (shown on the form). */
 export class ClientInputError extends Error {}
@@ -398,12 +399,39 @@ async function writeClient(input: ClientInput, fields: Record<string, unknown>, 
   return { siteId }
 }
 
+const AddSchema = z.object({ siteUrl: z.string().max(300), name: text(120).min(1, 'Add the business name.'), city: text(80), state: text(40) })
+
 /**
- * Bulk "Add clients from CSV": a client with only name, site, city (A1), state and industry. Categories get their
- * code as a placeholder name, no services (filled in later on Edit client), A2/A3 N/A, every account Ready.
- * The caller has already checked the row (site id free, industry in the list, no address).
+ * Add client (/clients/new, Angel Dec 4): only the business name + website URL (city and state optional).
+ * Template, services, areas and accounts are filled in later on Client setup and Overview › Accounts.
+ * Same basic client as the CSV import, but every account starts Pending (nobody has checked them yet).
  */
-export async function addClientBasic(row: { name: string; siteUrl: string; siteId: string; city: string; state: string; industry: string | null }): Promise<{ siteId: string }> {
+export async function addClient(raw: unknown): Promise<{ siteId: string }> {
+  const parsed = AddSchema.safeParse(raw)
+  if (!parsed.success) throw new ClientInputError(friendly(parsed.error.issues[0], raw))
+  const { name, city, state } = parsed.data
+  if (looksLikeAddress(name) || looksLikeAddress(city)) throw new ClientInputError('That looks like a street address. Addresses are never stored: use the city only.')
+  let site: SiteIdCheck
+  try {
+    site = await checkSiteId(parsed.data.siteUrl)
+  } catch (err) {
+    if (err instanceof SiteUrlError) throw new ClientInputError(err.message)
+    throw err
+  }
+  if (site.takenBy) throw new ClientInputError(`${site.takenBy} already uses this site (same site id).`)
+  return addClientBasic({ name, siteUrl: site.siteUrl, siteId: site.siteId, city, state, industry: null }, 'pending')
+}
+
+/**
+ * A client with only name, site, city (A1), state and industry (CSV import, Add client). Categories get their
+ * code as a placeholder name, no services (filled in later on Client setup), A2/A3 N/A, every account Ready
+ * (CSV) or Pending (Add client). A1 has no name when there's no city. The caller has already checked the row
+ * (site id free, industry in the list, no address).
+ */
+export async function addClientBasic(
+  row: { name: string; siteUrl: string; siteId: string; city: string; state: string; industry: string | null },
+  accountStatus: AccountStatus = 'ready',
+): Promise<{ siteId: string }> {
   row = { ...row, city: stripStateSuffix(row.city, row.state) }
   const input: ClientInput = {
     siteUrl: row.siteUrl,
@@ -418,6 +446,7 @@ export async function addClientBasic(row: { name: string; siteUrl: string; siteI
     industry: row.industry,
     categories: CATEGORY_CODES.map((code) => ({ code, name: '', services: [] })),
     areas: AREA_CODES.map((code) => ({ code, name: code === 'A1' ? row.city : '', state: code === 'A1' ? row.state : '', status: code === 'A1' ? 'active' : 'n_a' })),
+    accounts: ACCOUNT_KINDS.map((kind) => ({ kind, status: accountStatus })),
   }
   const fields = { site_id: row.siteId, site_url: row.siteUrl, name: row.name, city: orNull(row.city), state: orNull(row.state), status: 'active', industry: row.industry }
   return createClient(input, fields)

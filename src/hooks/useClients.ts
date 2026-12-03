@@ -1,6 +1,6 @@
 // Client data (TanStack Query, same pattern as HQ's hooks).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getClient, getClients, saveAccount, saveClient } from '../lib/api'
+import { addClient, getClient, getClients, saveAccount, saveClient } from '../lib/api'
 import type { AccountKind, AccountStatus, ClientDetail, ClientInput } from '../types/seo'
 
 export function useClients() {
@@ -14,6 +14,14 @@ export function useClient(siteId: string | undefined) {
     select: (d) => ({ ...d.client, via: d.via }),
     enabled: !!siteId,
     retry: (n, err) => (err as { status?: number }).status !== 404 && n < 1,
+  })
+}
+
+export function useAddClient() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: addClient,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clients'] }),
   })
 }
 

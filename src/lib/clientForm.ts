@@ -2,7 +2,7 @@
 // site id check. Components are in src/components/client/ClientFormParts.tsx. No address field, on purpose.
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, checkSiteId } from './api'
-import { AREA_CODES, CATEGORY_CODES, DEFAULT_FAQ_NAME } from './clientSetup'
+import { AREA_CODES, CATEGORY_CODES, DEFAULT_FAQ_NAME, unnamedCategory } from './clientSetup'
 import type { CategoryCode, ClientDetail, ClientInput, SiteIdCheck } from '../types/seo'
 
 export type ServiceDraft = { key: string; id?: string; name: string }
@@ -50,7 +50,8 @@ export function fromClient(c: ClientDetail): FormState {
     industry: c.industry,
     categories: CATEGORY_CODES.map((code) => {
       const k = c.categories.find((x) => x.code === code)
-      return { code, name: k?.name ?? '', services: (k?.services ?? []).map((s) => ({ key: newKey(), id: s.id, name: s.name })), pending: '' }
+      // A new client's placeholder name ("S1") shows as an empty box to fill in.
+      return { code, name: code !== 'FAQ' && unnamedCategory(k) ? '' : (k?.name ?? ''), services: (k?.services ?? []).map((s) => ({ key: newKey(), id: s.id, name: s.name })), pending: '' }
     }),
     areas: AREA_CODES.map((code) => {
       const a = c.areas.find((x) => x.code === code)

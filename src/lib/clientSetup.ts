@@ -1,5 +1,5 @@
 // Fixed lists for client setup (Sam's Day 1), shared by the pages and the server.
-import type { AccountKind, AccountStatus, AreaCode, CategoryCode } from '../types/seo.js'
+import type { AccountKind, AccountStatus, AreaCode, CategoryCode, ClientDetail } from '../types/seo.js'
 
 // Industries are a database list (seo_industries, migration 0009): src/hooks/useIndustries.ts.
 
@@ -197,4 +197,20 @@ export const TAB_COMING: Record<string, string> = {
   results: 'Results vs the baseline: rankings, Search Console, GA4, GBP and the map grid, and the monthly report. Comes in phase 2.',
   settings: 'Industries, Claude usage (cost per client) and Automation (phase 5). Building next.',
   automation: 'Slack alerts, the weekly SEO email, ClickUp lists and the Claude drafts queue. Nothing is published without a review.',
+}
+
+/** A category still has no real name: blank, or the code a new client starts with ("S1"). */
+export const unnamedCategory = (k: { code: string; name: string } | undefined) => !k || !k.name.trim() || k.name.trim() === k.code
+
+/**
+ * What a client still needs on Client setup (Day 1), in plain words, or [] when it's done: Home + S1–S3 named,
+ * services in S1–S3, A1 named. A new client (Add client, CSV import) starts with all three missing.
+ */
+export function setupGaps(c: Pick<ClientDetail, 'categories' | 'areas'>): string[] {
+  const cat = (code: CategoryCode) => c.categories.find((k) => k.code === code)
+  const gaps: string[] = []
+  if ((['Home', 'S1', 'S2', 'S3'] as CategoryCode[]).some((code) => unnamedCategory(cat(code)))) gaps.push('name Home and the 3 service categories')
+  if ((['S1', 'S2', 'S3'] as CategoryCode[]).some((code) => !cat(code)?.services.length)) gaps.push('add the services under S1–S3')
+  if (!c.areas.find((a) => a.code === 'A1')?.name?.trim()) gaps.push('name the main area (A1)')
+  return gaps
 }

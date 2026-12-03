@@ -119,6 +119,11 @@ export function checkSiteId(url: string, current?: string): Promise<SiteIdCheck>
   return call(`/api/clients/site-id?${q}`)
 }
 
+/** Add client: name + website (city, state optional). The rest is filled in on Client setup. */
+export function addClient(client: { name: string; siteUrl: string; city: string; state: string }): Promise<{ siteId: string }> {
+  return call('/api/clients/add', json(client))
+}
+
 /** Adds a client (no siteId) or saves an existing one. Returns the site id (new if the URL changed). */
 export function saveClient(client: ClientInput, siteId?: string): Promise<{ siteId: string }> {
   return call('/api/clients/save', json({ siteId, client }))

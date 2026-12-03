@@ -2,6 +2,7 @@
 //   GET  /api/clients/list                          -> { clients: ClientSummary[] }
 //   GET  /api/clients/get?site=<site id>            -> { client: ClientDetail, via: live | staging | moved }
 //   GET  /api/clients/site-id?url=…&current=<id>    -> SiteIdCheck (live check on the form)
+//   POST /api/clients/add     { name, siteUrl, city, state } -> { siteId }  (Add client: the rest is filled in on Client setup)
 //   POST /api/clients/save    { siteId?, client }   -> { siteId }   (add when siteId is missing)
 //   POST /api/clients/account { siteId, account }   -> { account }  (one checklist row)
 //   POST /api/clients/bulk-preview { rows }         -> { rows: BulkClientCheck[] }  (nothing saved)
@@ -17,7 +18,7 @@
 //   POST /api/clients/connection-key { siteId, version, kind? } -> { key, last4 }  (the only time the key is sent)
 //   POST /api/clients/connection-off { siteId, version, kind? } -> SiteConnection  (removes the key, keeps the data)
 import { DatabaseError } from '../../server/clients/supabase.js'
-import { checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
+import { addClient, checkDeleteClient, checkSiteId, ClientInputError, deleteClient, getClient, listClients, saveAccount, saveClient } from '../../server/services/clientService.js'
 import { addBulk, previewBulk } from '../../server/services/bulkClientService.js'
 import { siteData, siteOverview } from '../../server/services/siteDataService.js'
 import { checkRemoveStaging, removeStagingSite, setStagingSite } from '../../server/services/stagingService.js'
@@ -64,6 +65,7 @@ async function handle(request: Request, method: 'GET' | 'POST') {
     if (method === 'GET' && action === 'site-id') {
       return Response.json(await checkSiteId(params.get('url') ?? '', params.get('current') ?? undefined))
     }
+    if (method === 'POST' && action === 'add') return Response.json(await addClient(await request.json().catch(() => null)))
     if (method === 'POST' && action === 'save') {
       const body = (await request.json().catch(() => ({}))) as { siteId?: unknown; client?: unknown }
       const siteId = typeof body.siteId === 'string' && body.siteId ? body.siteId : undefined

@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, useLocation, useOutletContext, useParams } from 'react-router'
 import { useClient } from '../../hooks/useClients'
 import { useGuide } from '../../hooks/useGuide'
-import { ALL_SECTIONS, clientPath, strategyPath } from '../../lib/clientSetup'
+import { ALL_SECTIONS, clientPath, setupGaps, strategyPath } from '../../lib/clientSetup'
 import { BTN_GHOST, BTN_LIME, CARD, PILL_WAITING, siteLabel, splitAccent } from '../../lib/ui'
 import type { ClientDetail } from '../../types/seo'
 import { Bone } from '../ui/Loading'
@@ -123,6 +123,8 @@ export default function ClientLayout() {
         </HeaderTools>
       </header>}
 
+      <SetupNotice client={c} />
+
       <Outlet context={c} />
     </>
   )
@@ -135,4 +137,24 @@ const OWN_HEADER = new Set(['guide', 'uploads', 'database', 'matrix', 'clusters'
 // eslint-disable-next-line react-refresh/only-export-components
 export function useClientContext(): ClientDetail {
   return useOutletContext<ClientDetail>()
+}
+
+/** A client added with only its name + website (Add client, CSV): what Client setup still needs, on every client page (Client setup has its own frame). */
+function SetupNotice({ client: c }: { client: ClientDetail }) {
+  const gaps = setupGaps(c)
+  if (!gaps.length) return null
+  const text = gaps.join(', ')
+  return (
+    <aside
+      aria-label="Client setup isn’t finished"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-dashed border-vv-field-line bg-vv-lavender-50 px-4 py-3"
+    >
+      <p className="m-0 min-w-0 flex-[1_1_320px] text-[15px] text-vv-body">
+        <strong className="text-vv-ink">Finish the client setup:</strong> {text[0].toUpperCase() + text.slice(1)}. Keywords, the matrix, clusters and the guide use them.
+      </p>
+      <Link to={strategyPath(c.siteId, 'setup')} className={`${BTN_LIME} flex-none`}>
+        Client setup ›
+      </Link>
+    </aside>
+  )
 }
