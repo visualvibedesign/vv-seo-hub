@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useGuide, useGuideChange } from '../../hooks/useGuide'
 import { ApiError } from '../../lib/api'
 import { GUIDE } from '../../lib/guide'
 import { TONE, type Tone } from '../../lib/tones'
-import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../../lib/ui'
+import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, PILL } from '../../lib/ui'
 import HeaderTools from '../layout/HeaderTools'
 import { Bone, Spinner } from '../ui/Loading'
 
@@ -95,11 +95,28 @@ export const Dash = () => <span className="text-vv-muted">—</span>
 /**
  * The Day 3 (step 2) or Day 10 (step 8) checklist from the guide: same tasks, same saved ticks. Auto tasks tick
  * themselves from the data. "Mark Day 3 done" / "Reopen" like the guide.
- * No day numbers on these pages (Angel, Dec 4): "Checklist", "Mark done", "Reopen".
+ * No day numbers on these pages (Angel, Dec 4): "Checklist", "Mark done", "Reopen". Hide / Show folds the list away;
+ * the choice is remembered in this browser (one setting for every checklist).
  */
+const HIDE_KEY = 'vv-seo-checklist-hidden'
 export function GuideChecklist({ siteId, step }: { siteId: string; step: number }) {
   const q = useGuide(siteId)
   const change = useGuideChange(siteId)
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(HIDE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () => {
+    setHidden(!hidden)
+    try {
+      localStorage.setItem(HIDE_KEY, hidden ? '0' : '1')
+    } catch {
+      // private mode: just not remembered
+    }
+  }
   const s = GUIDE[step]
   if (q.isPending) return <Bone className="h-[120px] w-full rounded-[20px]" />
   if (q.isError || !q.data) return <p className="m-0 text-[14px] font-semibold text-vv-red">Couldn’t load the checklist. Try again in a moment.</p>
@@ -113,7 +130,11 @@ export function GuideChecklist({ siteId, step }: { siteId: string; step: number 
       title="Checklist"
       sub={`${ticked} of ${s.tasks.length} ticked · ${s.title}`}
       right={
-        done ? (
+        <span className="flex flex-wrap items-center gap-3">
+          <button type="button" className={`${BTN_LINK} min-h-10 text-[13px]`} aria-expanded={!hidden} onClick={toggle}>
+            {hidden ? 'Show' : 'Hide'}
+          </button>
+          {done ? (
           <button type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} disabled={change.isPending} onClick={() => change.mutate({ kind: 'step', step, done: false })}>
             {change.isPending && <Spinner />}
             Reopen
@@ -123,10 +144,11 @@ export function GuideChecklist({ siteId, step }: { siteId: string; step: number 
             {change.isPending && <Spinner />}
             Mark done ({ticked}/{s.tasks.length})
           </button>
-        )
+          )}
+        </span>
       }
     >
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-1 p-0">
+      {hidden ? null : <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-1 p-0">
         {s.tasks.map((t) => {
           const on = isDone(t.key, t.auto)
           return (
@@ -147,7 +169,7 @@ export function GuideChecklist({ siteId, step }: { siteId: string; step: number 
             </li>
           )
         })}
-      </ul>
+      </ul>}
       {error && <p className="m-0 text-[13px] font-semibold text-vv-red">{error}</p>}
     </Panel>
   )
