@@ -12,12 +12,13 @@ export class AiCallError extends Error {}
 
 export type AiImage = { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
 
-/** The user message: the image first (if any), then the text. */
-function userContent(user: string, image?: AiImage): Anthropic.MessageParam['content'] {
-  if (!image) return user
+/** The user message: the image(s) first (if any), then the text. */
+function userContent(user: string, image?: AiImage | AiImage[]): Anthropic.MessageParam['content'] {
+  const images = image ? (Array.isArray(image) ? image : [image]) : []
+  if (!images.length) return user
   return [
-    { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } },
-    { type: 'text', text: user },
+    ...images.map((i) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: i.mediaType, data: i.data } })),
+    { type: 'text' as const, text: user },
   ]
 }
 
@@ -27,8 +28,8 @@ type CallArgs<T extends z.ZodType> = {
   model: AiModelKey
   system: string
   user: string
-  /** Optional image (base64), sent before the text. Used once for the call: never logged or stored. */
-  image?: AiImage
+  /** Optional image(s) (base64), sent before the text. Used once for the call: never logged or stored. */
+  image?: AiImage | AiImage[]
   schema: T
   maxTokens: number
   effort?: 'low' | 'medium' | 'high'
@@ -66,7 +67,7 @@ async function log(row: {
 }
 
 /** Input tokens for a prompt (free count_tokens call), for the estimate shown before a run. */
-export async function countInputTokens(model: AiModelKey, system: string, user: string, image?: AiImage): Promise<number> {
+export async function countInputTokens(model: AiModelKey, system: string, user: string, image?: AiImage | AiImage[]): Promise<number> {
   const r = await anthropic().messages.countTokens({ model: AI_MODELS[model].id, system, messages: [{ role: 'user', content: userContent(user, image) }] })
   return r.input_tokens
 }

@@ -524,13 +524,13 @@ export function discardReportNotes(siteId: string, id: string): Promise<Report> 
 /** The image as base64 (already shrunk in the browser). Sent for one call; never stored. */
 export type ScreenshotImage = { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
 
-export function estimateGbpShot(siteId: string, image: ScreenshotImage): Promise<ScreenshotEstimate> {
-  return call('/api/metrics/shot-estimate', json({ siteId, image }))
+export function estimateGbpShot(siteId: string, images: ScreenshotImage[]): Promise<ScreenshotEstimate> {
+  return call('/api/metrics/shot-estimate', json({ siteId, images }))
 }
 
-/** Claude reads the screenshot; saved as "Ready to review". */
-export function readGbpShot(siteId: string, image: ScreenshotImage): Promise<{ read: GbpScreenshotRead }> {
-  return call('/api/metrics/shot-read', json({ siteId, image }))
+/** Claude reads the screenshots (1–4 of one Performance page) together; saved as one "Ready to review". */
+export function readGbpShot(siteId: string, images: ScreenshotImage[]): Promise<{ read: GbpScreenshotRead }> {
+  return call('/api/metrics/shot-read', json({ siteId, images }))
 }
 
 /** The checked numbers (GBP form) are saved the normal way; the read is marked approved. */

@@ -22,6 +22,8 @@ const TASK = 'gbp_screenshot' as const
 const KIND = 'gbp_screenshot' as const
 const STEP = 2 // Day 3: the numbers step
 const MAX_BYTES = 3_000_000 // decoded; the browser shrinks first (Vercel's request limit is 4.5 MB of base64)
+const MAX_IMAGES = 4 // parts of the same Performance page (top, bottom…), read together in one call
+const MAX_TOTAL = 3_200_000 // all images together, decoded (Vercel's 4.5 MB of base64, minus the rest of the request)
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 const NUM_FIELDS = ['views', 'viewsSearchDesktop', 'viewsSearchMobile', 'viewsMapsDesktop', 'viewsMapsMobile', 'calls', 'websiteClicks', 'directions'] as const
@@ -65,7 +67,21 @@ export function imageOf(raw: unknown): AiImage {
   return { mediaType: type, data }
 }
 
+/** 1–4 screenshots ({ images: [...] }, or the older { image }), each checked like one, plus their total size. */
+export function imagesOf(raw: unknown): AiImage[] {
+  const b = (raw ?? {}) as { image?: unknown; images?: unknown }
+  const list = Array.isArray(b.images) ? b.images : b.image !== undefined ? [b.image] : []
+  if (!list.length) throw new ScreenshotInputError('Add a screenshot first.')
+  if (list.length > MAX_IMAGES) throw new ScreenshotInputError(`Up to ${MAX_IMAGES} screenshots at a time. Remove one and try again.`)
+  const images = list.map(imageOf)
+  const total = images.reduce((n, i) => n + Buffer.byteLength(i.data, 'base64'), 0)
+  if (total > MAX_TOTAL) throw new ScreenshotInputError('These screenshots are too big together. Remove one (or crop them) and try again.')
+  return images
+}
+
 const SYSTEM = `You read the numbers from a screenshot of a Google Business Profile "Performance" page, for an agency that types them into its reporting tool. A person checks your answer before it is used.
+
+There can be several screenshots (up to ${MAX_IMAGES}) of the same Performance page, for example the top and the bottom: read them together as one answer.
 
 Read only these, exactly as shown: the period, total profile views (people who viewed the profile), the four-way views breakdown (Google Search desktop / mobile, Google Maps desktop / mobile), calls, website clicks, directions (direction requests).
 
@@ -74,9 +90,11 @@ Rules:
 - Ignore anything else on the page: business name, address, phone, reviews, posts, charts without numbers.
 - Period: copy the period text exactly as shown into periodShown. Fill periodFrom / periodTo (YYYY-MM-DD) only if the screenshot clearly shows the whole period including the year (for example "Oct 2026" = 2026-10-01 to 2026-10-31, or "Sep 1 – Sep 30, 2026"). If the year, the month or a day isn't clearly shown, leave both null. Never guess the period from today's date.
 - List in unread every field you couldn't read clearly (use: period, views, viewsSearchDesktop, viewsSearchMobile, viewsMapsDesktop, viewsMapsMobile, calls, websiteClicks, directions).
-- isGbpPerformance: false if this isn't a Google Business Profile Performance screenshot.`
+- Several screenshots: take each number from whichever screenshot shows it. If they show different periods, leave periodFrom / periodTo null and list period in unread. If two screenshots show different values for the same number, use null for it and list it in unread.
+- isGbpPerformance: false if these aren't Google Business Profile Performance screenshots.`
 
-const USER = 'Read the numbers from this Google Business Profile Performance screenshot.'
+const userText = (n: number) =>
+  n > 1 ? `Read the numbers from these ${n} screenshots of one Google Business Profile Performance page.` : 'Read the numbers from this Google Business Profile Performance screenshot.'
 
 const num = z.number().nullable()
 const ReadOut = z.object({
@@ -140,17 +158,17 @@ async function openGbpRead(clientId: string): Promise<GbpScreenshotRead | null> 
 /** Before the call: input tokens (free count, image included) + a generous output guess. */
 export async function estimateGbpShot(siteId: string, raw: unknown): Promise<ScreenshotEstimate> {
   await client(siteId)
-  const image = imageOf((raw as { image?: unknown } | null)?.image)
+  const images = imagesOf(raw)
   const t = AI_TASKS[TASK]
-  const inputTokens = (await countInputTokens(t.model, SYSTEM, USER, image)) + 300 // + the output schema
+  const inputTokens = (await countInputTokens(t.model, SYSTEM, userText(images.length), images)) + 300 // + the output schema
   return { model: AI_MODELS[t.model].label, inputTokens, outputTokens: t.outBase, costUsd: costUsd(t.model, inputTokens, t.outBase) }
 }
 
-/** One Claude call on the image → saved as "Ready to review" (the previous open read is superseded). Image not kept. */
+/** One Claude call on the image(s) → saved as "Ready to review" (the previous open read is superseded). Images not kept. */
 export async function readGbpShot(siteId: string, raw: unknown): Promise<GbpScreenshotRead> {
   const c = await client(siteId)
-  const image = imageOf((raw as { image?: unknown } | null)?.image)
-  const { data, logId } = await callStructured({ task: TASK, clientId: c.id, model: AI_TASKS[TASK].model, system: SYSTEM, user: USER, image, schema: ReadOut, maxTokens: 4000, effort: 'low' })
+  const images = imagesOf(raw)
+  const { data, logId } = await callStructured({ task: TASK, clientId: c.id, model: AI_TASKS[TASK].model, system: SYSTEM, user: userText(images.length), image: images, schema: ReadOut, maxTokens: 4000, effort: 'low' })
   if (!data.isGbpPerformance) throw new ScreenshotInputError('That doesn’t look like a GBP Performance screenshot. Nothing was saved. Take it from GBP › Performance and try again.')
   const payload = clean(data)
   const read = NUM_FIELDS.filter((f) => payload[f] !== null).length

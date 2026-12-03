@@ -64,11 +64,11 @@ export function GbpCard({ siteId }: { siteId: string }) {
   const [remove, setRemove] = useState<GbpSnapshot | null>(null)
   const [reading, setReading] = useState(false)
   const [reviewing, setReviewing] = useState(false)
-  // The screenshot stays in this browser only (object URL) while you review it; never stored.
-  const [preview, setPreview] = useState<string | null>(null)
+  // The screenshots stay in this browser only (object URLs) while you review them; never stored.
+  const [preview, setPreview] = useState<string[]>([])
   const dropPreview = () => {
-    if (preview) URL.revokeObjectURL(preview)
-    setPreview(null)
+    preview.forEach((u) => URL.revokeObjectURL(u))
+    setPreview([])
   }
   const list = q.data?.gbp ?? []
   const shot = q.data?.gbpRead ?? null
@@ -90,7 +90,7 @@ export function GbpCard({ siteId }: { siteId: string }) {
       right={
         <span className="flex flex-wrap gap-2">
           <button type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} onClick={() => setReading(true)} disabled={q.isPending}>
-            Read a screenshot
+            Read screenshots
           </button>
           <button type="button" className={`${now ? BTN_GHOST : BTN_LIME} min-h-10 px-4 text-[13px]`} onClick={() => setEdit(lastMonth())} disabled={q.isPending}>
             Add this month’s numbers
@@ -161,9 +161,9 @@ export function GbpCard({ siteId }: { siteId: string }) {
         siteId={siteId}
         open={reading}
         onClose={() => setReading(false)}
-        onRead={(_, url) => {
+        onRead={(_, urls) => {
           dropPreview()
-          setPreview(url)
+          setPreview(urls)
           setReading(false)
           setReviewing(true)
         }}
@@ -296,7 +296,7 @@ function GbpForm({ siteId, start, onDone, review }: { siteId: string; start: Gbp
  * read. Fields it couldn't read are marked; an unread period is empty for you to pick. Approve = the normal GBP save.
  * A screenshot has no reviews / rating: if that period was typed before, those are kept from what's saved.
  */
-function ShotReview({ siteId, shot, preview, existing, onDone }: { siteId: string; shot: GbpScreenshotRead; preview: string | null; existing: GbpSnapshot[]; onDone: () => void }) {
+function ShotReview({ siteId, shot, preview, existing, onDone }: { siteId: string; shot: GbpScreenshotRead; preview: string[]; existing: GbpSnapshot[]; onDone: () => void }) {
   const approve = useApproveGbpShot(siteId)
   const discard = useDiscardGbpShot(siteId)
   const [dropping, setDropping] = useState(false)
@@ -329,8 +329,12 @@ function ShotReview({ siteId, shot, preview, existing, onDone }: { siteId: strin
         {!r.periodFrom && <span className="font-semibold text-vv-orange-ink">Pick the period (From / To) yourself: it wasn’t clear on the screenshot.</span>}
         {same && <span className="text-vv-body">This period was typed in before: approving updates it (reviews, rating and note are kept from what’s saved).</span>}
       </div>
-      {preview ? (
-        <img src={preview} alt="Your GBP screenshot" className="max-h-[320px] w-full rounded-xl border border-solid border-vv-line object-contain object-top" />
+      {preview.length ? (
+        <div className={`grid gap-2.5 ${preview.length > 1 ? "grid-cols-2 phone:grid-cols-1" : ""}`}>
+          {preview.map((u, i) => (
+            <img key={u} src={u} alt={`Your GBP screenshot${preview.length > 1 ? ` ${i + 1}` : ""}`} className="max-h-[320px] w-full rounded-xl border border-solid border-vv-line object-contain object-top" />
+          ))}
+        </div>
       ) : (
         <p className="m-0 text-[12px] text-vv-muted">The screenshot isn’t kept (it was only in the browser where you read it). Open GBP › Performance next to this to compare.</p>
       )}

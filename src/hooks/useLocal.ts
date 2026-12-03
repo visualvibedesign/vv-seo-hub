@@ -26,7 +26,7 @@ export const useSaveMapGrid = (siteId: string) => useLocalMutation(siteId, (v: M
 export const useDeleteMapGrid = (siteId: string) => useLocalMutation(siteId, (id: string) => deleteMapGrid(siteId, id))
 
 // ---- 2g · GBP screenshot --------------------------------------------------------------------------------------------
-export const useGbpShotEstimate = (siteId: string) => useMutation({ mutationFn: (image: ScreenshotImage) => estimateGbpShot(siteId, image) })
-export const useReadGbpShot = (siteId: string) => useLocalMutation(siteId, (image: ScreenshotImage) => readGbpShot(siteId, image))
+export const useGbpShotEstimate = (siteId: string) => useMutation({ mutationFn: (images: ScreenshotImage[]) => estimateGbpShot(siteId, images) })
+export const useReadGbpShot = (siteId: string) => useLocalMutation(siteId, (images: ScreenshotImage[]) => readGbpShot(siteId, images))
 export const useApproveGbpShot = (siteId: string) => useLocalMutation(siteId, (v: { id: string; input: GbpInput }) => approveGbpShot(siteId, v.id, v.input), true)
 export const useDiscardGbpShot = (siteId: string) => useLocalMutation(siteId, (id: string) => discardGbpShot(siteId, id))
