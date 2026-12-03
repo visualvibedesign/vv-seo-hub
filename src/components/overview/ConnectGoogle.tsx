@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useGoogleSetup } from '../../hooks/useGoogle'
-import { ApiError, saveGoogleLink, testGoogle } from '../../lib/api'
+import { ApiError, saveGoogleLink } from '../../lib/api'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, FIELD, LABEL, PILL } from '../../lib/ui'
-import type { ClientDetail, GoogleSetup, GoogleTestResult } from '../../types/seo'
+import type { ClientDetail, GoogleSetup } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
 
 // Client Overview › Connect Search Console + GA4 (phase 2a). The agency's service account reads both (read-only);
-// its email is added once per client. Here: pick the properties, Test (7 days, nothing saved), Save the ids.
+// its email is added once per client. Here: pick the properties, Save the ids.
 // The numbers themselves (daily pull, tiles, charts) come in step 2b.
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError && e.detail ? e.detail : fallback)
-const num = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
 
 export default function ConnectGoogle({ client: c, open, setOpen }: { client: ClientDetail; open: boolean; setOpen: (v: boolean) => void }) {
   const q = useGoogleSetup(c.siteId)
@@ -60,7 +59,6 @@ function Panel({ client: c, setup: s, onClose }: { client: ClientDetail; setup: 
   const [ga4, setGa4] = useState(s.link?.ga4Property ?? '')
   const [words, setWords] = useState((s.link?.queryWords ?? []).join(', '))
   const [copied, setCopied] = useState(false)
-  const test = useMutation({ mutationFn: () => testGoogle(gsc.trim(), ga4.trim()) })
   const save = useMutation({
     mutationFn: () => saveGoogleLink(c.siteId, { gscProperty: gsc.trim(), ga4Property: ga4.trim(), queryWords: words.split(',').map((w) => w.trim()).filter(Boolean) }),
     onSuccess: () => {
@@ -104,10 +102,10 @@ function Panel({ client: c, setup: s, onClose }: { client: ClientDetail; setup: 
           <li>
             Add it in <strong>GA4 › Admin › Property access management</strong> (Viewer).
           </li>
-          <li>Pick the two properties below (or type them), press Test, then Save.</li>
+          <li>Pick the two properties below (or type them), then Save.</li>
         </ul>
       </details>
-      {!s.tableReady && <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2 text-[13px] font-semibold text-vv-orange-ink">Migration 0016 hasn’t been run yet: Test works, Save needs it.</p>}
+      {!s.tableReady && <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2 text-[13px] font-semibold text-vv-orange-ink">Migration 0016 hasn’t been run yet: Save needs it.</p>}
       {s.listErrors.map((e) => (
         <p key={e} className="m-0 text-[13px] text-vv-orange-ink">
           {e}
@@ -146,10 +144,6 @@ function Panel({ client: c, setup: s, onClose }: { client: ClientDetail; setup: 
         <span className="text-[12px] font-normal text-vv-muted">City + service words for the “local searches” view (comma-separated).</span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={BTN_GHOST} disabled={test.isPending || (!gsc.trim() && !ga4.trim())} onClick={() => test.mutate()}>
-          {test.isPending && <Spinner />}
-          Test (7 days, nothing saved)
-        </button>
         <button type="button" className={BTN_LIME} disabled={save.isPending || !s.tableReady} onClick={() => save.mutate()}>
           {save.isPending && <Spinner />}
           Save
@@ -158,28 +152,8 @@ function Panel({ client: c, setup: s, onClose }: { client: ClientDetail; setup: 
           Cancel
         </button>
       </div>
-      {test.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(test.error, 'The test didn’t go through.')}</p>}
-      {test.data && <TestResult r={test.data} />}
       {save.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(save.error, 'Couldn’t save.')}</p>}
     </div>
   )
 }
 
-function TestResult({ r }: { r: GoogleTestResult }) {
-  return (
-    <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
-      {r.gsc && (
-        <div className={`rounded-2xl p-3.5 text-[13px] ${r.gsc.ok ? 'bg-vv-lavender-50' : 'bg-vv-red-100 text-vv-red'}`}>
-          <strong className="block">Search Console · {r.from} → {r.to}</strong>
-          {r.gsc.ok ? `${num(r.gsc.impressions)} impressions · ${num(r.gsc.clicks)} clicks · CTR ${num(r.gsc.ctr * 100)}% · avg position ${num(r.gsc.position)}` : r.gsc.error}
-        </div>
-      )}
-      {r.ga4 && (
-        <div className={`rounded-2xl p-3.5 text-[13px] ${r.ga4.ok ? 'bg-vv-green-100' : 'bg-vv-red-100 text-vv-red'}`}>
-          <strong className="block">GA4 organic · last 7 days</strong>
-          {r.ga4.ok ? `${num(r.ga4.sessions)} sessions · ${num(r.ga4.engagedSessions)} engaged · ${num(r.ga4.users)} users` : r.ga4.error}
-        </div>
-      )}
-    </div>
-  )
-}
