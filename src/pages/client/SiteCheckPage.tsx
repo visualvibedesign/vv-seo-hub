@@ -192,10 +192,16 @@ function PagesTable({ rows }: { rows: Row[] }) {
             const f = (k: FieldCompare['key']) => r.fields.find((x) => x.key === k)
             const dup = r.issues.some((i) => i.kind === 'dup')
             return (
-              <tr key={r.key} className="border-0 border-t border-solid border-vv-line hover:bg-vv-lavender-50">
+              // A live page's whole row opens it in a new tab (the path link is there for keyboard / middle-click).
+              <tr
+                key={r.key}
+                onClick={l ? () => window.open(l.url, '_blank', 'noopener,noreferrer') : undefined}
+                title={l ? 'Open the page on the site' : undefined}
+                className={`border-0 border-t border-solid border-vv-line ${l ? 'cursor-pointer hover:bg-vv-lavender-50' : ''}`}
+              >
                 <td className="max-w-[230px] py-2.5 pl-5 pr-2">
                   {l ? (
-                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-vv-ink no-underline hover:text-vv-purple-deep hover:underline [overflow-wrap:anywhere]">
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="font-semibold text-vv-ink no-underline hover:text-vv-purple-deep hover:underline [overflow-wrap:anywhere]">
                       {pathOfUrl(l.url)}
                     </a>
                   ) : (
