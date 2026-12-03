@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
-import { Dash, PageHead, Soon } from '../../components/overview/OverviewParts'
+import { Dash, GuideChecklist, PageHead, Soon } from '../../components/overview/OverviewParts'
 import RankImport from '../../components/overview/RankImport'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
@@ -69,6 +69,8 @@ export default function BaselinePage() {
           {cur.note ? ` · ${cur.note}` : ''}
         </p>
       )}
+
+      <GuideChecklist siteId={c.siteId} step={2} />
 
       {q.isPending ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,380px),1fr))] gap-4">
