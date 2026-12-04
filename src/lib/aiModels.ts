@@ -49,6 +49,12 @@ export function costUsd(model: AiModelKey, inputTokens: number, outputTokens: nu
   return (inputTokens * m.inputPerMTok + outputTokens * m.outputPerMTok) / 1_000_000
 }
 
+/** Cost of a call that used prompt caching: cache reads bill at 0.1× input, cache writes (5-minute cache) at 1.25×. */
+export function cachedCostUsd(model: AiModelKey, t: { input: number; cacheRead: number; cacheWrite: number; output: number }): number {
+  const m = AI_MODELS[model]
+  return ((t.input + t.cacheRead * 0.1 + t.cacheWrite * 1.25) * m.inputPerMTok + t.output * m.outputPerMTok) / 1_000_000
+}
+
 /** "$0.0012" for tiny amounts, "$0.42" otherwise. */
 export function formatUsd(n: number): string {
   return n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`

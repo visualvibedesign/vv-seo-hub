@@ -26,6 +26,8 @@ export default function VibeChat({ siteId, clientName }: { siteId: string; clien
   const ask = useMutation({
     mutationFn: (history: VibeChatMessage[]) => askVibeChat(siteId, history),
     onSuccess: (answer) => setTurns((t) => [...t, { role: 'assistant', content: answer.reply, answer }]),
+    // Put the question back in the box so Ask retries it in one click (send() replaces the unanswered bubble).
+    onError: (_e, history) => setText((t) => t || history[history.length - 1].content),
   })
   // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect must not return one.
   useEffect(() => {

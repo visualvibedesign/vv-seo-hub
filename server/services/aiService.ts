@@ -4,7 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import type { z } from 'zod'
-import { AI_MODELS, costUsd, type AiModelKey } from '../../src/lib/aiModels.js'
+import { AI_MODELS, cachedCostUsd, type AiModelKey } from '../../src/lib/aiModels.js'
 import { anthropic } from '../clients/anthropic.js'
 import { db } from '../clients/supabase.js'
 
@@ -50,7 +50,7 @@ async function log(row: {
   ms: number
 }): Promise<{ id: string | null; cost: number }> {
   const u = row.usage
-  const cost = u ? Number(costUsd(row.modelKey, u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens).toFixed(4)) : 0
+  const cost = u ? Number(cachedCostUsd(row.modelKey, { input: u.input_tokens, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, output: u.output_tokens }).toFixed(4)) : 0
   const { data } = await db()
     .from('seo_ai_log')
     .insert({
