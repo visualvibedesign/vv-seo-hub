@@ -15,7 +15,7 @@ import { logText, openRefusal, whyNot } from '../../lib/siteConnection'
 import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL, PILL_DONE, siteLabel } from '../../lib/ui'
 import type { ClientDetail, SiteConnection, SiteKind } from '../../types/seo'
 
-// Client › Settings › Site connection tab (/clients/{site id}/site; a Settings tab since Angel, Dec 5): the per-site SEO Hub key (shown once), whether the Vibe
+// Client › Settings › Site connection (/clients/{site id}/site; in the Settings side menu since Angel, Dec 5): the per-site SEO Hub key (shown once), whether the Vibe
 // SEO plugin is checking in, and the check-in log. Design: docs/design/overview/Connection.dc.html. "Ask for a
 // check-in" and the work log come with pushes (later).
 
@@ -40,19 +40,20 @@ export default function ConnectionPage() {
       <PageHead lead="Client" accent="settings." sub={`Site connection via Vibe SEO: the plugin on ${site} checks in once a day. Nothing is pushed to the site without your OK.`}>
         {c.staging && <SiteSwitch kind={kind} onChange={setKind} />}
       </PageHead>
-      <SettingsTabs siteId={c.siteId} />
-      {kind === 'staging' && <StagingNote />}
-      {/* Another client or site starts clean: a key just made for one can't stay on screen. */}
-      <Connection key={`${c.siteId} ${url}`} client={c} site={site} kind={kind} />
-      {!c.staging && (
-        <p className="m-0 text-[13px] text-vv-body">
-          Building a new site? Add its staging address in{' '}
-          <Link to={`/clients/${c.siteId}/strategy/setup`} className="font-semibold text-vv-purple-deep">
-            Client setup
-          </Link>{' '}
-          to connect it too.
-        </p>
-      )}
+      <SettingsTabs siteId={c.siteId}>
+        {kind === 'staging' && <StagingNote />}
+        {/* Another client or site starts clean: a key just made for one can't stay on screen. */}
+        <Connection key={`${c.siteId} ${url}`} client={c} site={site} kind={kind} />
+        {!c.staging && (
+          <p className="m-0 text-[13px] text-vv-body">
+            Building a new site? Add its staging address in{' '}
+            <Link to={`/clients/${c.siteId}/strategy/setup`} className="font-semibold text-vv-purple-deep">
+              Client setup
+            </Link>{' '}
+            to connect it too.
+          </p>
+        )}
+      </SettingsTabs>
     </>
   )
 }
