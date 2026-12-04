@@ -20,7 +20,7 @@ function useLocalMutation<T, R = unknown>(siteId: string, fn: (v: T) => Promise<
   })
 }
 
-export const useSaveGbp = (siteId: string) => useLocalMutation(siteId, (v: GbpInput) => saveGbp(siteId, v))
+export const useSaveGbp = (siteId: string) => useLocalMutation(siteId, (v: GbpInput & { id?: string }) => saveGbp(siteId, v))
 export const useDeleteGbp = (siteId: string) => useLocalMutation(siteId, (id: string) => deleteGbp(siteId, id))
 export const useSaveMapGrid = (siteId: string) => useLocalMutation(siteId, (v: MapGridInput) => saveMapGrid(siteId, v))
 export const useDeleteMapGrid = (siteId: string) => useLocalMutation(siteId, (id: string) => deleteMapGrid(siteId, id))

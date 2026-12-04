@@ -29,7 +29,6 @@ const router = createBrowserRouter([
           { path: '/templates/new', lazy: page(() => import('./pages/TemplateEditorPage')) },
           { path: '/templates/:id/edit', lazy: page(() => import('./pages/TemplateEditorPage')) },
           // Settings: Industries, Claude usage, Automation (phase 5 card). /automation is now a Settings card.
-          { path: '/review', lazy: page(() => import('./pages/ReviewQueuePage')) },
           { path: '/reports', lazy: page(() => import('./pages/ReportsPage')) },
           { path: '/connections', lazy: page(() => import('./pages/ConnectionsPage')) },
           { path: '/settings', lazy: page(() => import('./pages/SettingsPage')) },

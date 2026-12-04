@@ -442,7 +442,8 @@ export function getLocal(siteId: string): Promise<LocalState> {
   return call('/api/metrics/local?site=' + encodeURIComponent(siteId))
 }
 
-export function saveGbp(siteId: string, input: GbpInput): Promise<{ snapshot: GbpSnapshot }> {
+/** `id` = editing that saved period (its dates can change); without it the same from/to is updated. */
+export function saveGbp(siteId: string, input: GbpInput & { id?: string }): Promise<{ snapshot: GbpSnapshot }> {
   return call('/api/metrics/gbp-save', json({ siteId, ...input }))
 }
 

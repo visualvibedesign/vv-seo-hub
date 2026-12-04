@@ -114,15 +114,17 @@ export const OVERVIEW_GROUPS: ClientGroup[] = [
     label: 'Website',
     items: [
       { key: 'site-check', label: 'Site check', path: 'site-check', live: true, tag: 'P3', area: 'overview' },
-      { key: 'site', label: 'Site connection', path: 'site', live: true, tag: 'Plugin', area: 'overview' },
     ],
   },
   // Notes & links hidden from the sidebar for now (page + route still work at /notes).
   { key: 'ov-client', label: 'Client', items: [{ key: 'client-settings', label: 'Settings', path: 'settings', live: true, tag: '', area: 'overview' }] },
 ]
 
+/** Pages not in the sidebar but still client sections (breadcrumb, own header). Site connection is a Settings tab (Angel, Dec 5). */
+export const OVERVIEW_TABS: ClientSection[] = [{ key: 'site', label: 'Site connection', path: 'site', live: true, tag: 'Plugin', group: 'Settings', area: 'overview' }]
+
 /** The Overview area, flat. */
-export const OVERVIEW_SECTIONS: ClientSection[] = [...OVERVIEW_TOP, ...OVERVIEW_GROUPS.flatMap((g) => g.items)]
+export const OVERVIEW_SECTIONS: ClientSection[] = [...OVERVIEW_TOP, ...OVERVIEW_GROUPS.flatMap((g) => g.items), ...OVERVIEW_TABS]
 
 /** Strategy Builder: the top items, then one group per Sam day. */
 export const STRATEGY_TOP: ClientSection[] = [
@@ -182,7 +184,6 @@ export function legacyClientPath(rest: string, search: string): string {
 export const HUB_SECTIONS: ClientSection[] = [
   { key: 'hub-overview', label: 'Overview', path: '/', live: true, tag: '' },
   { key: 'clients', label: 'Clients', path: '/clients', live: true, tag: '' },
-  { key: 'review-queue', label: 'Review queue', path: '/review', live: true, tag: '' },
   { key: 'reports-hub', label: 'Reports', path: '/reports', live: true, tag: '' },
   { key: 'connections', label: 'Site connections', path: '/connections', live: true, tag: '' },
   { key: 'settings', label: 'Settings', path: '/settings', live: true, tag: '' },

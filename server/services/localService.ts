@@ -80,10 +80,10 @@ export async function localState(siteId: string): Promise<LocalState> {
   }
 }
 
-/** Saves one GBP period (the same from/to is updated, so typing a month twice never doubles it). */
+/** Saves one GBP period: a new one (same from/to is updated, never doubled) or an edit of a saved one (by id). */
 export async function saveGbp(siteId: string, raw: unknown): Promise<GbpSnapshot> {
   const c = await client(siteId)
-  const b = (raw ?? {}) as Partial<Record<keyof GbpInput, unknown>>
+  const b = (raw ?? {}) as Partial<Record<keyof GbpInput | 'id', unknown>>
   const from = day(b.periodFrom, 'From')!
   const to = day(b.periodTo, 'To')!
   if (to < from) throw new LocalInputError('“To” is before “From”.')
@@ -118,7 +118,17 @@ export async function saveGbp(siteId: string, raw: unknown): Promise<GbpSnapshot
   if (!hasSplit && [row.views, row.calls, row.directions, row.website_clicks, row.reviews, row.rating].every((v) => v === null)) throw new LocalInputError('Type at least one number.')
   // The breakdown columns come with migration 0017. Always sent (so clearing them on an edit clears them); if the
   // columns don't exist yet and no breakdown was typed, the rest still saves.
-  const upsert = (r: object) => db().from('seo_gbp_snapshots').upsert(r, { onConflict: 'client_id,period_from,period_to' }).select('*').single()
+  // Editing a saved period (id given): that row is updated, so changing its dates moves it instead of adding a copy.
+  // New numbers: the same from/to is updated, so typing a month twice never doubles it.
+  const editId = typeof b.id === 'string' && /^[0-9a-f-]{36}$/i.test(b.id) ? b.id : null
+  if (editId) {
+    const clash = must(await db().from('seo_gbp_snapshots').select('id').eq('client_id', c.id).eq('period_from', from).eq('period_to', to).neq('id', editId).limit(1), 'Checking GBP periods') as { id: string }[]
+    if (clash.length) throw new LocalInputError('Another saved period already has these exact dates. Edit or remove that one instead.')
+  }
+  const upsert = (r: object) =>
+    editId
+      ? db().from('seo_gbp_snapshots').update(r).eq('client_id', c.id).eq('id', editId).select('*').single()
+      : db().from('seo_gbp_snapshots').upsert(r, { onConflict: 'client_id,period_from,period_to' }).select('*').single()
   let res = await upsert({ ...row, ...split })
   const missingCols = !!res.error && /views_(search|maps)_/.test(res.error.message)
   if (missingCols && hasSplit) throw new LocalInputError('The views breakdown needs database migration 0017 first. Clear those 4 boxes to save the rest now.')

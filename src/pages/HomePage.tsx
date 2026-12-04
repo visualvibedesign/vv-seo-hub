@@ -4,19 +4,17 @@ import { Bone } from '../components/ui/Loading'
 import StatCard from '../components/ui/StatCard'
 import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
-import { useTemplates } from '../hooks/useTemplates'
 import { useClientTemplateLabel } from '../hooks/useIndustries'
 import { GUIDE, GUIDE_STEPS, stepLabel } from '../lib/guide'
 import { agencyDateTime } from '../lib/agencyTime'
 import { needsYouItems, type NeedsYouItem } from '../lib/needsYou'
 import { whyNot } from '../lib/siteConnection'
 import { scoreTone } from '../lib/siteData'
-import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, PILL, siteLabel } from '../lib/ui'
+import { BTN_LIME, CARD, CARD_TITLE, PILL, siteLabel } from '../lib/ui'
 import type { ClientSummary, SiteOverviewRow } from '../types/seo'
 
 // Hub Overview (/), design docs/design/Main.png: every SEO client, where they are in Sam's 10 days, and what
-// needs you next. Not faked: the SEO overview table is what each site's Vibe SEO check-in sent ("—" = not sent), the
-// Templates number counts the generic templates (industry versions are copies of them). Login is the shared team password,
+// needs you next. Not faked: the SEO overview table is what each site's Vibe SEO check-in sent ("—" = not sent). Login is the shared team password,
 // so there's no person's name to greet.
 
 const RECENT = 3
@@ -28,7 +26,6 @@ function greeting(d = new Date()): string {
 
 export default function HomePage() {
   const q = useClients()
-  const templates = useTemplates()
   const sites = useSiteOverview()
   const all = q.data ?? []
   const active = all.filter((c) => c.status === 'active')
@@ -54,9 +51,7 @@ export default function HomePage() {
           <p className="m-0 max-w-[720px] text-[17px] leading-normal text-vv-body">Every SEO client, where they are in Sam’s 10 days, and what needs you next.</p>
         </div>
         <HeaderTools>
-          <Link to="/templates" className={BTN_GHOST}>
-            Templates
-          </Link>
+          {/* Templates button removed (Angel, Dec 5); the page still opens from "Open templates ›". */}
           <Link to="/clients/new" className={BTN_LIME}>
             + Add client
           </Link>
@@ -69,15 +64,14 @@ export default function HomePage() {
         </p>
       )}
 
-      <section aria-label="Key numbers" className="grid grid-cols-4 gap-4 [@media(max-width:1199px)]:grid-cols-2 phone:gap-2.5">
+      <section aria-label="Key numbers" className="grid grid-cols-3 gap-4 [@media(max-width:1199px)]:grid-cols-2 phone:gap-2.5">
         {q.isPending ? (
-          [0, 1, 2, 3].map((i) => <Bone key={i} className="h-[150px] rounded-[22px]" />)
+          [0, 1, 2].map((i) => <Bone key={i} className="h-[150px] rounded-[22px]" />)
         ) : (
           <>
             <StatCard label="Active clients" value={active.length} caption={active.length === 1 ? active[0].name : active.length ? 'with SEO work going' : 'Add the first one'} />
             <StatCard label="Keywords" value={keywords} caption="across all clients" bar="lime" />
             <StatCard label="Tracked in Semrush" value={tracked} caption="US, national" />
-            <StatCard label="Templates" value={templates.data ? templates.data.filter((t) => t.industry === null).length : null} caption={templates.data ? "reused on every client" : "Run migration 0004"} bar="orange" />
           </>
         )}
       </section>
@@ -101,13 +95,6 @@ export default function HomePage() {
           {recent.map((c) => (
             <RecentCard key={c.siteId} client={c} />
           ))}
-          <div className="flex flex-col items-start gap-3 rounded-[22px] border-[1.5px] border-dashed border-vv-field-line px-6 py-5">
-            <h3 className="m-0 text-[17px] font-bold text-vv-ink">Next client</h3>
-            <p className="m-0 text-[15px] text-vv-body">Pick an industry template, then the services, areas and accounts. Four short steps.</p>
-            <Link to="/clients/new" className={BTN_GHOST}>
-              Start from a template
-            </Link>
-          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -219,29 +206,60 @@ function RecentCard({ client: c }: { client: ClientSummary }) {
     .filter(Boolean)
     .join(' · ')
   return (
-    <Link to={`/clients/${c.siteId}`} className={`${CARD} text-vv-ink no-underline transition-colors hover:border-vv-lavender motion-reduce:transition-none`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="m-0 font-display text-[26px] font-semibold leading-tight phone:text-[22px]">{c.name}</h3>
-          <span className="text-[15px] text-vv-body">{where}</span>
+    <Link to={`/clients/${c.siteId}`} className={`${CARD} !flex-row items-center gap-5 text-vv-ink no-underline transition-colors hover:border-vv-lavender motion-reduce:transition-none phone:gap-4`}>
+      <GuideRing done={done} current={c.guide.current} doneCount={c.guide.doneCount} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h3 className="m-0 font-display text-[26px] font-semibold leading-tight phone:text-[22px]">{c.name}</h3>
+            <span className="text-[15px] text-vv-body">{where}</span>
+          </div>
+          <span className={`${PILL} bg-vv-green-100 text-vv-green-ink`}>{stepLabel(c.guide.current)}</span>
         </div>
-        <span className={`${PILL} bg-vv-green-100 text-vv-green-ink`}>{stepLabel(c.guide.current)}</span>
+        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-[15px] text-vv-body">
+          <Stat n={c.counts.keywords} label="keywords" />
+          <Stat n={c.counts.tracked} label="tracked in Semrush" />
+          <Stat n={c.counts.pages} label="pages planned" />
+        </dl>
       </div>
-      <div className="grid grid-cols-9 gap-1.5" role="img" aria-label={`${c.guide.doneCount} of ${GUIDE_STEPS} guide steps done`}>
-        {GUIDE.map((s) => (
-          <span
-            key={s.n}
-            title={s.title}
-            className={`h-2.5 rounded-full ${done.has(s.n) ? 'bg-vv-purple' : s.n === c.guide.current ? 'bg-vv-green' : 'bg-vv-lavender-100 dark:bg-vv-field-line'}`}
-          />
-        ))}
-      </div>
-      <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-[15px] text-vv-body">
-        <Stat n={c.counts.keywords} label="keywords" />
-        <Stat n={c.counts.tracked} label="tracked in Semrush" />
-        <Stat n={c.counts.pages} label="pages planned" />
-      </dl>
     </Link>
+  )
+}
+
+/** Sam's guide steps as a ring: one arc per step (done purple, current pink, rest lavender track), % done in the middle. */
+function GuideRing({ done, current, doneCount }: { done: Set<number>; current: number; doneCount: number }) {
+  const R = 40
+  const C = 2 * Math.PI * R
+  const seg = C / GUIDE_STEPS
+  const gap = 4
+  const pct = Math.round((doneCount / GUIDE_STEPS) * 100)
+  return (
+    <div className="relative h-[96px] w-[96px] flex-none phone:h-[80px] phone:w-[80px]" role="img" aria-label={`${doneCount} of ${GUIDE_STEPS} guide steps done`}>
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+        {GUIDE.map((s, i) => (
+          <circle
+            key={s.n}
+            cx="50"
+            cy="50"
+            r={R}
+            fill="none"
+            strokeWidth="9"
+            strokeLinecap="round"
+            strokeDasharray={`${seg - gap} ${C - seg + gap}`}
+            strokeDashoffset={-i * seg}
+            className={done.has(s.n) ? 'stroke-vv-purple' : s.n === current ? 'stroke-vv-avatar-pink' : 'stroke-vv-lavender-100 dark:stroke-vv-field-line'}
+          >
+            <title>{s.title}</title>
+          </circle>
+        ))}
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <strong className="font-display text-[22px] font-semibold text-vv-ink phone:text-[18px]">{pct}%</strong>
+        <span className="mt-1 text-[11px] text-vv-body">
+          {doneCount}/{GUIDE_STEPS} steps
+        </span>
+      </span>
+    </div>
   )
 }
 
