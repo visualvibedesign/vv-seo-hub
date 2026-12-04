@@ -20,8 +20,14 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin', ...init })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; detail?: string }
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.detail)
+  // Something was saved (approve, reject, Claude draft…): lists that count across pages, like the
+  // Review queue badge, listen for this and reload straight away instead of waiting 30 s.
+  if (init?.method && init.method !== 'GET') window.dispatchEvent(new Event(SAVED_EVENT))
   return data
 }
+
+/** Fired on window after every successful save through `call`. */
+export const SAVED_EVENT = 'seo-hub:saved'
 
 // ---- Sign-in (phase 1, step 2) ------------------------------------------------
 
