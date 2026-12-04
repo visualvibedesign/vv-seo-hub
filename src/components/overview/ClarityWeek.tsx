@@ -15,7 +15,7 @@ const pageHref = (siteUrl: string, path: string) => {
   }
 }
 
-/** The plugin's own steps for connecting Clarity (SEO → Monthly report, "Connect Microsoft Clarity"). */
+/** How Clarity is connected on the site (Angel, Dec 5). SEO Hub only shows the data; connecting stays on the site. */
 function NotConnected() {
   return (
     <Panel title="Clarity" sub="Microsoft Clarity: what frustrates visitors on each page">
@@ -27,7 +27,7 @@ function NotConnected() {
           In Clarity: <strong>Settings → Data export → Generate new API token</strong>.
         </li>
         <li>
-          On the site: <strong>SEO → Overview → Insights</strong>, paste the token and click <strong>“Connect Clarity”</strong>.
+          On the site: <strong>SEO → Overview → “Data for the weekly report”</strong>, paste the token and click <strong>“Connect Clarity”</strong>. (This section only shows when <strong>“Include in the weekly SEO report”</strong> is ticked.)
         </li>
         <li>
           Click <strong>“Check in now”</strong> in <strong>Settings → Vibe SEO</strong>. Clarity only shares the last 1–3 days, so the week builds up over the first 7 days.
