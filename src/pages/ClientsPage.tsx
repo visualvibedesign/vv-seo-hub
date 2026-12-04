@@ -5,7 +5,7 @@ import { Bone } from '../components/ui/Loading'
 import Select from '../components/ui/Select'
 import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
-import { useIndustryLabel } from '../hooks/useIndustries'
+import { useClientTemplateLabel } from '../hooks/useIndustries'
 import { GUIDE, stepDay } from '../lib/guide'
 import { needsYouItems } from '../lib/needsYou'
 import { scoreTone } from '../lib/siteData'
@@ -39,7 +39,7 @@ const STATUS_LABEL: Record<ClientStatus, string> = { active: 'Active', paused: '
 const needsYou = (c: ClientSummary, site: SiteOverviewRow | undefined): string | null => needsYouItems(c, site)[0]?.title ?? null
 
 export default function ClientsPage() {
-  const industryLabel = useIndustryLabel()
+  const templateLabel = useClientTemplateLabel()
   const q = useClients()
   const sites = useSiteOverview()
   const navigate = useNavigate()
@@ -206,7 +206,7 @@ export default function ClientsPage() {
                           {c.counts.services === 0 && <span className={`${PILL_WAITING} mt-1`}>Needs services</span>}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">{c.city ? `${c.city}${c.state ? `, ${c.state}` : ''}` : <Dash />}</td>
-                        <td className="px-4 py-3 text-vv-body">{industryLabel(c.industry) ?? <Dash />}</td>
+                        <td className="px-4 py-3 text-vv-body">{templateLabel(c.industry)}</td>
                         <td className="px-4 py-3">
                           <Link to={`/clients/${c.siteId}/strategy/guide`} className={STEP_PILL} title={GUIDE[c.guide.current]?.title ?? 'All steps done'}>
                             {stepDay(c.guide.current)}
@@ -242,7 +242,7 @@ export default function ClientsPage() {
                         <span className={STATUS_PILL[c.status]}>{STATUS_LABEL[c.status]}</span>
                       </span>
                       <span className="flex flex-wrap gap-1.5 text-sm">
-                        {industryLabel(c.industry) && <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>{industryLabel(c.industry)}</span>}
+                        <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>{templateLabel(c.industry)}</span>
                         <span className={STEP_PILL}>{stepDay(c.guide.current)}</span>
                         <span className={PILL_TODO}>{c.counts.keywords.toLocaleString('en-US')} keywords</span>
                         {c.counts.services === 0 && <span className={PILL_WAITING}>Needs services</span>}

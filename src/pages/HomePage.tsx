@@ -5,7 +5,7 @@ import StatCard from '../components/ui/StatCard'
 import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
 import { useTemplates } from '../hooks/useTemplates'
-import { useIndustryLabel } from '../hooks/useIndustries'
+import { useClientTemplateLabel } from '../hooks/useIndustries'
 import { GUIDE, GUIDE_STEPS, stepLabel } from '../lib/guide'
 import { agencyDateTime } from '../lib/agencyTime'
 import { needsYouItems, type NeedsYouItem } from '../lib/needsYou'
@@ -213,9 +213,9 @@ function SeoRow({ client: c, site: s, failed }: { client: ClientSummary; site: S
 }
 
 function RecentCard({ client: c }: { client: ClientSummary }) {
-  const industryLabel = useIndustryLabel()
+  const templateLabel = useClientTemplateLabel()
   const done = new Set(c.guide.doneSteps)
-  const where = [siteLabel(c.siteUrl), [c.city, c.state].filter(Boolean).join(', '), industryLabel(c.industry) && `Template: ${industryLabel(c.industry)}`]
+  const where = [siteLabel(c.siteUrl), [c.city, c.state].filter(Boolean).join(', '), `Template: ${templateLabel(c.industry)}`]
     .filter(Boolean)
     .join(' · ')
   return (

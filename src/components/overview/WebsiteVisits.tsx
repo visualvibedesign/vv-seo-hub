@@ -18,6 +18,10 @@ type Span = 7 | 30
 const PREV: Record<Span, string> = { 7: 'last week', 30: 'the 30 days before' }
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
 
+// The visit counter sends some sources as short codes (utm_source=ig…): show the full name. Unknown names stay as sent.
+const SOURCE_NAMES: Record<string, string> = { ig: 'Instagram', fb: 'Facebook', li: 'LinkedIn', yt: 'YouTube', tt: 'TikTok', pin: 'Pinterest', gbp: 'Google Business Profile' }
+const sourceName = (name: string) => SOURCE_NAMES[name.trim().toLowerCase()] ?? name
+
 function Change({ n, span }: { n: { now: number; before: number | null }; span: Span }) {
   const prev = PREV[span]
   if (n.before === null) return <>{cap(prev)}: —</>
@@ -81,7 +85,7 @@ function Body({ v, span, siteUrl }: { v: SiteVisits; span: Span; siteUrl: string
             }
           })}
         />
-        <List head="Where visitors came from" items={v.sources.map((s) => ({ key: s.name, label: s.name, n: s.visits }))} />
+        <List head="Where visitors came from" items={v.sources.map((s) => ({ key: s.name, label: sourceName(s.name), n: s.visits }))} />
       </div>
     </>
   )

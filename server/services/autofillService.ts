@@ -544,7 +544,7 @@ async function decideSetup(c: ClientRow, row: Row, decisions: AutofillDecision[]
 export async function reviewQueue(): Promise<ReviewQueueItem[]> {
   const [clientsR, rowsR, reportsR] = await Promise.all([
     db().from('seo_clients').select('id, site_id').neq('status', 'archived'),
-    db().from('seo_autofill').select('id, client_id, kind, source, summary, item_count, created_at').eq('status', 'ready').order('created_at', { ascending: false }).limit(500),
+    db().from('seo_autofill').select('id, client_id, kind, source, summary, item_count, created_at').eq('status', 'ready').gt('item_count', 0).order('created_at', { ascending: false }).limit(500), // 0 items = nothing to review
     db().from('seo_reports').select('id, client_id, month, notes_draft_at, updated_at').eq('status', 'draft').not('notes_draft', 'is', null),
   ])
   const sites = new Map((must(clientsR, 'Loading clients') as { id: string; site_id: string }[]).map((c) => [c.id, c.site_id]))

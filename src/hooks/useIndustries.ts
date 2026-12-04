@@ -13,6 +13,12 @@ export function useIndustryLabel(): (key: string | null | undefined) => string |
   return (key) => (key ? (q.data?.find((i) => i.key === key)?.label ?? key) : null)
 }
 
+/** A client's template: no industry = the generic templates, same as picking Blank, so it reads "Blank" too. */
+export function useClientTemplateLabel(): (industry: string | null | undefined) => string {
+  const label = useIndustryLabel()
+  return (industry) => label(industry || 'blank') ?? 'Blank'
+}
+
 function useUpsert() {
   const qc = useQueryClient()
   return (i: Industry) =>
