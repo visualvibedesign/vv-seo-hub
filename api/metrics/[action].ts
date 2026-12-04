@@ -18,7 +18,9 @@
 //        gbp-post-save | gbp-post-clear | gbp-products-approve | gbp-posts-approve | gbp-draft-skip { siteId, ... } -> GbpCareState
 //   GET  /api/metrics/links?site=<site id>              -> LinksState (4c: citations, Backlink Gap, opportunities, premier, …)
 //   POST /api/metrics/links-write { siteId, op, ... }  -> LinksState (pastes: { rows, skipped, state? }; dry run unless apply)
-//   GET  /api/metrics/cron                              -> daily pull for every linked client. Vercel Cron only:
+//   GET  /api/metrics/vibe-summary?site=<site id>          -> VibeSummaryState (Vibe SEO tab: the last Claude summary)
+//   GET  /api/metrics/vibe-summary-estimate?site=<site id> -> VibeSummaryEstimate   POST /api/metrics/vibe-summary-run { siteId }
+//   GET  /api/metrics/cron                            -> daily pull for every linked client. Vercel Cron only:
 //        Authorization: Bearer <CRON_SECRET> (no login cookie); without CRON_SECRET set it always refuses.
 // (One file for every phase 2 action: the app stays within Vercel Hobby's 12 server functions.)
 import { DatabaseError } from '../../server/clients/supabase.js'
@@ -37,6 +39,7 @@ import { approvePosts, approveProducts, skipCareDraft } from '../../server/servi
 import { AiCallError } from '../../server/services/aiService.js'
 import { AiConfigError } from '../../server/clients/anthropic.js'
 import { linksState, linksWrite, LinksInputError } from '../../server/services/linksService.js'
+import { estimateVibeSummary, runVibeSummary, VibeSummaryInputError, vibeSummaryState } from '../../server/services/vibeSummaryService.js'
 import { requireSession } from '../../server/utils/auth.js'
 import { timingSafeEqual } from 'node:crypto'
 import type { MetricRange } from '../../src/types/seo.js'
@@ -145,6 +148,13 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown }
       return Response.json(await linksWrite(String(body.siteId ?? ''), body))
     }
+    // Vibe SEO tab · Claude's summary of the whole client (read-only on client data): saved summary, estimate, run
+    if (method === 'GET' && action === 'vibe-summary') return Response.json(await vibeSummaryState(params.get('site') ?? ''))
+    if (method === 'GET' && action === 'vibe-summary-estimate') return Response.json(await estimateVibeSummary(params.get('site') ?? ''))
+    if (method === 'POST' && action === 'vibe-summary-run') {
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown }
+      return Response.json(await runVibeSummary(String(body.siteId ?? '')))
+    }
     // Phase 2e · Baseline: state (current + live + history), one past baseline, save (new / fill missing)
     if (method === 'GET' && action === 'baseline') return Response.json(await baselineState(params.get('site') ?? ''))
     if (method === 'GET' && action === 'baseline-history') return Response.json(await baselineById(params.get('site') ?? '', params.get('id')))
@@ -183,7 +193,7 @@ async function handle(request: Request, method: 'GET' | 'POST') {
     }
     return Response.json({ error: 'Not found' }, { status: 404 })
   } catch (err) {
-    if (err instanceof GoogleInputError || err instanceof GoogleConfigError || err instanceof RankInputError || err instanceof LocalInputError || err instanceof BaselineInputError || err instanceof ReportInputError || err instanceof ScreenshotInputError || err instanceof GbpCheckInputError || err instanceof GbpCareInputError || err instanceof AiConfigError || err instanceof LinksInputError) return Response.json({ error: 'invalid', detail: err.message }, { status: 400 })
+    if (err instanceof GoogleInputError || err instanceof GoogleConfigError || err instanceof RankInputError || err instanceof LocalInputError || err instanceof BaselineInputError || err instanceof ReportInputError || err instanceof ScreenshotInputError || err instanceof GbpCheckInputError || err instanceof GbpCareInputError || err instanceof AiConfigError || err instanceof LinksInputError || err instanceof VibeSummaryInputError) return Response.json({ error: 'invalid', detail: err.message }, { status: 400 })
     if (err instanceof AiCallError) return Response.json({ error: 'ai', detail: err.message }, { status: 502 })
     if (err instanceof DatabaseError) return Response.json({ error: 'database', detail: err.message }, { status: 500 })
     throw err
