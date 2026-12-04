@@ -2,7 +2,7 @@
 // The browser never talks to Supabase directly.
 import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, ReportsOverview, ReviewQueueItem, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteKind, SiteOverviewRow } from '../types/seo'
 import type { AiTask } from './aiModels'
-import type { VibeSummaryEstimate, VibeSummaryState } from './vibeSummary'
+import type { VibeChatAnswer, VibeChatMessage, VibeSummaryEstimate, VibeSummaryState } from './vibeSummary'
 import type { AccountKind, AccountStatus, ClientAccount, ClientDetail, ClientInput, ClientSummary, ClusterPage, DeleteImportCheck, GuideState, ImportPayload, MatrixCellInput, MatrixState, Template, TemplateInput, ImportPreview, ImportRecord, KeywordItem, KeywordUpdateRequest, KeywordUpdateResult, SiteIdCheck } from '../types/seo'
 
 export class ApiError extends Error {
@@ -743,4 +743,9 @@ export function estimateVibeSummary(siteId: string): Promise<VibeSummaryEstimate
 /** Claude reads the client's data and writes a new summary (the last one is replaced). Never changes client data. */
 export function runVibeSummary(siteId: string): Promise<VibeSummaryState> {
   return call('/api/metrics/vibe-summary-run', json({ siteId }))
+}
+
+/** Vibe SEO page chat: Claude answers the last question from the client's data. Nothing is stored. */
+export function askVibeChat(siteId: string, messages: VibeChatMessage[]): Promise<VibeChatAnswer> {
+  return call('/api/metrics/vibe-chat', json({ siteId, messages }))
 }

@@ -11,7 +11,7 @@ import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
 import { Panel } from './OverviewParts'
 
-// Vibe SEO page (sidebar, /vibe-seo): Claude reads everything this client has in SEO Hub and writes a summary (what's in
+// Vibe SEO page side column (the chat is VibeChat): Claude reads everything this client has in SEO Hub and writes a summary (what's in
 // the data, where Sam's steps stand, next moves with a link to the page). Read-only on client data: running it only
 // saves the summary (the last one is replaced). Cost shown before every run; every call is logged.
 
@@ -90,28 +90,23 @@ function SummaryView({ siteId, summary: s, unknownNumbers }: { siteId: string; s
           <h3 className="m-0 text-[12px] font-bold uppercase tracking-[0.05em] text-vv-body">Next moves</h3>
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {s.suggestions.map((x, i) => (
-              <li key={i} className="flex gap-3 rounded-2xl border border-solid border-vv-line px-4 py-3">
+              <li key={i} className="flex gap-3 rounded-2xl border border-solid border-vv-line px-3.5 py-3">
                 <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-vv-lavender-100 text-[13px] font-bold text-vv-purple-ink">{i + 1}</span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <strong className="text-[14px] text-vv-ink">{x.title}</strong>
                   <span className="text-[13px] text-vv-body">{x.why}</span>
-                  <Link to={clientPath(siteId, VIBE_PAGES[x.page].path)} className={`${BTN_LINK} hidden w-fit text-[13px] phone:inline-flex phone:items-center`}>
+                  <Link to={clientPath(siteId, VIBE_PAGES[x.page].path)} className={`${BTN_LINK} inline-flex w-fit items-center text-[13px]`}>
                     {VIBE_PAGES[x.page].label} ›
                   </Link>
                 </div>
-                <Link to={clientPath(siteId, VIBE_PAGES[x.page].path)} className={`${BTN_LINK} flex-none self-center whitespace-nowrap text-[13px] phone:hidden`}>
-                  {VIBE_PAGES[x.page].label} ›
-                </Link>
               </li>
             ))}
           </ol>
         </section>
       )}
 
-      <div className="grid grid-cols-2 items-start gap-5 [@media(max-width:900px)]:grid-cols-1">
-        <StatusList title="What’s in the data" rows={s.inData.map((x) => ({ label: x.area, text: x.text, pill: AREA_PILL[x.status] }))} />
-        <StatusList title="Strategy check" rows={s.strategy.map((x) => ({ label: x.step, text: x.text, pill: STEP_PILL[x.status] }))} />
-      </div>
+      <StatusList title="What’s in the data" rows={s.inData.map((x) => ({ label: x.area, text: x.text, pill: AREA_PILL[x.status] }))} />
+      <StatusList title="Strategy check" rows={s.strategy.map((x) => ({ label: x.step, text: x.text, pill: STEP_PILL[x.status] }))} />
 
       <p className="m-0 text-[12px] text-vv-muted">Claude’s read of the data, not a fact check: look before acting. Making a summary never changes the client.</p>
     </div>
@@ -121,8 +116,13 @@ function SummaryView({ siteId, summary: s, unknownNumbers }: { siteId: string; s
 function StatusList({ title, rows }: { title: string; rows: { label: string; text: string; pill: [string, string] }[] }) {
   if (!rows.length) return null
   return (
-    <section className="flex min-w-0 flex-col gap-2">
-      <h3 className="m-0 text-[12px] font-bold uppercase tracking-[0.05em] text-vv-body">{title}</h3>
+    <details className="group min-w-0 rounded-2xl border border-solid border-vv-line px-3.5 py-2.5">
+      <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[0.05em] text-vv-body [&::-webkit-details-marker]:hidden">
+        {title}
+        <span aria-hidden="true" className="text-[14px] transition-transform group-open:rotate-90">
+          ›
+        </span>
+      </summary>
       <ul className="m-0 flex list-none flex-col p-0">
         {rows.map((r, i) => (
           <li key={i} className="flex flex-col gap-1 border-0 border-b border-solid border-vv-line py-2.5 last:border-b-0">
@@ -134,7 +134,7 @@ function StatusList({ title, rows }: { title: string; rows: { label: string; tex
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   )
 }
 
