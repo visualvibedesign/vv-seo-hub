@@ -48,6 +48,14 @@ function period(w: Record<string, unknown>): SiteVisits | null {
     views,
     top: rows(w.top).flatMap((t) => (num(t.views) === null ? [] : [{ title: str(t.title), views: t.views as number, path: str(t.path) }])),
     sources: rows(w.sources).flatMap((s) => (str(s.name) && num(s.visits) !== null ? [{ name: s.name as string, visits: s.visits as number }] : [])),
+    // 30 days only (Vibe SEO 1.4.0+): { name: [now, before] }, already cleaned on check-in. {} = none; missing = not sent.
+    ai:
+      w.ai && typeof w.ai === 'object' && !Array.isArray(w.ai)
+        ? Object.entries(w.ai as Record<string, unknown>).flatMap(([name, p]) => {
+            const v = pairOf(p)
+            return v ? [{ name, ...v }] : []
+          })
+        : null,
   }
 }
 

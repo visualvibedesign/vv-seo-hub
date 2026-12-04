@@ -827,6 +827,8 @@ export interface SiteVisits {
   views: { now: number; before: number | null } | null
   top: { title: string | null; views: number; path: string | null }[]
   sources: { name: string; visits: number }[]
+  /** Visits from AI assistants (ChatGPT, Perplexity, Claude, Gemini), 30 days only. [] = none; null = not sent. */
+  ai: { name: string; now: number; before: number | null }[] | null
 }
 
 export interface ClientDeleteCheck {
