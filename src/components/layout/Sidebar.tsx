@@ -25,8 +25,8 @@ const SIDEBAR_UNDER_DEV = new Set(['briefs', 'links'])
 //   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): the switcher (no back link),
 //     the Overview items, and the Strategy Builder button.
 //   - Strategy Builder (/clients/{site id}/strategy/…): ← Client overview, the switcher, Strategy home, guide,
-//     uploads, then one group per Sam day; each folds (remembered in this browser), the current day is always open.
-// Collapse-to-icons (desktop) is kept (Angel, Nov 25): icons only show in that mode, like a rail.
+//     uploads, then one group per Sam day (always open, no fold arrows: Angel, Dec 4).
+// Collapse-to-icons (desktop) is kept (Angel, Nov 25). Every row shows its icon left of the label too (Angel, Dec 4).
 
 // HQ's Apps page (the one-login portal). On localhost: HQ's dev server (cookies ignore ports, so you
 // stay signed in). Override with VITE_HQ_URL (public address, not a secret).
@@ -34,15 +34,14 @@ const HQ_URL = import.meta.env.VITE_HQ_URL || (import.meta.env.DEV ? 'http://loc
 const HQ_APPS_URL = `${HQ_URL.endsWith('/') ? HQ_URL.slice(0, -1) : HQ_URL}/apps`
 
 const COLLAPSE_KEY = 'vv-seo-sidebar-collapsed'
-const FOLDED_KEY = 'vv-seo-sidebar-folded'
 const PHONE = '(max-width: 900px)'
 
-/** Icons for the collapsed (icon-only) sidebar. */
+/** Icon per sidebar row (shown left of the label, and alone in the collapsed rail). No two rows in one list share an icon. */
 const ICON: Record<string, NavIconName> = {
   'hub-overview': 'overview',
   clients: 'projects',
   templates: 'sops',
-  connections: 'apps',
+  connections: 'plug',
   'reports-hub': 'reports',
   'review-queue': 'review',
   automation: 'automations',
@@ -50,16 +49,16 @@ const ICON: Record<string, NavIconName> = {
   overview: 'overview',
   'vibe-seo': 'ideas',
   baseline: 'reports',
-  results: 'review',
+  results: 'trend',
   'site-check': 'seo',
   strategy: 'plan',
   setup: 'settings',
   guide: 'plan',
-  uploads: 'queue',
+  uploads: 'upload',
   matrix: 'seo',
   database: 'builds',
   clusters: 'ideas',
-  import: 'yesterday',
+  import: 'import',
   reports: 'reports',
   review: 'review',
   pages: 'sops',
@@ -68,9 +67,9 @@ const ICON: Record<string, NavIconName> = {
   gbp: 'vibe',
   'gbp-care': 'calendar',
   links: 'team',
-  site: 'settings',
+  site: 'plug',
   notes: 'notes',
-  conversions: 'review',
+  conversions: 'target',
   'client-settings': 'settings',
 }
 
@@ -130,25 +129,13 @@ export default function Sidebar() {
         mini ? 'w-[84px] px-3' : 'w-[272px] px-4'
       }`}
     >
-      {/* Logo + "SEO HUB", collapse button (desktop) */}
-      <div className={`flex items-center gap-2 phone:contents ${mini ? 'flex-col' : 'justify-between'}`}>
+      {/* Logo + "SEO HUB" (the collapse button moved down, above Switch app: Angel, Dec 4) */}
+      <div className={`flex items-center gap-2 phone:contents ${mini ? 'flex-col' : ''}`}>
         <Link to="/" className={`flex flex-col text-vv-ink no-underline ${mini ? '' : 'px-2.5'}`} aria-label="SEO Hub home">
           {mini ? <img src="/brand/icon-192.png" alt="" className="h-10 w-10 rounded-full" /> : <Logo height={36} className="phone:hidden" />}
           <Logo height={28} className="hidden phone:inline-flex" />
           {!mini && <span className="mt-1 text-xs font-bold uppercase tracking-[0.22em] text-vv-purple-deep phone:hidden">SEO Hub</span>}
         </Link>
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-label={mini ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
-          aria-pressed={mini}
-          title={mini ? 'Expand' : 'Collapse'}
-          className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full border-0 bg-transparent text-vv-purple-deep hover:bg-vv-lavender-50 phone:hidden"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {mini ? <path d="m9 6 6 6-6 6" /> : <path d="m15 6-6 6 6 6" />}
-          </svg>
-        </button>
       </div>
 
       {/* Phones: dark mode icon in the top bar */}
@@ -177,7 +164,25 @@ export default function Sidebar() {
 
         {/* Switch app: same as HQ's sidebar: one button pinned to the bottom (in the Menu on phones) that
             opens HQ's Apps page and stays signed in. */}
-        <div className="sticky -bottom-7 z-[1] -mx-1 mt-auto bg-vv-lavender-100 px-1 pb-7 pt-2 phone:static phone:m-0 phone:p-0">
+        <div className="sticky -bottom-7 z-[1] -mx-1 mt-auto flex flex-col gap-2 bg-vv-lavender-100 px-1 pb-7 pt-2 phone:static phone:m-0 phone:p-0">
+          {/* Collapse / expand (desktop only), just above Switch app. */}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={mini ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
+            aria-pressed={mini}
+            title={mini ? 'Expand' : undefined}
+            className={`box-border flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-transparent font-body text-[15px] font-medium text-vv-body hover:bg-vv-lavender-50 hover:text-vv-purple-deep phone:hidden ${
+              mini ? 'justify-center px-0' : 'px-4'
+            }`}
+          >
+            <span className="inline-flex h-5 w-5 flex-none items-center justify-center text-vv-purple-deep">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {mini ? <path d="m6 17 5-5-5-5M13 17l5-5-5-5" /> : <path d="m18 17-5-5 5-5M11 17l-5-5 5-5" />}
+              </svg>
+            </span>
+            {!mini && <span className="whitespace-nowrap">Collapse</span>}
+          </button>
           <a
             href={HQ_APPS_URL}
             onClick={close}
@@ -217,7 +222,7 @@ function Item({ to, label, iconKey, mini, end, tag, onGo }: { to: string; label:
           </span>
         ) : (
           <>
-            <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{label}</span>
+            <RowLabel label={label} iconKey={iconKey} className="text-vv-muted" />
             <Tag text={tag} />
           </>
         )}
@@ -226,18 +231,32 @@ function Item({ to, label, iconKey, mini, end, tag, onGo }: { to: string; label:
   }
   return (
     <NavLink to={to} end={end} onClick={onGo} title={mini ? (tag ? `${label} (${tag})` : label) : undefined} className={({ isActive }) => rowClass(mini, isActive, tag === 'Later')}>
-      {mini ? (
-        <span className="inline-flex h-[26px] w-[26px] items-center justify-center text-vv-purple-deep">
-          <NavIcon name={ICON[iconKey] ?? 'overview'} />
-          <span className="sr-only">{label}</span>
-        </span>
-      ) : (
-        <>
-          <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{label}</span>
-          {tag && <Tag text={tag} />}
-        </>
-      )}
+      {({ isActive }) =>
+        mini ? (
+          <span className="inline-flex h-[26px] w-[26px] items-center justify-center text-vv-purple-deep">
+            <NavIcon name={ICON[iconKey] ?? 'overview'} />
+            <span className="sr-only">{label}</span>
+          </span>
+        ) : (
+          <>
+            <RowLabel label={label} iconKey={iconKey} className={isActive ? 'text-vv-ink' : 'text-vv-purple-deep'} />
+            {tag && <Tag text={tag} />}
+          </>
+        )
+      }
     </NavLink>
+  )
+}
+
+/** Open sidebar: icon left of the label (like HQ's sidebar). The icon color comes from className. */
+function RowLabel({ label, iconKey, className }: { label: string; iconKey: string; className: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span className={`inline-flex h-5 w-5 flex-none items-center justify-center ${className}`}>
+        <NavIcon name={ICON[iconKey] ?? 'overview'} size={18} />
+      </span>
+      <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{label}</span>
+    </span>
   )
 }
 
@@ -265,19 +284,12 @@ function HubNav({ mini, onGo }: { mini: boolean; onGo: () => void }) {
 /**
  * A client open. Two areas (Angel, Nov 26), picked from the address:
  *   - Overview (/clients/{id}, /baseline, /results, /site, /notes…): results + quick access, and the Strategy Builder button.
- *   - Strategy Builder (/clients/{id}/strategy/…): Strategy home, guide, uploads, then one foldable group per Sam day.
+ *   - Strategy Builder (/clients/{id}/strategy/…): Strategy home, guide, uploads, then one group per Sam day.
  */
 function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; clients: ClientSummary[]; current?: ClientSummary; mini: boolean; onGo: () => void }) {
   const base = clientPath(siteId)
   const { pathname } = useLocation()
   const inStrategy = pathname === strategyPath(siteId) || pathname.startsWith(`${strategyPath(siteId)}/`)
-  const [folded, setFolded] = useState<string[]>(() => readStored(FOLDED_KEY, [], (r) => (JSON.parse(r) as unknown[]).filter((x): x is string => typeof x === 'string')))
-  const toggleGroup = (key: string) =>
-    setFolded((f) => {
-      const next = f.includes(key) ? f.filter((k) => k !== key) : [...f, key]
-      store(FOLDED_KEY, JSON.stringify(next))
-      return next
-    })
   const done = new Set(current?.guide.doneSteps ?? [])
   const strategyNow = strategyCurrent((n) => done.has(n))
   // No "← All clients" link (Angel, Dec 4): All clients is at the bottom of the client list. The Strategy
@@ -328,7 +340,7 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
             .map((g) => ({ ...g, items: g.items.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)) }))
             .filter((g) => g.items.length > 0)
             .map((g) => (
-            <Group key={g.key} group={g} siteId={siteId} mini={mini} open={mini || g.step === strategyNow || !folded.includes(g.key)} onToggle={() => toggleGroup(g.key)} onGo={onGo} />
+            <Group key={g.key} group={g} siteId={siteId} mini={mini} onGo={onGo} />
           ))}
           {/* Notes & links hidden for now (page + route still work at /notes). */}
         </>
@@ -339,11 +351,9 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
               <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} />
             ))}
           </div>
-          {OVERVIEW_GROUPS.map((g) => {
-            // The group holding the page you're on is always open; the others fold like Strategy Builder's.
-            const here = g.items.some((s) => s.path && (pathname === clientPath(siteId, s.path) || pathname.startsWith(`${clientPath(siteId, s.path)}/`)))
-            return <Group key={g.key} group={g} siteId={siteId} mini={mini} open={mini || here || !folded.includes(g.key)} onToggle={() => toggleGroup(g.key)} onGo={onGo} />
-          })}
+          {OVERVIEW_GROUPS.map((g) => (
+            <Group key={g.key} group={g} siteId={siteId} mini={mini} onGo={onGo} />
+          ))}
           <Link
             to={strategyPath(siteId)}
             onClick={onGo}
@@ -361,32 +371,14 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
   )
 }
 
-function Group({ group: g, siteId, mini, open, onToggle, onGo }: { group: ClientGroup; siteId: string; mini: boolean; open: boolean; onToggle: () => void; onGo: () => void }) {
-  const listId = useId()
+/** A group: plain header label (no fold arrow, always open: Angel, Dec 4) and its items. */
+function Group({ group: g, siteId, mini, onGo }: { group: ClientGroup; siteId: string; mini: boolean; onGo: () => void }) {
   return (
-    <div className="-mt-2 flex flex-col gap-1 border-0 border-t border-solid border-vv-field-line pt-3">
-      {!mini && (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          aria-controls={listId}
-          title={open ? `Fold ${g.label}` : `Open ${g.label}`}
-          className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-[14px] border-0 bg-transparent px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body transition-colors hover:bg-vv-lavender-50 hover:text-vv-purple-deep focus-visible:bg-vv-lavender-50 motion-reduce:transition-none"
-        >
-          {g.label}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}>
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-      )}
-      {open && (
-        <div id={listId} className="flex flex-col gap-1">
-          {g.items.map((s) => (
-            <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} />
-          ))}
-        </div>
-      )}
+    <div className="-mt-2 flex flex-col gap-1">
+      {!mini && <span className="flex min-h-10 items-center px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body">{g.label}</span>}
+      {g.items.map((s) => (
+        <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} />
+      ))}
     </div>
   )
 }
