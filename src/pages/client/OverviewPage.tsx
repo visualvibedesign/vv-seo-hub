@@ -4,6 +4,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
 import LeadsByPage from '../../components/overview/LeadsByPage'
+import SiteKitSearch from '../../components/overview/SiteKitSearch'
 import BaselineCompare from '../../components/overview/BaselineCompare'
 import ThisWeekCard, { NextMovesCard } from '../../components/overview/SiteWeekParts'
 import { useNotes } from '../../hooks/useNotes'
@@ -70,6 +71,7 @@ export default function OverviewPage() {
         {tab === 'search' && (
           <>
             <LinkedNumbers siteId={c.siteId} part="search" />
+            <SiteKitSearch siteId={c.siteId} />
             <RankingsCard client={c} />
           </>
         )}

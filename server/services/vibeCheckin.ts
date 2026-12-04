@@ -198,6 +198,47 @@ function links(v: unknown) {
     .filter((l) => l.from && l.anchor && l.to)
 }
 
+const ymd = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+
+/** A Google search as typed: plain text, no address, no @. */
+const search = (v: unknown) => {
+  const t = text(v, 120)
+  return t && !t.includes('@') ? t : null
+}
+
+/**
+ * `weekly.gsc`: the site's Search Console through Site Kit, last full week (ending 3 days ago) vs the week before.
+ * Counts as sent; positions and CTR keep 1 decimal. Searches through text(); low-CTR pages as paths only.
+ */
+function gsc(v: unknown) {
+  if (!isObj(v)) return null
+  const r = list(v.range)
+  const p = list(v.pos)
+  const out = {
+    from: ymd(r[0]),
+    to: ymd(r[1]),
+    clicks: pair(v.clicks),
+    impr: pair(v.impr),
+    pos: pct(p[0], 1000) === null ? null : [pct(p[0], 1000), pct(p[1], 1000)],
+    queries: list(v.queries)
+      .slice(0, 5)
+      .map(list)
+      .map((q) => ({ search: search(q[0]), clicks: int(q[1]), impr: int(q[2]), pos: pct(q[3], 1000) }))
+      .filter((q) => q.search),
+    striking: list(v.striking)
+      .slice(0, 3)
+      .map(list)
+      .map((q) => ({ search: search(q[0]), pos: pct(q[1], 1000), impr: int(q[2]) }))
+      .filter((q) => q.search),
+    lowctr: list(v.lowctr)
+      .slice(0, 2)
+      .map(list)
+      .map((q) => ({ path: path(q[0]), ctr: pct(q[1], 100), impr: int(q[2]) }))
+      .filter((q) => q.path),
+  }
+  return out.clicks || out.impr ? out : null
+}
+
 const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
 
 /**
@@ -263,6 +304,7 @@ function weekly(v: unknown) {
     wins: Array.isArray(v.wins) ? wins(v.wins) : null,
     links: Array.isArray(v.links) ? links(v.links) : null,
     links_total: int(v.links_total),
+    gsc: gsc(v.gsc),
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }
