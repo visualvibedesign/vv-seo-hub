@@ -21,8 +21,51 @@ export type NavIconName =
   | 'settings'
   | 'logout'
   | 'apps'
+  | 'trend'
+  | 'target'
+  | 'plug'
+  | 'upload'
+  | 'import'
 
 const PATHS: Record<NavIconName, React.ReactNode> = {
+  // Line going up (Results)
+  trend: (
+    <>
+      <path d="m3 17 6-6 4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </>
+  ),
+  // Target (Conversions)
+  target: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  // Plug (site connection)
+  plug: (
+    <>
+      <path d="M9 2v5M15 2v5" />
+      <path d="M6 7h12v4a6 6 0 0 1-12 0z" />
+      <path d="M12 17v5" />
+    </>
+  ),
+  // Cloud with an arrow up (Uploads)
+  upload: (
+    <>
+      <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2" />
+      <path d="M12 12v9M8 16l4-4 4 4" />
+    </>
+  ),
+  // File with an arrow in (Import)
+  import: (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M12 18v-6M9 15l3 3 3-3" />
+    </>
+  ),
   // Nine dots: All apps (2026-11-20)
   apps: (
     <>
