@@ -40,7 +40,8 @@ const TIP_TONE: Record<SiteLeads['tips'][number]['level'], { bg: string; ink: st
   good: { bg: 'bg-vv-green-100', ink: 'text-vv-green-ink', label: 'Model page' },
 }
 
-function Body({ l, siteUrl }: { l: SiteLeads; siteUrl: string }) {
+/** `counterNew`: the visit counter had no views in the 30 days before (`days30.views[1]` is 0, same as Site check's "too new to tell"). */
+function Body({ l, siteUrl, counterNew }: { l: SiteLeads; siteUrl: string; counterNew: boolean }) {
   const forms = l.leads !== null
   const traffic = l.clarity ? 'Sessions' : 'Page views'
   return (
@@ -58,6 +59,9 @@ function Body({ l, siteUrl }: { l: SiteLeads; siteUrl: string }) {
         </p>
       ) : (
         <p className="m-0 rounded-[14px] bg-vv-lavender-50 px-3.5 py-2.5 text-[13px] text-vv-body">Leads are counted from Fluent Forms. It isn’t active on this site.</p>
+      )}
+      {forms && counterNew && !l.clarity && (
+        <p className="m-0 rounded-[14px] bg-vv-orange-100 px-3.5 py-2.5 text-[13px] text-vv-orange-ink">The visit counter started less than 30 days ago, so page views are low and conversion rates look high for now. Leads are counted for the full 30 days.</p>
       )}
       {l.clarityProblem && <p className="m-0 rounded-[14px] bg-vv-orange-100 px-3.5 py-2.5 text-[13px] text-vv-orange-ink">Clarity reports a problem on the site, so session numbers may be missing. Check Clarity in the site’s Vibe Admin settings.</p>}
 
@@ -127,7 +131,7 @@ export default function LeadsByPage({ siteId, siteUrl }: { siteId: string; siteU
     >
       {q.isPending && <Bone className="h-[160px] w-full rounded-[18px]" />}
       {q.isError && <p className="m-0 text-[14px] font-semibold text-vv-red">Couldn’t load the site’s leads. Try again in a moment.</p>}
-      {d && l && <Body l={l} siteUrl={siteUrl} />}
+      {d && l && <Body l={l} siteUrl={siteUrl} counterNew={d.visitsMonth?.views?.before === 0} />}
       {d && !l && (
         <p className="m-0 text-[13px] text-vv-body">
           {!d.lastCheckinAt ? (
