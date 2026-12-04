@@ -48,14 +48,17 @@ const body = JSON.stringify({
       views: [210, 180],
       top: [['Home', 90, '/'], ['Services', 41, '/services/'], ['Contact', 12, '/contact/']],
       sources: { Google: 60, Direct: 40, Facebook: 18, ig: 10 },
-      month: {
+      // Vibe SEO 1.4.0: last 30 days (today + 30 before) vs the 31 days before. `--no-days30` = a 1.3.x site.
+      ...(has('--no-days30') ? {} : { days30: {
         from: Math.floor(Date.now() / 1000) - 30 * 86_400,
         to: Math.floor(Date.now() / 1000),
         visitors: [512, 430],
         views: [890, 760],
         top: [['Home', 380, '/'], ['Services', 170, '/services/'], ['Contact', 55, '/contact/']],
         sources: { Google: 240, Direct: 150, Facebook: 70, ig: 52 },
-      },
+      } }),
+      // What 1.2.0+ already sends for the WordPress monthly report: must NOT show as 30 days.
+      month: { ym: '2026-11', prev: '2026-10', visitors: [999, 888], views: [1999, 1888] },
     },
     qa: { time: now - 7200, pages: 7, bad: 3, warn: 5, done: 2 },
     dups: [{ keyphrase: 'service one', ids: [4, 5] }],

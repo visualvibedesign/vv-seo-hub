@@ -9,7 +9,7 @@ import { Bone } from '../ui/Loading'
 import { Panel, Tile } from './OverviewParts'
 
 // Website visits on the client Overview: the site's own visit counter (Vibe Admin), sent with each Vibe SEO
-// check-in: last 7 days vs the 7 before, and (Vibe SEO 1.4.0+) last 30 days vs the 30 before. No Google account needed. Numbers are exactly what the site sent;
+// check-in: last 7 days vs the 7 before, and (Vibe SEO 1.4.0+, `weekly.days30`) last 30 days vs the period before. No Google account needed. Numbers are exactly what the site sent;
 // nothing sent = an honest empty state, never sample numbers.
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -110,7 +110,8 @@ export default function WebsiteVisits({ siteId, siteUrl }: { siteId: string; sit
   // 30 days only once the site sends it (Vibe SEO 1.4.0+); until then the card is the week, with no switch.
   const span: Span = pick === 30 && d?.visitsMonth ? 30 : 7
   const v = (span === 30 ? d?.visitsMonth : d?.visits) ?? null
-  const range = v?.from && v.to ? `${day(v.from)} – ${day(v.to)}` : `Last ${span} days`
+  // 30 days always reads "Last 30 days" (it's 31 calendar days, like the client's own Vibe Admin box); the week shows its dates.
+  const range = span === 7 && v?.from && v.to ? `${day(v.from)} – ${day(v.to)}` : `Last ${span} days`
   const siteLink = (
     <Link to={clientPath(siteId, 'site')} className={`${BTN_GHOST} min-h-10 px-4 text-[13px] no-underline`}>
       Site connection

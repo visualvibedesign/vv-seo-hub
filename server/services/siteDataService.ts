@@ -29,6 +29,13 @@ function visitsOf(w: unknown): SiteVisits | null {
   return period(w as Record<string, unknown>)
 }
 
+/** The stored 30-day block (from Vibe SEO's `weekly.days30`). One without both dates is an older stored block (last
+ *  calendar month) and is left out, so the card shows the week only until the next check-in replaces it. */
+function last30Of(w: unknown): SiteVisits | null {
+  const v = visitsOf(w)
+  return v?.from && v.to ? v : null
+}
+
 function period(w: Record<string, unknown>): SiteVisits | null {
   if (!w) return null
   const visitors = pairOf(w.visitors)
@@ -114,6 +121,6 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     gone: gone.map((g) => ({ url: g.url, title: g.title, at: g.gone_on })),
     goneCount: goneR.count ?? gone.length,
     visits: visitsOf(s.weekly),
-    visitsMonth: visitsOf(s.weekly?.month),
+    visitsMonth: last30Of(s.weekly?.month),
   }
 }

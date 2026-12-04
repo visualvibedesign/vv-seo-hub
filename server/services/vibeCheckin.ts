@@ -135,11 +135,19 @@ function traffic(v: Obj) {
   }
 }
 
-/** Vibe SEO 1.4.0+: the last 30 days vs the 30 before, same shape as the week's traffic. null = not sent. */
-function month(v: unknown) {
+/**
+ * Vibe SEO 1.4.0+ `weekly.days30`: today + the 30 days before it (31 calendar days, same days as the Vibe Admin
+ * "Last 30 days" box) vs the 31 days right before, no shared day. Same shape as the week's traffic.
+ * Taken only with both dates, about 30 days apart (from = now − 30 days, to = now), so the old `weekly.month`
+ * (last calendar month, for the WordPress monthly report, no dates) or a broken block never shows as 30 days.
+ * null = not sent (Vibe SEO 1.3.x and older): the card shows the week only.
+ */
+function last30(v: unknown) {
   if (!isObj(v)) return null
   const t = traffic(v)
-  return t.visitors || t.views ? t : null
+  if (!t.from || !t.to || !(t.visitors || t.views)) return null
+  const days = (Date.parse(t.to) - Date.parse(t.from)) / 86_400_000
+  return days >= 29 && days <= 31 ? t : null
 }
 
 function weekly(v: unknown) {
@@ -151,7 +159,7 @@ function weekly(v: unknown) {
     score: pair(v.score, 100),
     redirects: int(v.redirects),
     care,
-    month: month(v.month),
+    month: last30(v.days30), // stored as `month` (no migration); never `v.month` = last calendar month
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }
