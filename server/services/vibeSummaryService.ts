@@ -114,7 +114,8 @@ function keywordDigest(kws: Kw[], services: Map<string, string>) {
   }
 }
 
-async function dataPrompt(siteId: string): Promise<string> {
+/** Everything SEO Hub holds for the client, compacted, as the text Claude reads (also used by the Vibe SEO chat). */
+export async function dataPrompt(siteId: string): Promise<string> {
   const c = await client(siteId)
   const d = await clientDetail(c)
   const services = new Map(d.categories.flatMap((cat) => cat.services.map((s) => [s.id, `${cat.code} ${s.name}`] as [string, string])))
@@ -179,13 +180,18 @@ const Out = z.object({
   suggestions: z.array(z.object({ title: z.string(), why: z.string(), page: z.enum(VIBE_PAGE_KEYS) })),
 })
 
-const clean = (s: string, max: number) => s.replace(/\s+/g, ' ').replace(/[—–]/g, ',').trim().slice(0, max)
+export const clean = (s: string, max: number) => s.replace(/\s+/g, ' ').replace(/[—–]/g, ',').trim().slice(0, max)
 
 /** Every number in Claude's text that doesn't appear in the data it was given (commas ignored). */
 export function unknownNumbers(summary: VibeSummary, data: string): string[] {
+  return unknownNumbersIn([summary.headline, ...summary.inData.map((x) => x.text), ...summary.strategy.map((x) => x.text), ...summary.suggestions.flatMap((x) => [x.title, x.why])].join(' '), data)
+}
+
+/** Every number in `answer` that doesn't appear in `data` (commas ignored). */
+export function unknownNumbersIn(answer: string, data: string): string[] {
   const norm = (s: string) => s.replace(/(\d),(\d{3})/g, '$1$2')
   const haystack = norm(data)
-  const text = norm([summary.headline, ...summary.inData.map((x) => x.text), ...summary.strategy.map((x) => x.text), ...summary.suggestions.flatMap((x) => [x.title, x.why])].join(' '))
+  const text = norm(answer)
   const nums = new Set(text.match(/\d+(?:\.\d+)?/g) ?? [])
   // Single digits (steps, "3 pages") are too common to check meaningfully against JSON; check 2+ digits and decimals.
   return [...nums].filter((n) => (n.length > 1 || n.includes('.')) && !new RegExp(`(^|[^\\d.])${n.replace('.', '\\.')}($|[^\\d])`).test(haystack))

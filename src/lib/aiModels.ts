@@ -38,6 +38,8 @@ export const AI_TASKS = {
   gbp_posts: { model: 'sonnet', label: 'GBP posts', outPerItem: 0, outBase: 7000 },
   // Vibe SEO tab · summary of everything a client has (what's in the data, strategy, next moves). Effort medium.
   vibe_summary: { model: 'sonnet', label: 'Vibe SEO summary', outPerItem: 0, outBase: 3000 },
+  // Vibe SEO page · chat about one client (same data as the summary, cached between questions). Effort low.
+  vibe_chat: { model: 'sonnet', label: 'Vibe SEO chat', outPerItem: 0, outBase: 1500 },
 } as const satisfies Record<string, { model: AiModelKey; label: string; outPerItem: number; outBase: number }>
 export type AiTask = keyof typeof AI_TASKS
 

@@ -44,6 +44,23 @@ export interface VibeSummaryState {
   costUsd: number | null
 }
 
+/** One turn of the Vibe SEO chat (not stored: lives in the page). */
+export interface VibeChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface VibeChatAnswer {
+  reply: string
+  /** Up to 3 pages where the answer can be acted on. */
+  pages: VibePage[]
+  /** Up to 3 follow-up questions. */
+  suggestions: string[]
+  /** Numbers in the reply that aren't in the client's data (warning; should be empty). */
+  unknownNumbers: string[]
+  costUsd: number
+}
+
 export interface VibeSummaryEstimate {
   model: string
   inputTokens: number
