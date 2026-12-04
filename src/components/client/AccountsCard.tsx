@@ -5,6 +5,7 @@ import { ACCOUNTS, ACCOUNT_STATUS_LABEL, accountOpenUrl } from '../../lib/client
 import { BTN_LINK, CARD, CARD_TITLE, FIELD } from '../../lib/ui'
 import type { AccountStatus, ClientAccount, ClientDetail } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
+import Select from '../ui/Select'
 import { LinkEditor, OpenButton } from './AccountParts'
 
 // Client › Settings › Accounts (moved off the Overview, Angel Dec 4): the tools the agency needs access to, links and
@@ -50,6 +51,8 @@ const STATUS_STYLE: Record<AccountStatus, string> = {
   n_a: 'border-vv-st-todo bg-vv-st-todo text-vv-st-todo-ink',
 }
 
+const STATUS_OPTIONS = (Object.keys(ACCOUNT_STATUS_LABEL) as AccountStatus[]).map((s) => ({ value: s, label: ACCOUNT_STATUS_LABEL[s] }))
+
 /** Name + Open (client link, else the tool's main page) + status pill, a client-link field, and a "next step" line for anything not ready. */
 function AccountRow({ siteId, siteUrl, account, label }: { siteId: string; siteUrl: string; account: ClientAccount; label: string }) {
   const save = useSaveAccount(siteId)
@@ -68,18 +71,15 @@ function AccountRow({ siteId, siteUrl, account, label }: { siteId: string; siteU
           <span className="w-4 text-vv-muted" aria-live="polite">
             {save.isPending ? <Spinner /> : save.isError ? <span title="Couldn’t save" className="font-bold text-vv-red">!</span> : null}
           </span>
-          <select
-            aria-label={`${label} status`}
+          {/* House-style dropdown (not the browser's grey list); same width on every row so the pills line up. */}
+          <Select<AccountStatus>
+            label={`${label} status`}
             value={account.status}
-            onChange={(e) => send(e.target.value as AccountStatus, next)}
-            className={`min-h-9 cursor-pointer rounded-full border border-solid px-3 font-body text-[13px] font-bold ${STATUS_STYLE[account.status]}`}
-          >
-            {(Object.keys(ACCOUNT_STATUS_LABEL) as AccountStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {ACCOUNT_STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
+            onChange={(s) => s !== account.status && send(s, next)}
+            options={STATUS_OPTIONS}
+            wrapClassName="w-[118px]"
+            className={`min-h-9 rounded-full border border-solid px-3.5 font-body text-[13px] font-bold ${STATUS_STYLE[account.status]}`}
+          />
         </span>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-4">

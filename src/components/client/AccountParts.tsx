@@ -9,7 +9,7 @@ import { BTN_GHOST, BTN_LINK, FIELD } from '../../lib/ui'
 export function OpenButton({ url, label }: { url: string | null; label: string }) {
   if (!url) return <span className="inline-flex min-h-9 items-center px-1 text-[12px] text-vv-muted">No link yet</span>
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} in a new tab`} className={`${BTN_GHOST} min-h-9 px-3.5 text-[13px]`}>
+    <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} in a new tab`} className={`${BTN_GHOST} !min-h-9 !px-3.5 !text-[13px]`}>
       Open
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
