@@ -2,7 +2,7 @@ import { useSiteData } from '../../hooks/useSiteData'
 import { Panel } from './OverviewParts'
 
 // Client Overview › Traffic: Microsoft Clarity's week, as the site sent it with its Vibe SEO check-in
-// (`weekly.clarity`). Only for sites with Clarity connected; otherwise the card doesn't show. Pages are paths only;
+// (`weekly.clarity`). Without Clarity on the site, the card says it isn't connected and how to connect it. Pages are paths only;
 // Clarity's own error text is never kept, only that there is one.
 
 const n = (x: number) => x.toLocaleString('en-US')
@@ -15,9 +15,42 @@ const pageHref = (siteUrl: string, path: string) => {
   }
 }
 
+/** The plugin's own steps for connecting Clarity (SEO → Monthly report, "Connect Microsoft Clarity"). */
+function NotConnected() {
+  return (
+    <Panel title="Clarity" sub="Microsoft Clarity: what frustrates visitors on each page">
+      <p className="m-0 rounded-[14px] bg-vv-lavender-50 px-3.5 py-2.5 text-[13px] text-vv-body">
+        <strong className="text-vv-ink">Microsoft Clarity isn’t connected on this site.</strong> To connect it:
+      </p>
+      <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-[13px] text-vv-body">
+        <li>
+          In Clarity: <strong>Settings → Data export → Generate new API token</strong>.
+        </li>
+        <li>
+          On the site: <strong>SEO → Overview → Insights</strong>, paste the token and click <strong>“Connect Clarity”</strong>.
+        </li>
+        <li>
+          Click <strong>“Check in now”</strong> in <strong>Settings → Vibe SEO</strong>. Clarity only shares the last 1–3 days, so the week builds up over the first 7 days.
+        </li>
+      </ol>
+    </Panel>
+  )
+}
+
 export default function ClarityWeek({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
-  const c = useSiteData(siteId, 'live').data?.clarity
-  if (!c) return null
+  const d = useSiteData(siteId, 'live').data
+  const c = d?.clarity
+  if (!d || !d.week) return null // not connected, or the weekly report is off: the visits card already says how
+  if (!c) {
+    // The site's leads block says whether Clarity is on. Not on = not connected; on but no Clarity block yet = it
+    // comes with the next check-in.
+    if (d.leads && !d.leads.clarity) return <NotConnected />
+    return (
+      <Panel title="Clarity" sub="Microsoft Clarity: what frustrates visitors on each page">
+        <p className="m-0 text-[13px] text-vv-body">Clarity’s week comes with the site’s next check-in (click “Check in now” in Settings → Vibe SEO).</p>
+      </Panel>
+    )
+  }
   return (
     <Panel title="Clarity this week" sub={`${c.days === null ? 'This week' : `${c.days} day${c.days === 1 ? '' : 's'} of Clarity data`} · from the site`}>
       {c.problem && <p className="m-0 rounded-[14px] bg-vv-orange-100 px-3.5 py-2.5 text-[13px] text-vv-orange-ink">Clarity reports a problem on the site, so these numbers may be missing or low. Check Clarity in the site’s Vibe Admin settings.</p>}
