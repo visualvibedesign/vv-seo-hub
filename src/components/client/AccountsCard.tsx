@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { useSaveAccount } from '../../hooks/useClients'
 import { ApiError } from '../../lib/api'
 import { ACCOUNTS, ACCOUNT_STATUS_LABEL, accountOpenUrl } from '../../lib/clientSetup'
-import { BTN_LINK, CARD, CARD_TITLE, FIELD } from '../../lib/ui'
+import { CARD, CARD_TITLE, FIELD } from '../../lib/ui'
 import type { AccountStatus, ClientAccount, ClientDetail } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
 import Select from '../ui/Select'
-import { LinkEditor, OpenButton } from './AccountParts'
+import { LinkEditor, OpenButton, RowMenu } from './AccountParts'
 
 // Client › Settings › Accounts (moved off the Overview, Angel Dec 4): the tools the agency needs access to, links and
-// status only. Set by hand: Ready / Pending / N/A, the client's own link, a next step.
+// status only. One line each: name, Open, status; the client's own link + a next step live in the ⋯ menu and show under the name only once filled in (Angel, Dec 4).
 
 /** The 6 core accounts (count toward "pending" + the guide tick), then "More accounts", both always shown. Each row opens the tool. */
 export default function AccountsCard({ client: c }: { client: ClientDetail }) {
@@ -57,20 +57,37 @@ const STATUS_OPTIONS = (Object.keys(ACCOUNT_STATUS_LABEL) as AccountStatus[]).ma
 function AccountRow({ siteId, siteUrl, account, label }: { siteId: string; siteUrl: string; account: ClientAccount; label: string }) {
   const save = useSaveAccount(siteId)
   const [next, setNext] = useState(account.nextAction ?? '')
-  const [open, setOpen] = useState(false)
+  // What's being edited under the row: the next step or the client link (both opened from the ⋯ menu).
+  const [edit, setEdit] = useState<'next' | 'link' | null>(null)
   const send = (status: AccountStatus, nextAction: string, link?: string) => save.mutate({ kind: account.kind, status, nextAction, note: account.note ?? '', ...(link !== undefined ? { link } : {}) })
-  const showNext = account.status !== 'ready' && (open || !!next)
   const saveError = save.error instanceof ApiError && save.error.detail ? save.error.detail : ''
+  const link = account.link ?? ''
+  const nextShown = account.status !== 'ready' && !!account.nextAction && edit !== 'next'
+  const menu = [
+    { key: 'link', text: link ? 'Edit client link' : 'Add client link', onPick: () => setEdit('link') },
+    ...(link ? [{ key: 'unlink', text: 'Remove client link', onPick: () => send(account.status, next, '') }] : []),
+    ...(account.status !== 'ready' ? [{ key: 'next', text: account.nextAction ? 'Edit next step' : 'Add next step', onPick: () => setEdit('next') }] : []),
+  ]
 
   return (
-    <li className="flex flex-col gap-1.5 border-0 border-t border-solid border-vv-line py-2 first:border-t-0">
+    <li className="flex flex-col gap-1 border-0 border-t border-solid border-vv-line py-2.5 first:border-t-0">
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">{label}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] font-medium leading-snug">{label}</span>
+          {/* Only once filled in: the next step, and a quiet note that Open uses the client's own link. */}
+          {(nextShown || link) && (
+            <span className="truncate text-[12px] text-vv-muted">
+              {nextShown && <>Next: {account.nextAction}</>}
+              {nextShown && link && ' · '}
+              {link && 'Client link saved'}
+            </span>
+          )}
+        </span>
         <span className="flex flex-none items-center gap-2">
-          <OpenButton url={accountOpenUrl(account.kind, account.link, siteUrl)} label={label} />
           <span className="w-4 text-vv-muted" aria-live="polite">
             {save.isPending ? <Spinner /> : save.isError ? <span title="Couldn’t save" className="font-bold text-vv-red">!</span> : null}
           </span>
+          <OpenButton url={accountOpenUrl(account.kind, account.link, siteUrl)} label={label} />
           {/* House-style dropdown (not the browser's grey list); same width on every row so the pills line up. */}
           <Select<AccountStatus>
             label={`${label} status`}
@@ -80,31 +97,31 @@ function AccountRow({ siteId, siteUrl, account, label }: { siteId: string; siteU
             wrapClassName="w-[118px]"
             className={`min-h-9 rounded-full border border-solid px-3.5 font-body text-[13px] font-bold ${STATUS_STYLE[account.status]}`}
           />
+          <RowMenu label={`More for ${label}`} items={menu} />
         </span>
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-4">
-        <LinkEditor value={account.link ?? ''} label={label} busy={save.isPending} onSave={(link) => send(account.status, next, link)} />
-        {account.status !== 'ready' && !showNext && (
-          <button type="button" onClick={() => setOpen(true)} aria-label={`Add a next step for ${label}`} className={`${BTN_LINK} min-h-6 flex-none text-[12px]`}>
-            + Next step
-          </button>
-        )}
-      </div>
-      {showNext ? (
+      {edit === 'link' && <LinkEditor value={link} label={label} busy={save.isPending} onSave={(l) => send(account.status, next, l)} onClose={() => setEdit(null)} />}
+      {edit === 'next' && (
         <input
           aria-label={`${label} next step`}
-          autoFocus={open && !next}
+          autoFocus
           className={`${FIELD} min-h-9 py-1.5 text-[13px]`}
           value={next}
-          placeholder="Next step…"
+          placeholder="Next step… (empty removes it)"
           onChange={(e) => setNext(e.target.value)}
           onBlur={() => {
             if (next !== (account.nextAction ?? '')) send(account.status, next)
-            if (!next) setOpen(false)
+            setEdit(null)
           }}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+            if (e.key === 'Escape') {
+              setNext(account.nextAction ?? '')
+              setEdit(null)
+            }
+          }}
         />
-      ) : null}
+      )}
       {saveError && <span className="text-[12px] font-semibold text-vv-red">{saveError}</span>}
     </li>
   )
