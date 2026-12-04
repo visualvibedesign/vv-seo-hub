@@ -755,7 +755,22 @@ export interface SiteData {
   /** The site has more pages than it sends */
   cut: boolean
   seoPlugin: string | null
-  summary: { score: number | null; pages: number | null; noMeta: number | null; noKeyphrase: number | null; noAlt: number | null; orphans: number | null } | null
+  /** The plugin's SEO → Overview numbers. Each null = the site never sent that field. noAlt counts images, dupKw
+   *  keyphrases, the rest pages. */
+  summary: {
+    score: number | null
+    pages: number | null
+    noMeta: number | null
+    noKeyphrase: number | null
+    noAlt: number | null
+    orphans: number | null
+    longTitle: number | null
+    noImage: number | null
+    dupKw: number | null
+    stale: number | null
+    checklistDone: number | null
+    checklistTotal: number | null
+  } | null
   qa: { scanned_at: string | null; pages: number | null; open: number | null; to_check: number | null; checked_off: number | null } | null
   dups: { keyphrase: string; ids: number[] }[] | null
   pages: LivePage[]
@@ -766,6 +781,20 @@ export interface SiteData {
   visits: SiteVisits | null
   /** Same counter, last 30 days vs the 30 before (Vibe SEO 1.4.0+). null = the site doesn't send it yet. */
   visitsMonth: SiteVisits | null
+  /** The site's week (`weekly`). null = the last check-in didn't send it ("Include in the weekly SEO report" is off). */
+  week: SiteWeek | null
+}
+
+/** The "This week" card. Each null = the site didn't send that part. */
+export interface SiteWeek {
+  /** SEO score now vs 7 days ago */
+  score: { now: number; before: number | null } | null
+  /** Form entries this week vs last: a count only, never the entries */
+  forms: { now: number; before: number | null } | null
+  redirects: number | null
+  care: { done: number; total: number } | null
+  /** Up to 12 pages added or updated this week */
+  changed: { title: string | null; kind: 'new' | 'updated'; path: string | null; on: string | null }[] | null
 }
 
 /** One period (7 or 30 days) on the site's own counter vs the period before. Counts are exactly what the site sent. */

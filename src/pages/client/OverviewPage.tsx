@@ -4,6 +4,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
 import BaselineCompare from '../../components/overview/BaselineCompare'
+import ThisWeekCard from '../../components/overview/SiteWeekParts'
 import { useNotes } from '../../hooks/useNotes'
 import { useGoogleSetup } from '../../hooks/useGoogle'
 import ConnectGoogle from '../../components/overview/ConnectGoogle'
@@ -85,6 +86,7 @@ export default function OverviewPage() {
         )}
         {tab === 'progress' && (
           <>
+            <ThisWeekCard siteId={c.siteId} siteUrl={c.siteUrl} />
             <BaselineCompare siteId={c.siteId} />
             <NotesPreview client={c} />
           </>
