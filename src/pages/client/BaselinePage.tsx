@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
-import { Dash, GuideChecklist, PageHead, Soon } from '../../components/overview/OverviewParts'
+import { Dash, GuideChecklist, PageHead } from '../../components/overview/OverviewParts'
 import RankImport from '../../components/overview/RankImport'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
@@ -20,13 +20,13 @@ import type { BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary }
 // out; re-pulling later never changes it). "Fill missing" adds a source the current baseline doesn't have yet, never
 // overwriting one. "Start a new baseline" keeps the old one under Past baselines. Never sample numbers: missing = "—".
 
-const CARDS: { i: string; source: BaselineSource | 'site'; how: string; tone: Tone }[] = [
+const CARDS: { i: string; source: BaselineSource; how: string; tone: Tone }[] = [
   { i: 'SR', source: 'semrush', how: 'CSV import · numbers exactly as exported', tone: 'pink' },
   { i: 'SC', source: 'gsc', how: 'Pulled from Google · last 28 days', tone: 'purple' },
   { i: 'GA', source: 'ga4', how: 'Pulled from Google · last 28 days', tone: 'green' },
   { i: 'GB', source: 'gbp', how: 'Typed in once a month · GBP › Performance', tone: 'orange' },
   { i: 'WS', source: 'whitespark', how: 'Typed scan · main service + city', tone: 'purple' },
-  { i: 'PG', source: 'site', how: 'From the Site check tab · all live pages', tone: 'pink' },
+  { i: 'PG', source: 'site', how: 'From the Site check tab · the site’s last page list', tone: 'pink' },
 ]
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError && e.detail ? e.detail : fallback)
@@ -157,28 +157,27 @@ function SaveForm({ mode, state: s, busy, error, onCancel, onSave }: { mode: 'sa
 /** GA4 is linked but has nothing recent: why it's left out of the baseline. */
 const ga4None = (last: string) => (last === 'never' ? 'GA4 is connected but has no organic search data yet. Check the GA4 tag on the site.' : `GA4 is connected but has no organic search data for this period — last data: ${agencyDate(last)}. Check the GA4 tag on the site.`)
 
-type Status = 'saved' | 'ready' | 'fill' | 'missing' | 'optional' | 'later'
+type Status = 'saved' | 'ready' | 'fill' | 'missing' | 'optional'
 
 function SourceCard({ card, state: s, siteId }: { card: (typeof CARDS)[number]; state: BaselineState; siteId: string }) {
   const fill = useSaveBaseline(siteId)
   const [confirm, setConfirm] = useState(false)
   const t = TONE[card.tone]
-  const src = card.source === 'site' ? null : card.source
-  const saved = src ? s.current?.snapshots.find((x) => x.source === src) : undefined
-  const live = src ? s.live.find((x) => x.source === src) : undefined
-  const required = src ? s.required.includes(src) : false
-  const status: Status = !src ? 'later' : saved ? 'saved' : !s.current ? (live ? 'ready' : required ? 'missing' : 'optional') : live ? 'fill' : required ? 'missing' : 'optional'
+  const src = card.source
+  const saved = s.current?.snapshots.find((x) => x.source === src)
+  const live = s.live.find((x) => x.source === src)
+  const required = s.required.includes(src)
+  const status: Status = saved ? 'saved' : !s.current ? (live ? 'ready' : required ? 'missing' : 'optional') : live ? 'fill' : required ? 'missing' : 'optional'
   const shown: BaselineSnapshot | undefined = saved ?? (status === 'ready' || status === 'fill' ? live : undefined)
-  const metrics = src ? SOURCE_METRICS[src] : [{ key: 'health', label: 'Site health' }, { key: 'pages', label: 'Pages' }, { key: 'problems', label: 'Problems' }, { key: 'speed', label: 'Mobile speed' }]
+  const metrics = SOURCE_METRICS[src]
   const PILLS: Record<Status, { text: string; cls: string }> = {
     saved: { text: 'Saved', cls: 'bg-vv-green-100 text-vv-green-ink' },
     ready: { text: 'Ready to save', cls: 'bg-vv-lavender-100 text-vv-purple-ink' },
     fill: { text: 'Not in baseline', cls: 'bg-vv-orange-100 text-vv-orange-ink' },
     missing: { text: 'Missing', cls: 'bg-vv-orange-100 text-vv-orange-ink' },
     optional: { text: 'Optional', cls: 'bg-vv-st-todo text-vv-st-todo-ink' },
-    later: { text: 'Later', cls: 'bg-vv-st-todo text-vv-st-todo-ink' },
   }
-  const name = src ? SOURCE_NAME[src] : 'Site check snapshot'
+  const name = SOURCE_NAME[src]
   const extra = shown ? snapshotExtra(shown) : null
   return (
     <section className={`${CARD} !gap-3.5 !rounded-[20px] !p-5`} aria-label={name}>
@@ -195,7 +194,7 @@ function SourceCard({ card, state: s, siteId }: { card: (typeof CARDS)[number]; 
       <div className={`grid grid-cols-2 gap-2.5 ${status === 'ready' || status === 'fill' ? 'opacity-80' : ''}`}>
         {metrics.map((m) => (
           <div key={m.key} className="min-w-0 rounded-[14px] bg-vv-lavender-50 px-3 py-2.5">
-            <div className="font-display text-[22px] font-semibold">{shown && 'kind' in m ? fmtMetric(m.kind, shown.values[m.key]) : <Dash />}</div>
+            <div className="font-display text-[22px] font-semibold">{shown ? fmtMetric(m.kind, shown.values[m.key]) : <Dash />}</div>
             <div className="text-[12px] text-vv-body">{m.label}</div>
           </div>
         ))}
@@ -203,7 +202,7 @@ function SourceCard({ card, state: s, siteId }: { card: (typeof CARDS)[number]; 
       {extra && <div className="-mt-1 text-[12px] text-vv-body">{extra}</div>}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-vv-line pt-3">
         <span className="text-[12px] text-vv-body">
-          {status === 'saved' && shown ? `Saved · ${snapshotDates(shown)}` : status === 'ready' && shown ? `Now · ${snapshotDates(shown)} (not saved yet)` : status === 'fill' && shown ? `Now · ${snapshotDates(shown)}` : status === 'optional' ? 'Optional until the client has a map grid scan' : status === 'later' ? 'No date yet' : status === 'missing' && src === 'ga4' && s.ga4Last ? ga4None(s.ga4Last) : 'No numbers yet'}
+          {status === 'saved' && shown ? `Saved · ${snapshotDates(shown)}` : status === 'ready' && shown ? `Now · ${snapshotDates(shown)} (not saved yet)` : status === 'fill' && shown ? `Now · ${snapshotDates(shown)}` : status === 'optional' ? (src === 'site' ? 'Optional · once the site sends its pages' : 'Optional until the client has a map grid scan') : status === 'missing' && src === 'ga4' && s.ga4Last ? ga4None(s.ga4Last) : 'No numbers yet'}
         </span>
         {!(status === 'missing' && src === 'ga4' && s.ga4Last) && <CardAction status={status} src={src} siteId={siteId} busy={fill.isPending} onFill={() => setConfirm(true)} />}
       </div>
@@ -215,14 +214,13 @@ function SourceCard({ card, state: s, siteId }: { card: (typeof CARDS)[number]; 
         confirmLabel="Add to baseline"
         busy={fill.isPending}
         onCancel={() => setConfirm(false)}
-        onConfirm={() => src && fill.mutate({ mode: 'fill', sources: [src] }, { onSuccess: () => setConfirm(false) })}
+        onConfirm={() => fill.mutate({ mode: 'fill', sources: [src] }, { onSuccess: () => setConfirm(false) })}
       />
     </section>
   )
 }
 
-function CardAction({ status, src, siteId, busy, onFill }: { status: Status; src: BaselineSource | null; siteId: string; busy: boolean; onFill: () => void }) {
-  if (status === 'later') return <Soon>Comes with Site check</Soon>
+function CardAction({ status, src, siteId, busy, onFill }: { status: Status; src: BaselineSource; siteId: string; busy: boolean; onFill: () => void }) {
   if (status === 'fill')
     return (
       <button type="button" className={`${BTN_LIME} min-h-9 px-4 text-[13px]`} onClick={onFill} disabled={busy}>
@@ -232,10 +230,10 @@ function CardAction({ status, src, siteId, busy, onFill }: { status: Status; src
     )
   if (status === 'saved' || status === 'ready') return null
   if (src === 'semrush') return <RankImport siteId={siteId} primary />
-  const to = { gsc: 'Connect Google on Overview ›', ga4: 'Connect Google on Overview ›', gbp: 'Type in on Overview ›', whitespark: 'Type a scan on Overview ›' } as const
+  const to = { gsc: 'Connect Google on Overview ›', ga4: 'Connect Google on Overview ›', gbp: 'Type in on Overview ›', whitespark: 'Type a scan on Overview ›', site: 'Connect the site ›' } as const
   return (
-    <Link to={clientPath(siteId)} className="text-[13px] font-semibold text-vv-purple-deep">
-      {src ? to[src] : ''}
+    <Link to={clientPath(siteId, src === 'site' ? 'site' : '')} className="text-[13px] font-semibold text-vv-purple-deep">
+      {to[src]}
     </Link>
   )
 }

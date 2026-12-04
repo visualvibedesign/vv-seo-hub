@@ -1135,14 +1135,15 @@ export interface ScreenshotEstimate {
 
 // ---- Phase 2e · Baseline (seo_baselines + seo_baseline_values, saved through seo_save_baseline(), migration 0018) ----
 
-/** Site check comes later; it is never saved until it exists. */
-export type BaselineSource = 'gsc' | 'ga4' | 'semrush' | 'gbp' | 'whitespark'
+/** site = Site check (the live site's last page list, Vibe SEO check-in); optional like the map grid. */
+export type BaselineSource = 'gsc' | 'ga4' | 'semrush' | 'gbp' | 'whitespark' | 'site'
 
 /**
  * One source's numbers with their own dates. Metric keys per source:
  * gsc: impressions, clicks, ctr, position · ga4: sessions, users, key_events, avg_engagement_sec ·
  * semrush: avg_position, top3, top10, top100, tracked · gbp: views, calls, directions, website_clicks, reviews, rating ·
  * whitespark: avg_rank, top3, found, points (+ texts: keyword, grid, spacing).
+ * site: health, pages, problems, no_meta.
  * A value of null = missing (never 0).
  */
 export interface BaselineSnapshot {

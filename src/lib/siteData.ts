@@ -161,6 +161,17 @@ export function pageIssues(l: LivePage, p: SitePage | null, fields: FieldCompare
   return out
 }
 
+/** Problems + warnings over every live page, checked against the plan: the Site check tiles and the baseline's count. */
+export function issueCounts(d: Pick<SiteData, 'pages' | 'seoPlugin' | 'dups'>, plan: SitePage[], siteUrl: string, liveUrl = siteUrl): { problem: number; warning: number } {
+  const { byLive } = matchPages(plan, d.pages, siteUrl, liveUrl)
+  const n = { problem: 0, warning: 0 }
+  for (const l of d.pages) {
+    const p = byLive.get(l.id) ?? null
+    for (const i of pageIssues(l, p, comparePage(p, l, siteUrl, d.seoPlugin, liveUrl), d.dups ?? [])) n[i.level]++
+  }
+  return n
+}
+
 /** Same steps as the plugin: 75+ good, 50–74 ok, under 50 low. */
 export const scoreTone = (n: number): string => (n >= 75 ? 'bg-vv-st-done text-vv-st-done-ink' : n >= 50 ? 'bg-vv-orange-100 text-vv-orange-ink' : 'bg-vv-red-100 text-vv-red')
 

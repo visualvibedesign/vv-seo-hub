@@ -8,18 +8,23 @@
 //   'fill' → adds only the sources the current baseline is missing (never overwrites a saved source).
 //
 // Required sources: Search Console, GA4, Semrush, GBP. Whitespark (map grid) is optional and only becomes required once
-// the client has a map grid scan. Site check comes later and is never saved until it exists.
+// the client has a map grid scan. Site check (the live site's last page list from the Vibe SEO check-in) is optional:
+// a client without the plugin can still finish Day 3.
+import { agencyDay } from '../../src/lib/agencyTime.js'
+import { issueCounts } from '../../src/lib/siteData.js'
 import type { BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary } from '../../src/types/seo.js'
 import { db, must } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { localState } from './localService.js'
 import { ga4LastData, googleWindow } from './metricsService.js'
+import { pagesState } from './pagesService.js'
 import { rankingsOverview } from './rankService.js'
+import { siteData } from './siteDataService.js'
 
 /** A problem the person can fix (400). */
 export class BaselineInputError extends Error {}
 
-const SOURCES: BaselineSource[] = ['gsc', 'ga4', 'semrush', 'gbp', 'whitespark']
+const SOURCES: BaselineSource[] = ['gsc', 'ga4', 'semrush', 'gbp', 'whitespark', 'site']
 const ALWAYS: BaselineSource[] = ['gsc', 'ga4', 'semrush', 'gbp']
 const TEXT_MAX = 60 // seo_baseline_values.value_text check
 
@@ -32,8 +37,8 @@ async function client(siteId: string) {
 }
 
 /** What a save would freeze right now, per source. A source with no data at all is left out (= missing). */
-async function liveSnapshots(siteId: string, clientId: string): Promise<{ live: BaselineSnapshot[]; hasGrid: boolean }> {
-  const [google, ranks, local] = await Promise.all([googleWindow(clientId, 28), rankingsOverview(siteId), localState(siteId)])
+async function liveSnapshots(siteId: string, clientId: string, siteUrl: string): Promise<{ live: BaselineSnapshot[]; hasGrid: boolean }> {
+  const [google, ranks, local, site] = await Promise.all([googleWindow(clientId, 28), rankingsOverview(siteId), localState(siteId), siteSnapshot(siteId, siteUrl)])
   const live: BaselineSnapshot[] = []
 
   if (google.gsc && google.gsc.totals.days > 0) {
@@ -67,7 +72,26 @@ async function liveSnapshots(siteId: string, clientId: string): Promise<{ live: 
       texts,
     })
   }
+  if (site) live.push(site)
   return { live, hasGrid: local.grids.length > 0 }
+}
+
+/**
+ * Site check: the live site's last page list (Vibe SEO check-in), counted the same way as the Site check tab.
+ * health = the plugin's SEO score, pages = pages it sent, problems = problems vs the site plan, no_meta = pages without
+ * a meta description (the plugin's own count). Left out when the site never sent a page list.
+ */
+async function siteSnapshot(siteId: string, siteUrl: string): Promise<BaselineSnapshot | null> {
+  const [d, plan] = await Promise.all([siteData(siteId), pagesState(siteId)])
+  if (!d.listAt) return null
+  const day = agencyDay(d.listAt)
+  return {
+    source: 'site',
+    from: day,
+    to: day,
+    values: { health: d.summary?.score ?? null, pages: d.pages.length, problems: issueCounts(d, plan.pages, siteUrl).problem, no_meta: d.summary?.noMeta ?? null },
+    texts: {},
+  }
 }
 
 type BaselineRow = { id: string; label: string | null; note: string | null; is_current: boolean; saved_at: string }
@@ -77,7 +101,7 @@ type ValueRow = { baseline_id: string; source: string; metric: string; value: st
 function toSnapshots(rows: ValueRow[]): BaselineSnapshot[] {
   const by = new Map<BaselineSource, BaselineSnapshot>()
   for (const r of rows) {
-    if (!isSource(r.source)) continue // 'site' later
+    if (!isSource(r.source)) continue
     const s = by.get(r.source) ?? { source: r.source, from: r.date_from, to: r.date_to, values: {}, texts: {} }
     if (r.value === null && r.value_text !== null) s.texts[r.metric] = r.value_text
     else s.values[r.metric] = r.value === null ? null : Number(r.value)
@@ -105,7 +129,7 @@ function requiredSources(hasGrid: boolean, saved: BaselineSource[]): BaselineSou
 export async function baselineState(siteId: string): Promise<BaselineState> {
   const c = await client(siteId)
   const [{ live, hasGrid }, list, linkR] = await Promise.all([
-    liveSnapshots(siteId, c.id),
+    liveSnapshots(siteId, c.id, c.site_url),
     db().from('seo_baselines').select('id, label, note, is_current, saved_at').eq('client_id', c.id).order('saved_at', { ascending: false }).limit(50),
     db().from('seo_google_links').select('ga4_property, last_sync_at').eq('client_id', c.id).maybeSingle(),
   ])
@@ -150,7 +174,7 @@ export async function saveBaseline(siteId: string, raw: unknown): Promise<Baseli
   const b = (raw ?? {}) as { mode?: unknown; label?: unknown; note?: unknown; sources?: unknown }
   if (b.mode !== 'new' && b.mode !== 'fill') throw new BaselineInputError('Pick “Save baseline” or “Fill missing”.')
   const only = Array.isArray(b.sources) ? b.sources.filter(isSource) : null
-  const { live } = await liveSnapshots(siteId, c.id)
+  const { live } = await liveSnapshots(siteId, c.id, c.site_url)
   const snaps = only ? live.filter((s) => only.includes(s.source)) : live
   if (!snaps.length) throw new BaselineInputError(only ? 'No numbers for that source yet.' : 'No numbers to save yet: connect Google, import the Semrush CSV or type in GBP first.')
   if (b.mode === 'fill') {

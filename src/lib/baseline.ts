@@ -10,6 +10,7 @@ export const SOURCE_NAME: Record<BaselineSource, string> = {
   semrush: 'Semrush Position Tracking',
   gbp: 'Google Business Profile',
   whitespark: 'Whitespark map grid',
+  site: 'Site check snapshot',
 }
 
 /** The four numbers each source card shows, in order. */
@@ -43,6 +44,12 @@ export const SOURCE_METRICS: Record<BaselineSource, MetricDef[]> = {
     { key: 'top3', label: 'Points in top 3', kind: 'count' },
     { key: 'found', label: 'Points found', kind: 'count' },
     { key: 'points', label: 'Points', kind: 'count' },
+  ],
+  site: [
+    { key: 'health', label: 'SEO score', kind: 'count' },
+    { key: 'pages', label: 'Pages', kind: 'count' },
+    { key: 'problems', label: 'Problems', kind: 'count', lowerIsBetter: true },
+    { key: 'no_meta', label: 'Missing meta', kind: 'count', lowerIsBetter: true },
   ],
 }
 
