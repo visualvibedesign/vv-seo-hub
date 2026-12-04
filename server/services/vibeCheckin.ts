@@ -30,6 +30,8 @@ const text = (v: unknown, max: number): string | null => {
 
 const int = (v: unknown, max = INT_MAX): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null)
 const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null)
+/** A percent as the plugin sends it (1 decimal), 0 to `max`; anything else null. */
+const pct = (v: unknown, max = 10_000): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 10) / 10 : null)
 const version = (v: unknown): string | null => (typeof v === 'string' && /^[0-9A-Za-z.+-]{1,20}$/.test(v) ? v : null)
 
 /** Unix seconds → ISO, only for a sensible date (2000 up to tomorrow). */
@@ -78,6 +80,9 @@ export type CheckinPage = {
   indexed: boolean | null
   last_edited: string | null
   address_hidden: boolean
+  /** Page views, last 30 days and the 30 before (Vibe SEO 1.4.0+, same days as `days30`). null = not sent (counter off), never 0. */
+  views30: number | null
+  views30_before: number | null
 }
 
 function page(v: unknown, host: string | null): CheckinPage | null {
@@ -90,6 +95,7 @@ function page(v: unknown, host: string | null): CheckinPage | null {
   const raw = { title: plain(v.title, 300), seo_title: plain(v.seo_title, 300), meta: plain(v.meta, 600), keyphrase: plain(v.keyphrase, 200) }
   // Left out, and stored as empty text so a screen can say "hidden" (null = the site has none).
   const hide = (t: string | null) => (t && addressIn(t) ? HIDDEN : t)
+  const views = 'views30' in v ? pair(v.views30) : null
   return {
     wp_id: wp,
     url,
@@ -107,6 +113,8 @@ function page(v: unknown, host: string | null): CheckinPage | null {
     indexed: bool(v.indexed),
     last_edited: when(v.modified),
     address_hidden: Object.values(raw).some((t) => t !== null && addressIn(t)),
+    views30: views?.[0] ?? null,
+    views30_before: views?.[1] ?? null,
   }
 }
 
@@ -147,7 +155,67 @@ function last30(v: unknown) {
   const t = traffic(v)
   if (!t.from || !t.to || !(t.visitors || t.views)) return null
   const days = (Date.parse(t.to) - Date.parse(t.from)) / 86_400_000
-  return days >= 29 && days <= 31 ? t : null
+  return days >= 29 && days <= 31 ? { ...t, ai: ai(v.ai) } : null
+}
+
+/** The assistants Vibe Admin's counter names. Anything else is dropped. */
+const AI_NAMES = ['ChatGPT', 'Perplexity', 'Claude', 'Gemini'] as const
+
+/** `days30.ai`: { name: [this 30 days, the 30 before] }. {} = sent, no AI visits; null = not sent (older plugin). */
+function ai(v: unknown) {
+  if (!isObj(v)) return null
+  return Object.fromEntries(AI_NAMES.flatMap((n) => (n in v && pair(v[n]) ? [[n, pair(v[n])]] : [])))
+}
+
+const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
+
+/**
+ * `weekly.cro` (Vibe SEO 1.2.0+): which pages bring leads, last 30 days. Leads = Fluent Forms entries only (null =
+ * Fluent Forms isn't active, never 0). Clarity's own error text is never kept: only that there is one.
+ */
+function cro(v: unknown) {
+  if (!isObj(v)) return null
+  return {
+    days: int(v.days, 366),
+    clarity: bool(v.clarity),
+    clarity_problem: typeof v.cl_error === 'string' && v.cl_error.trim() !== '',
+    cl_days: int(v.cl_days, 366),
+    sessions: int(v.sessions),
+    leads: int(v.leads),
+    unknown: int(v.unknown),
+    conv: pct(v.conv),
+    scroll: pct(v.scroll, 100),
+    pages: list(v.pages)
+      .slice(0, 12)
+      .filter(isObj)
+      .map((p) => ({
+        path: path(p.path),
+        title: text(p.title, 120),
+        sess: int(p.sess),
+        views: int(p.views),
+        traf: int(p.traf),
+        scroll: pct(p.scroll, 100),
+        time: int(p.time, 86_400),
+        rage: pct(p.rage, 100),
+        dead: pct(p.dead, 100),
+        quick: pct(p.quick, 100),
+        errors: pct(p.errors, 100),
+        leads: int(p.leads),
+        conv: pct(p.conv),
+      }))
+      .filter((p) => p.path || p.title),
+    tips: list(v.tips)
+      .slice(0, 6)
+      .map(list)
+      .map((t) => ({
+        level: TIP_LEVELS.find((l) => l === t[0]) ?? 'info',
+        title: text(t[1], 160),
+        text: text(t[2], 400),
+        path: path(t[3]),
+        weight: int(t[4], 1000),
+      }))
+      .filter((t) => t.title),
+  }
 }
 
 function weekly(v: unknown) {
@@ -160,6 +228,7 @@ function weekly(v: unknown) {
     redirects: int(v.redirects),
     care,
     month: last30(v.days30), // stored as `month` (no migration); never `v.month` = last calendar month
+    cro: cro(v.cro),
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }
