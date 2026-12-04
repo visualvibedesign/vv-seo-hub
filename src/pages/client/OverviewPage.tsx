@@ -12,7 +12,6 @@ import { GbpCard, MapGridCard } from '../../components/overview/LocalCards'
 import SourcesButton from '../../components/overview/SourcesButton'
 import GoogleNumbers from '../../components/overview/GoogleNumbers'
 import WebsiteVisits from '../../components/overview/WebsiteVisits'
-import VibeSeo from '../../components/overview/VibeSeo'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
 import { stepLabel, stepDay } from '../../lib/guide'
 import { NOTE_KIND_LABEL } from '../../lib/notes'
@@ -90,7 +89,6 @@ export default function OverviewPage() {
             <NotesPreview client={c} />
           </>
         )}
-        {tab === 'vibe' && <VibeSeo siteId={c.siteId} />}
       </div>
     </>
   )
@@ -102,7 +100,6 @@ const TABS = [
   { key: 'traffic', label: 'Traffic' },
   { key: 'local', label: 'Local' },
   { key: 'progress', label: 'Progress' },
-  { key: 'vibe', label: 'Vibe SEO' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
 const TAB_KEY = 'seo-hub:overview-tab'

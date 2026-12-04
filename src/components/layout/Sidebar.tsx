@@ -39,6 +39,7 @@ const ICON: Record<string, NavIconName> = {
   automation: 'automations',
   settings: 'settings',
   overview: 'overview',
+  'vibe-seo': 'ideas',
   baseline: 'reports',
   results: 'review',
   'site-check': 'seo',

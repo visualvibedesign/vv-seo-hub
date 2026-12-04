@@ -11,7 +11,7 @@ import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
 import { Panel } from './OverviewParts'
 
-// Client Overview › Vibe SEO tab: Claude reads everything this client has in SEO Hub and writes a summary (what's in
+// Vibe SEO page (sidebar, /vibe-seo): Claude reads everything this client has in SEO Hub and writes a summary (what's in
 // the data, where Sam's steps stand, next moves with a link to the page). Read-only on client data: running it only
 // saves the summary (the last one is replaced). Cost shown before every run; every call is logged.
 
@@ -40,12 +40,7 @@ export default function VibeSeo({ siteId }: { siteId: string }) {
   return (
     <>
       <Panel
-        title={
-          <>
-            Vibe <em className="font-display italic text-vv-purple">SEO</em>
-          </>
-        }
-        sub="Claude’s read of everything in this client: keywords, pages, GBP, links, numbers and Sam’s steps."
+        title="Summary"
         right={
           s?.summary && (
             <div className="flex flex-wrap items-center gap-3">

@@ -93,7 +93,11 @@ export const clientPath = (siteId: string, path = '') => `/clients/${siteId}${pa
 export const strategyPath = (siteId: string, path = '') => clientPath(siteId, path ? `strategy/${path.replace(/^\/+/, '')}` : 'strategy')
 
 /** Overview area: results + quick access. Overview on top, then foldable groups like Strategy Builder's (Angel, Dec 4). */
-export const OVERVIEW_TOP: ClientSection[] = [{ key: 'overview', label: 'Overview', path: '', live: true, tag: '', area: 'overview' }]
+export const OVERVIEW_TOP: ClientSection[] = [
+  { key: 'overview', label: 'Overview', path: '', live: true, tag: '', area: 'overview' },
+  // Claude's summary of the whole client (was an Overview tab; Angel, Dec 4: own page in the sidebar)
+  { key: 'vibe-seo', label: 'Vibe SEO', path: 'vibe-seo', live: true, tag: '', area: 'overview' },
+]
 
 export const OVERVIEW_GROUPS: ClientGroup[] = [
   {
