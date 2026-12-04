@@ -135,11 +135,22 @@ export default function WebsiteVisits({ siteId, siteUrl }: { siteId: string; sit
       {d && v && <Body v={v} span={span} siteUrl={siteUrl} />}
       {d && !v && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-vv-body">
-          <span>
-            {d.lastCheckinAt
-              ? 'The site checks in but doesn’t send visits yet. On the site, turn on “SEO client” in Vibe SEO and keep Vibe Admin’s visit counter on.'
-              : 'Connect the site to see its visits here.'}
-          </span>
+          {d.lastCheckinAt ? (
+            <div className="min-w-0 flex-1">
+              <p className="m-0">The site checks in but doesn’t send visits yet. On the site:</p>
+              <ol className="m-0 mt-1.5 flex list-decimal flex-col gap-1 pl-5">
+                <li>Update Vibe SEO to 1.4.0 or newer.</li>
+                <li>
+                  Turn on “SEO client”: go to <strong>SEO → Overview</strong> and tick <strong>“Include in the weekly SEO report”</strong>. Or in the setup wizard
+                  (<strong>Settings → Vibe Admin → Agency → Run the SEO setup</strong>), tick <strong>“This is an SEO client”</strong>. Visits are only sent when this is on.
+                </li>
+                <li>Keep Vibe Admin’s visit counter on.</li>
+                <li>Click <strong>“Check in now”</strong> in <strong>Settings → Vibe SEO</strong> (or wait for the daily check-in), then reload this page.</li>
+              </ol>
+            </div>
+          ) : (
+            <span>Connect the site to see its visits here.</span>
+          )}
           {siteLink}
         </div>
       )}
