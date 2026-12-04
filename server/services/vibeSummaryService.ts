@@ -169,7 +169,8 @@ Rules:
 - inData: one line per area (setup, keywords, matrix, clusters, pages, GBP, links, Google numbers, rankings, baseline, reports, site). status good = solid, partial = started with gaps, missing = nothing yet. text = what's there and what's missing, under 200 characters.
 - strategy: one line per step of Sam's process, from the steps data: done, in_progress or not_started, plus what's stuck or next, under 200 characters.
 - suggestions: 3–6 next moves, most important first. title = the action (short). why = the reason from the data, under 220 characters. page = where to do it, from this list only: ${VIBE_PAGE_KEYS.map((k) => `${k} (${VIBE_PAGES[k].label})`).join(', ')}.
-- Plain words, short. No em or en dashes, no emoji, no hype.`
+- Plain words, short. No em or en dashes, no emoji, no hype.
+- Never show raw field values or codes like to_check, not_started or in_progress: say "to check", "not started". Write dates like "Nov 14" (add the year only if it isn't this year).`
 
 const Out = z.object({
   headline: z.string(),
