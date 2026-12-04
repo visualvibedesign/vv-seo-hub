@@ -9,6 +9,14 @@ import Logo from '../ui/Logo'
 import NavIcon, { type NavIconName } from '../ui/NavIcon'
 import ThemeToggle from '../ui/ThemeToggle'
 
+// Strategy groups / items hidden from the sidebar for now (pages + routes still work). GBP check + GBP care groups and
+// the Strategy home + Sitemap + hotspots items (Site plan stays): Angel, Dec 4.
+const SIDEBAR_HIDDEN = new Set(['day4', 'day7'])
+const SIDEBAR_HIDDEN_ITEMS = new Set(['strategy', 'pages'])
+// Shown as "Under dev" and not clickable on the live site; clickable on localhost (Angel, Dec 4). Page briefs, Links, Vibe SEO.
+const UNDER_DEV = 'Under dev'
+const SIDEBAR_UNDER_DEV = new Set(['briefs', 'links', 'vibe-seo'])
+
 // Left navigation (design: docs/design/Sidebar.png, Client.png). Same colors, Switch app and phone Menu as HQ.
 // Modes:
 //   - Hub (no client open): Overview · Clients · Settings (Templates + Add client removed, Angel Dec 4). Clients are NEVER listed
@@ -197,6 +205,24 @@ const rowClass = (mini: boolean, active: boolean, dim = false) =>
   } ${active ? 'bg-vv-lavender font-bold' : 'bg-transparent font-medium hover:bg-vv-lavender-50'} ${dim && !active ? 'text-vv-muted' : ''}`
 
 function Item({ to, label, iconKey, mini, end, tag, onGo }: { to: string; label: string; iconKey: string; mini: boolean; end?: boolean; tag?: string; onGo: () => void }) {
+  // Under dev on the live site: greyed, "Under dev" tag, not a link (localhost keeps it clickable).
+  if (tag === UNDER_DEV && !import.meta.env.DEV) {
+    return (
+      <span aria-disabled="true" title={`${label}: under development`} className={`${rowClass(mini, false, true)} cursor-not-allowed hover:!bg-transparent`}>
+        {mini ? (
+          <span className="inline-flex h-[26px] w-[26px] items-center justify-center text-vv-muted">
+            <NavIcon name={ICON[iconKey] ?? 'overview'} />
+            <span className="sr-only">{label} (under development)</span>
+          </span>
+        ) : (
+          <>
+            <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{label}</span>
+            <Tag text={tag} />
+          </>
+        )}
+      </span>
+    )
+  }
   return (
     <NavLink to={to} end={end} onClick={onGo} title={mini ? (tag ? `${label} (${tag})` : label) : undefined} className={({ isActive }) => rowClass(mini, isActive, tag === 'Later')}>
       {mini ? (
@@ -218,8 +244,8 @@ function Tag({ text }: { text: string }) {
   return <span className="flex-none whitespace-nowrap rounded-full bg-vv-surface px-2 py-0.5 text-[11px] font-semibold text-vv-body">{text}</span>
 }
 
-/** Only "Later" shows in the sidebar; the phase of a not-built section shows on its page. */
-const sidebarTag = (s: ClientSection) => (s.tag === 'Later' ? s.tag : undefined)
+/** Only "Later" and "Under dev" show in the sidebar; the phase of a not-built section shows on its page. */
+const sidebarTag = (s: ClientSection) => (SIDEBAR_UNDER_DEV.has(s.key) ? UNDER_DEV : s.tag === 'Later' ? s.tag : undefined)
 
 /** No client open. */
 function HubNav({ mini, onGo }: { mini: boolean; onGo: () => void }) {
@@ -270,7 +296,8 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
             <span className={mini ? 'sr-only' : ''}>Client overview</span>
           </Link>
         )}
-        {mini ? (
+        {/* Strategy Builder: no client switcher, only "← Client overview" (Angel, Dec 4). */}
+        {inStrategy ? null : mini ? (
           <Link to={base} onClick={onGo} title={current?.name ?? 'Client'} className="mx-auto no-underline">
             <Avatar name={current?.name ?? '?'} />
           </Link>
@@ -283,7 +310,7 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
         <>
           {!mini && <span className="-mb-4 px-4 text-xs font-bold uppercase tracking-[0.18em] text-vv-purple-deep">Strategy Builder</span>}
           <div className="flex flex-col gap-1">
-            {STRATEGY_TOP.map((s) => (
+            {STRATEGY_TOP.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)).map((s) => (
               <Item
                 key={s.key}
                 to={clientPath(siteId, s.path)}
@@ -296,7 +323,10 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
               />
             ))}
           </div>
-          {STRATEGY_GROUPS.map((g) => (
+          {STRATEGY_GROUPS.filter((g) => !SIDEBAR_HIDDEN.has(g.key))
+            .map((g) => ({ ...g, items: g.items.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)) }))
+            .filter((g) => g.items.length > 0)
+            .map((g) => (
             <Group key={g.key} group={g} siteId={siteId} mini={mini} open={mini || g.step === strategyNow || !folded.includes(g.key)} onToggle={() => toggleGroup(g.key)} onGo={onGo} />
           ))}
           {/* Notes & links hidden for now (page + route still work at /notes). */}

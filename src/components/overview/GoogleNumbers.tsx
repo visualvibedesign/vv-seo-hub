@@ -6,6 +6,7 @@ import { TONE, type Tone } from '../../lib/tones'
 import { BTN_GHOST, PILL } from '../../lib/ui'
 import type { MetricRange, MetricsOverview } from '../../types/seo'
 import { Bone, Spinner } from '../ui/Loading'
+import { Ga4PropertyFix } from './ConnectGoogle'
 import Select from '../ui/Select'
 import { Dash, LilacTable, Panel } from './OverviewParts'
 
@@ -398,6 +399,8 @@ export default function GoogleNumbers({ siteId, part }: { siteId: string; part: 
                   ? `GA4 is connected but has no organic search data for this period — last data: ${ga4Day}. Check the GA4 tag on the site.`
                   : 'GA4 is connected but has no organic search data yet. Check the GA4 tag on the site.'}
             </p>
+            {!ga4Failed && <p className="m-0 text-[13px] text-vv-body">If the site moved to a new GA4 property, change it here.</p>}
+            <Ga4PropertyFix siteId={siteId} onSaved={() => sync.mutate()} />
           </Panel>
         )}
       {!isSearch && a && (

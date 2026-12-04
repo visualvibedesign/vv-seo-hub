@@ -26,15 +26,45 @@ function useRefresh(siteId: string) {
 
 export default function StagingSite({ client: c }: { client: ClientDetail }) {
   const [removing, setRemoving] = useState(false)
+  // Folded by default (Angel, Dec 4): the header still says whether there's a staging site.
+  const [open, setOpen] = useState(false)
   return (
     <section className={CARD} aria-labelledby="f-staging">
-      <div className="flex flex-col gap-1">
-        <h2 id="f-staging" className={CARD_TITLE}>
-          Staging site <span className="font-body text-[14px] font-normal text-vv-muted">optional</span>
-        </h2>
-        <p className="m-0 text-sm text-vv-muted">Where the new site is built. It gets its own key and check-ins, and never counts in scores, reports or Needs you. Google numbers are always the live site’s.</p>
+      {/* The whole header row folds / unfolds (mouse); the arrow is the real button (keyboard, screen readers). */}
+      <div className="-m-2 flex cursor-pointer items-start justify-between gap-3 rounded-2xl p-2 hover:bg-vv-lavender-50" onClick={() => setOpen((o) => !o)}>
+        <span className="flex min-w-0 flex-col gap-1">
+          <h2 id="f-staging" className={CARD_TITLE}>
+            Staging site <span className="font-body text-[14px] font-normal text-vv-muted">optional</span>
+          </h2>
+          {c.staging ? (
+            <span className="flex flex-wrap items-center gap-2 text-sm">
+              <StagingPill />
+              <span className="font-semibold text-vv-body [overflow-wrap:anywhere]">{siteLabel(c.staging.siteUrl)}</span>
+            </span>
+          ) : (
+            <span className="text-sm text-vv-muted">None added</span>
+          )}
+        </span>
+        <button
+          type="button"
+          aria-label={open ? 'Fold the staging site' : 'Open the staging site'}
+          aria-expanded={open}
+          aria-controls="f-staging-body"
+          className={`mt-1 inline-flex h-9 w-9 flex-none items-center justify-center rounded-full border-0 bg-transparent text-vv-purple-deep transition-transform ${open ? 'rotate-180' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            setOpen((o) => !o)
+          }}
+        >
+          <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </button>
       </div>
-      {c.staging ? (
+      {open && (
+        <div id="f-staging-body" className="flex flex-col gap-4">
+          <p className="m-0 text-sm text-vv-muted">Where the new site is built. It gets its own key and check-ins, and never counts in scores, reports or Needs you. Google numbers are always the live site’s.</p>
+          {c.staging ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-vv-lavender-50 p-3.5">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="flex flex-wrap items-center gap-2">
@@ -58,6 +88,8 @@ export default function StagingSite({ client: c }: { client: ClientDetail }) {
         </div>
       ) : (
         <AddStaging client={c} />
+          )}
+        </div>
       )}
       {removing && c.staging && <RemoveStaging client={c} address={c.staging.siteId} onClose={() => setRemoving(false)} />}
     </section>

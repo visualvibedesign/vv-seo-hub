@@ -86,7 +86,7 @@ function BrandScriptCard({ siteId, b, clientName }: { siteId: string; b: BrandSc
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>Claude’s draft · Ready to review</span>
             <span className="flex flex-wrap gap-2">
-              <button type="button" className={`${BTN_LIME} min-h-9 px-4 text-[13px]`} onClick={useAll}>
+              <button type="button" className={`${BTN_LIME} !min-h-9 !px-4 !text-[13px]`} onClick={useAll}>
                 Use all
               </button>
               <button type="button" className={`${BTN_LINK} px-2`} onClick={() => skip.mutate()} disabled={skip.isPending}>
@@ -95,8 +95,16 @@ function BrandScriptCard({ siteId, b, clientName }: { siteId: string; b: BrandSc
               </button>
             </span>
           </div>
-          <span className="text-vv-body">Each answer shows Claude’s version below it: “Use” copies it into the field. Nothing is saved until you click Save BrandScript (saving approves the draft). [Brackets] are questions for the owner.</span>
-          {draft.notes && <span className="text-vv-orange-ink">Claude’s notes: {draft.notes}</span>}
+          {/* Folded by default (Angel, Dec 4): the how-to + Claude's notes are long. */}
+          <details className="group">
+            <summary className="cursor-pointer select-none font-semibold text-vv-purple-deep marker:text-vv-purple">
+              How it works{draft.notes ? ' + Claude’s notes (questions for the owner)' : ''}
+            </summary>
+            <div className="flex flex-col gap-2 pt-2">
+              <span className="text-vv-body">Each answer shows Claude’s version below it: “Use” copies it into the field. Nothing is saved until you click Save BrandScript (saving approves the draft). [Brackets] are questions for the owner.</span>
+              {draft.notes && <span className="whitespace-pre-line text-vv-orange-ink">Claude’s notes: {draft.notes}</span>}
+            </div>
+          </details>
           {skip.error && <span className="font-semibold text-vv-red">{errText(skip.error, 'Couldn’t skip it.')}</span>}
         </div>
       )}

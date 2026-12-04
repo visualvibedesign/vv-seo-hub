@@ -5,6 +5,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import { Dash, PageHead, Panel, Tile } from '../../components/overview/OverviewParts'
 import { LiveText } from '../../components/pages/LiveVsPlan'
 import { Bone } from '../../components/ui/Loading'
+import Icon from '../../components/ui/Icon'
 import Select from '../../components/ui/Select'
 import { usePages } from '../../hooks/usePages'
 import { useSiteData } from '../../hooks/useSiteData'
@@ -239,61 +240,83 @@ function PagesTable({ rows }: { rows: Row[] }) {
 /** Site-wide numbers as the site reports them. */
 function FromPlugin({ d }: { d: SiteData }) {
   const byId = new Map(d.pages.map((p) => [p.id, p]))
-  const val = (n: number | null | undefined) => (n === null || n === undefined ? <Dash /> : n.toLocaleString('en-US'))
-  const list = (rows: [string, React.ReactNode][]) => (
-    <dl className="m-0 flex flex-col gap-1 text-[13px]">
-      {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-3">
-          <dt className="text-vv-body">{k}</dt>
-          <dd className="m-0 font-semibold tabular-nums">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-  const head = 'text-[11px] font-bold uppercase tracking-[0.05em] text-vv-purple-ink'
+  const s = d.summary
+  const pages = s?.pages
   return (
     <Panel title="From the plugin" sub={`SEO plugin: ${d.seoPlugin ?? '—'}`}>
-      <div className="flex flex-col gap-1.5">
-        <span className={head}>Whole site</span>
-        {list([
-          ['Pages', val(d.summary?.pages)],
-          ['Missing meta', val(d.summary?.noMeta)],
-          ['Missing keyphrase', val(d.summary?.noKeyphrase)],
-          ['Images without alt', val(d.summary?.noAlt)],
-          ['Orphan pages', val(d.summary?.orphans)],
-        ])}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className={HEAD}>Whole site</span>
+          <span className="text-[13px] text-vv-body">
+            <strong className="font-display text-[22px] font-semibold text-vv-ink tabular-nums">{pages == null ? '—' : pages.toLocaleString('en-US')}</strong> pages
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <CountTile label="Missing meta" n={s?.noMeta} />
+          <CountTile label="Missing keyphrase" n={s?.noKeyphrase} />
+          <CountTile label="Images without alt" n={s?.noAlt} />
+          <CountTile label="Orphan pages" n={s?.orphans} />
+        </div>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <span className={head}>Duplicate keyphrases</span>
+
+      <div className="flex flex-col gap-2.5 border-0 border-t border-solid border-vv-line pt-3.5">
+        <span className={HEAD}>Duplicate keyphrases</span>
         {d.dups === null ? (
           <Dash />
         ) : d.dups.length === 0 ? (
-          <span className="text-[13px] text-vv-body">None.</span>
+          <span className="flex items-center gap-2 text-[13px] font-semibold text-vv-green-ink">
+            <Icon name="check" className="h-4 w-4" />
+            No duplicates
+          </span>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13px]">
             {d.dups.map((x) => (
-              <li key={x.keyphrase} className="[overflow-wrap:anywhere]">
-                <strong>{x.keyphrase}</strong>
-                <span className="block text-vv-body">{x.ids.map((id) => (byId.has(id) ? pathOfUrl(byId.get(id)!.url) : `page ${id}`)).join(' · ')}</span>
+              <li key={x.keyphrase} className="rounded-[12px] bg-vv-pink-100 px-3 py-2 [overflow-wrap:anywhere]">
+                <strong className="text-vv-pink-ink">{x.keyphrase}</strong>
+                <span className="block text-[12px] text-vv-body">{x.ids.map((id) => (byId.has(id) ? pathOfUrl(byId.get(id)!.url) : `page ${id}`)).join(' · ')}</span>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="flex flex-col gap-1.5">
-        <span className={head}>Last QA scan</span>
+
+      <div className="flex flex-col gap-2.5 border-0 border-t border-solid border-vv-line pt-3.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className={HEAD}>Last QA scan</span>
+          {d.qa && (
+            <span className="text-right text-[12px] text-vv-body">
+              {d.qa.scanned_at ? agencyDateTime(d.qa.scanned_at) : '—'}
+              {d.qa.pages != null && ` · ${d.qa.pages.toLocaleString('en-US')} pages`}
+            </span>
+          )}
+        </div>
         {d.qa === null ? (
           <Dash />
         ) : (
-          list([
-            ['Scanned', d.qa.scanned_at ? agencyDateTime(d.qa.scanned_at) : <Dash />],
-            ['Pages', val(d.qa.pages)],
-            ['Problems', val(d.qa.open)],
-            ['To check', val(d.qa.to_check)],
-            ['Checked off', val(d.qa.checked_off)],
-          ])
+          <div className="grid grid-cols-3 gap-2">
+            <CountTile label="Problems" n={d.qa.open} bad />
+            <CountTile label="To check" n={d.qa.to_check} />
+            <CountTile label="Checked off" n={d.qa.checked_off} plain />
+          </div>
         )}
       </div>
     </Panel>
+  )
+}
+
+const HEAD = 'text-[11px] font-bold uppercase tracking-[0.05em] text-vv-purple-ink'
+
+/** One count. 0 = green (all good), above 0 = orange (or pink if `bad`), unknown = lavender with a dash. `plain` never colours. */
+function CountTile({ label, n, bad = false, plain = false }: { label: string; n: number | null | undefined; bad?: boolean; plain?: boolean }) {
+  const known = n !== null && n !== undefined
+  const tone = !known || plain ? 'bg-vv-lavender-50 text-vv-ink' : n === 0 ? 'bg-vv-green-100 text-vv-green-ink' : bad ? 'bg-vv-pink-100 text-vv-pink-ink' : 'bg-vv-orange-100 text-vv-orange-ink'
+  return (
+    <div className={`flex flex-col gap-0.5 rounded-[14px] px-3 py-2.5 ${tone}`}>
+      <span className="flex items-center gap-1.5 font-display text-[22px] font-semibold leading-none tabular-nums">
+        {known ? n.toLocaleString('en-US') : '—'}
+        {known && n === 0 && !plain && <Icon name="check" className="h-3.5 w-3.5" />}
+      </span>
+      <span className="text-[12px] leading-tight text-vv-body">{label}</span>
+    </div>
   )
 }

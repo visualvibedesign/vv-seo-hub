@@ -285,7 +285,7 @@ function SourceStep({ source, setSource, onFile, reading }: { source: ImportSour
         <summary className="cursor-pointer font-semibold text-vv-purple-deep">Other sources</summary>
         <label className="mt-2 flex items-center gap-2">
           <input type="radio" name="src-other" className="h-4 w-4 accent-vv-purple" checked={source === 'sheet'} onChange={() => setSource('sheet')} />
-          Master Keyword Database from a Google Sheet (CSV) · <span className={PILL_WAITING}>Testing only</span>
+          Master Keyword Database from a Google Sheet (CSV)
         </label>
       </details>
 
@@ -425,7 +425,7 @@ function MatchStep(props: {
       )}
       {source === 'sheet' && (
         <p className="m-0 rounded-2xl bg-vv-orange-100 px-4 py-3 text-[13px] leading-normal text-vv-orange-ink">
-          Testing only. The Sheet fills a KP range only where it’s empty (marked “from Sheet”); typed ranges are never changed. Roles and services fill
+          The Sheet fills a KP range only where it’s empty (marked “from Sheet”); typed ranges are never changed. Roles and services fill
           empty ones only.
         </p>
       )}

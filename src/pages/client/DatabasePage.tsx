@@ -4,11 +4,11 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
+import Select from '../../components/ui/Select'
 import { useKeywords, useUpdateKeywords } from '../../hooks/useKeywords'
 import { ApiError } from '../../lib/api'
 import { SOURCE_LABEL } from '../../lib/importRules'
 import { intentParts, KP_PICKS, num, ROLE_LABEL, ROLE_PILL, ROLES, STATUS_LABEL } from '../../lib/keywordUi'
-import { downloadTracked } from '../../lib/exportTracked'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE } from '../../lib/ui'
 import type { ClientDetail, ImportSource, KeywordChanges, KeywordItem, KeywordRole, KeywordStatus } from '../../types/seo'
 
@@ -20,7 +20,10 @@ const PAGE_SIZE = 100
 const SMALL_FIELD = 'box-border min-h-9 rounded-xl border-[1.5px] border-solid border-vv-field-line bg-vv-field px-2 py-1 font-body text-[13px] text-vv-ink'
 const NO_DATA = <span className="text-vv-muted" title="No data">—</span>
 /** Toolbar select / search (one row). */
-const FILTER = 'box-border min-h-10 rounded-full border-[1.5px] border-solid border-vv-field-line bg-vv-field px-3.5 font-body text-[14px] text-vv-ink phone:min-w-0 phone:flex-[1_1_40%] phone:px-3 phone:text-[13px]'
+// Filter dropdowns: the house-style Select (same look as the Overview's range dropdown), not the browser's grey list.
+const DD = 'min-h-10 w-full rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink'
+const DD_WRAP = 'flex-none phone:w-auto phone:min-w-0 phone:flex-[1_1_40%]'
+const FILTER ='box-border min-h-10 rounded-full border-[1.5px] border-solid border-vv-field-line bg-vv-field px-3.5 font-body text-[14px] text-vv-ink phone:min-w-0 phone:flex-[1_1_40%] phone:px-3 phone:text-[13px]'
 /** Row select that reads like plain text until hovered. */
 const INLINE_SELECT = 'box-border min-h-8 cursor-pointer rounded-lg border border-solid border-transparent bg-transparent px-1.5 py-1 font-body text-[14px] text-vv-ink hover:border-vv-field-line focus:border-vv-field-line'
 
@@ -33,10 +36,9 @@ interface Filters {
   intent: string
   source: '' | ImportSource
   missing: Missing
-  track: '' | 'yes' | 'no'
   status: 'active' | KeywordStatus | 'all'
 }
-const NO_FILTERS: Filters = { q: '', role: '', service: '', intent: '', source: '', missing: '', track: '', status: 'active' }
+const NO_FILTERS: Filters = { q: '', role: '', service: '', intent: '', source: '', missing: '', status: 'active' }
 
 function services(c: ClientDetail) {
   return c.categories.flatMap((cat) => cat.services.map((s) => ({ id: s.id, label: s.name, group: `${cat.code} · ${cat.name}` })))
@@ -71,7 +73,6 @@ export default function DatabasePage() {
       if (f.missing === 'kp' && k.kpVolume) return false
       if (f.missing === 'semrush' && k.semrushVolume !== null) return false
       if (f.missing === 'kd' && k.kd !== null) return false
-      if (f.track && k.track !== (f.track === 'yes')) return false
       if (f.status === 'active' && k.status === 'rejected') return false
       if (f.status !== 'active' && f.status !== 'all' && k.status !== f.status) return false
       return true
@@ -92,6 +93,9 @@ export default function DatabasePage() {
   const cur = Math.min(page, pages - 1)
   const shown = rows.slice(cur * PAGE_SIZE, (cur + 1) * PAGE_SIZE)
   const filtered = JSON.stringify(f) !== JSON.stringify(NO_FILTERS)
+  // Filters behind "More filters": how many are in use (count on the button, so a folded row still shows it).
+  const moreCount = [f.service, f.intent, f.source, f.missing].filter(Boolean).length
+  const [moreOpen, setMoreOpen] = useState(false)
   // Any filter or sort change goes back to page 1.
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => {
     setF((o) => ({ ...o, [k]: v }))
@@ -117,7 +121,6 @@ export default function DatabasePage() {
   }
   const bulk = (changes: KeywordChanges) => void run([...selected], changes)
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const pageAllSelected = shown.length > 0 && shown.every((k) => selected.has(k.id))
   const sortBy = (key: SortKey) => { setPage(0); setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'keyword' ? 1 : -1 })) }
 
   if (q.isPending)
@@ -160,38 +163,17 @@ export default function DatabasePage() {
   // Role pill counts follow the status filter (Rejected stays out of "Keep + Later").
   const inStatus = all.filter((k) => (f.status === 'all' ? true : f.status === 'active' ? k.status !== 'rejected' : k.status === f.status))
   const roleCount = (r: Filters['role']) => (r === '' ? inStatus.length : inStatus.filter((k) => (r === 'none' ? !k.role : k.role === r)).length)
-  const tracked = all.filter((k) => k.track && k.status !== 'rejected')
 
   return (
     <>
-      <DbHeader siteId={c.siteId} onExport={tracked.length ? () => downloadTracked(c, tracked) : undefined} />
+      <DbHeader siteId={c.siteId} />
 
     <section className={CARD} aria-labelledby="db-h">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="db-h" className={CARD_TITLE}>Database</h2>
-        <div role="radiogroup" aria-label="Role" className="flex flex-wrap gap-1.5">
-          {(['', ...ROLES, 'none'] as Filters['role'][]).map((r) => {
-            const on = f.role === r
-            return (
-              <button
-                key={r || 'all'}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => set('role', r)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border border-solid px-3.5 font-body text-[14px] font-semibold ${
-                  on ? 'border-vv-lavender bg-vv-lavender text-vv-ink' : 'border-vv-field-line bg-vv-surface text-vv-ink hover:bg-vv-lavender-50'
-                }`}
-              >
-                {r === '' ? 'All' : r === 'none' ? 'Needs role' : ROLE_LABEL[r]}
-                <span className={on ? 'text-vv-ink' : 'text-vv-muted'}>{roleCount(r).toLocaleString('en-US')}</span>
-              </button>
-            )
-          })}
-        </div>
       </div>
 
-      {/* Other filters: one compact row */}
+      {/* Filters: search + Role + Status always shown; the rest behind "More filters" (Angel, Dec 4: too crowded). */}
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-0 flex-[1_1_220px] phone:basis-full">
           <span className="sr-only">Search keywords</span>
@@ -201,39 +183,92 @@ export default function DatabasePage() {
           </svg>
           <input className={`${FILTER} w-full pl-9 phone:pl-9`} type="search" value={f.q} onChange={(e) => set('q', e.target.value)} placeholder="Search keywords" />
         </label>
-        <select aria-label="Service" className={FILTER} value={f.service} onChange={(e) => set('service', e.target.value)}>
-          <option value="">Any service</option>
-          <ServiceOptions svc={svc} />
-          <option value="none">No service</option>
-        </select>
-        <select aria-label="Intent" className={FILTER} value={f.intent} onChange={(e) => set('intent', e.target.value)}>
-          <option value="">Any intent</option>
-          {intents.map((i) => <option key={i} value={i}>{i}</option>)}
-        </select>
-        <select aria-label="Source" className={FILTER} value={f.source} onChange={(e) => set('source', e.target.value as Filters['source'])}>
-          <option value="">Any source</option>
-          {(['kp', 'semrush', 'sheet'] as ImportSource[]).map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}
-        </select>
-        <select aria-label="Missing data" className={FILTER} value={f.missing} onChange={(e) => set('missing', e.target.value as Missing)}>
-          <option value="">Missing data: any</option>
-          <option value="kp">No KP range</option>
-          <option value="semrush">No Semrush volume</option>
-          <option value="kd">No KD</option>
-        </select>
-        <select aria-label="Tracked" className={FILTER} value={f.track} onChange={(e) => set('track', e.target.value as Filters['track'])}>
-          <option value="">Tracked or not</option>
-          <option value="yes">Tracked</option>
-          <option value="no">Not tracked</option>
-        </select>
-        <select aria-label="Status" className={FILTER} value={f.status} onChange={(e) => set('status', e.target.value as Filters['status'])}>
-          <option value="active">Keep + Later</option>
-          <option value="keep">Keep</option>
-          <option value="later">Later</option>
-          <option value="rejected">Rejected</option>
-          <option value="all">All statuses</option>
-        </select>
+        <Select<Filters['role']>
+          label="Role"
+          value={f.role}
+          onChange={(v) => set('role', v)}
+          options={(['', ...ROLES, 'none'] as Filters['role'][]).map((r) => ({
+            value: r,
+            label: `${r === '' ? 'Any role' : r === 'none' ? 'Needs role' : ROLE_LABEL[r]} (${roleCount(r).toLocaleString('en-US')})`,
+          }))}
+          wrapClassName={`w-[176px] ${DD_WRAP}`}
+          className={DD}
+        />
+        <Select<Filters['status']>
+          label="Status"
+          value={f.status}
+          onChange={(v) => set('status', v)}
+          options={[
+            { value: 'active', label: 'Keep + Later' },
+            { value: 'keep', label: 'Keep' },
+            { value: 'later', label: 'Later' },
+            { value: 'rejected', label: 'Rejected' },
+            { value: 'all', label: 'All statuses' },
+          ]}
+          wrapClassName={`w-[150px] ${DD_WRAP}`}
+          className={DD}
+        />
+        <button
+          type="button"
+          className={`${FILTER} inline-flex cursor-pointer items-center gap-2 font-semibold ${moreOpen ? '!border-vv-purple !bg-vv-lavender-50 text-vv-purple-deep' : ''}`}
+          aria-expanded={moreOpen}
+          aria-controls="db-more-filters"
+          onClick={() => setMoreOpen((o) => !o)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 6h16M7 12h10M10 18h4" />
+          </svg>
+          More filters
+          {moreCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-vv-purple px-1.5 text-[12px] font-bold text-white">{moreCount}</span>}
+        </button>
         {filtered && <button type="button" className={`${BTN_LINK} px-1`} onClick={clearFilters}>Clear filters</button>}
       </div>
+
+      {moreOpen && (
+      <div id="db-more-filters" className="flex flex-wrap items-center gap-2 rounded-2xl bg-vv-lavender-50 p-2.5">
+        <Select
+          label="Service"
+          value={f.service}
+          onChange={(v) => set('service', v)}
+          options={[
+            { value: '', label: 'Any service' },
+            ...serviceOptions(svc),
+            { value: 'none', label: 'No service' },
+          ]}
+          wrapClassName={`w-[210px] ${DD_WRAP}`}
+          className={DD}
+        />
+        <Select
+          label="Intent"
+          value={f.intent}
+          onChange={(v) => set('intent', v)}
+          options={[{ value: '', label: 'Any intent' }, ...intents.map((i) => ({ value: i, label: i }))]}
+          wrapClassName={`w-[160px] ${DD_WRAP}`}
+          className={DD}
+        />
+        <Select<Filters['source']>
+          label="Source"
+          value={f.source}
+          onChange={(v) => set('source', v)}
+          options={[{ value: '', label: 'Any source' }, ...(['kp', 'semrush', 'sheet'] as ImportSource[]).map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]}
+          wrapClassName={`w-[170px] ${DD_WRAP}`}
+          className={DD}
+        />
+        <Select<Missing>
+          label="Missing data"
+          value={f.missing}
+          onChange={(v) => set('missing', v)}
+          options={[
+            { value: '', label: 'Missing data: any' },
+            { value: 'kp', label: 'No KP range' },
+            { value: 'semrush', label: 'No Semrush volume' },
+            { value: 'kd', label: 'No KD' },
+          ]}
+          wrapClassName={`w-[196px] ${DD_WRAP}`}
+          className={DD}
+        />
+      </div>
+      )}
 
       {message && (
         <p role="status" className={`m-0 rounded-2xl px-4 py-3 text-sm font-semibold ${message.ok ? 'bg-vv-green-100 text-vv-green-ink' : 'bg-vv-red-100 text-vv-red'}`}>
@@ -250,25 +285,37 @@ export default function DatabasePage() {
           <span className="flex-1" />
           {save.isPending && <Spinner />}
           <BulkKp onSet={(v) => bulk({ kpVolume: v })} disabled={save.isPending} />
-          <select aria-label="Set role" className={SMALL_FIELD} value="" disabled={save.isPending} onChange={(e) => bulk({ role: e.target.value === 'none' ? null : (e.target.value as KeywordRole) })}>
-            <option value="" disabled>Role…</option>
-            {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-            <option value="none">Needs role</option>
-          </select>
-          <select aria-label="Set service" className={SMALL_FIELD} value="" disabled={save.isPending} onChange={(e) => bulk({ serviceId: e.target.value === 'none' ? null : e.target.value })}>
-            <option value="" disabled>Service…</option>
-            <ServiceOptions svc={svc} />
-            <option value="none">No service</option>
-          </select>
-          <select aria-label="Set tracking" className={SMALL_FIELD} value="" disabled={save.isPending} onChange={(e) => bulk({ track: e.target.value === 'on' })}>
-            <option value="" disabled>Track…</option>
-            <option value="on">Track</option>
-            <option value="off">Don’t track</option>
-          </select>
-          <select aria-label="Set status" className={SMALL_FIELD} value="" disabled={save.isPending} onChange={(e) => bulk({ status: e.target.value as KeywordStatus })}>
-            <option value="" disabled>Status…</option>
-            {(Object.keys(STATUS_LABEL) as KeywordStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-          </select>
+          {/* Bulk actions: nothing is picked (placeholder shows); picking one applies it to the selected rows. */}
+          <Select
+            label="Set role"
+            value=""
+            placeholder="Role…"
+            disabled={save.isPending}
+            onChange={(v) => bulk({ role: v === 'none' ? null : (v as KeywordRole) })}
+            options={[...ROLES.map((r) => ({ value: r as string, label: ROLE_LABEL[r] })), { value: 'none', label: 'Needs role' }]}
+            className={`${DD} !min-h-9`}
+            wrapClassName="w-[130px]"
+          />
+          <Select
+            label="Set service"
+            value=""
+            placeholder="Service…"
+            disabled={save.isPending}
+            onChange={(v) => bulk({ serviceId: v === 'none' ? null : v })}
+            options={[...serviceOptions(svc), { value: 'none', label: 'No service' }]}
+            className={`${DD} !min-h-9`}
+            wrapClassName="w-[150px]"
+          />
+          <Select
+            label="Set status"
+            value=""
+            placeholder="Status…"
+            disabled={save.isPending}
+            onChange={(v) => bulk({ status: v as KeywordStatus })}
+            options={(Object.keys(STATUS_LABEL) as KeywordStatus[]).map((st) => ({ value: st as string, label: STATUS_LABEL[st] }))}
+            className={`${DD} !min-h-9`}
+            wrapClassName="w-[130px]"
+          />
         </div>
       )}
 
@@ -283,9 +330,7 @@ export default function DatabasePage() {
             <table className="w-full border-collapse text-left text-[14px]">
               <thead>
                 <tr className="bg-vv-lavender-50 text-[11px] uppercase tracking-[0.1em] text-vv-body">
-                  <th className="w-8 rounded-l-xl px-2 py-3">
-                    <input type="checkbox" aria-label="Select this page" checked={pageAllSelected} onChange={() => setSelected((s) => { const n = new Set(s); shown.forEach((k) => (pageAllSelected ? n.delete(k.id) : n.add(k.id))); return n })} />
-                  </th>
+                  <th className="w-8 rounded-l-xl px-2 py-3" aria-label="Select" />
                   <SortTh label="Keyword" k="keyword" sort={sort} onSort={sortBy} />
                   <th className="px-2 py-3 font-bold">Role</th>
                   <th className="px-2 py-3 font-bold">Service</th>
@@ -294,7 +339,6 @@ export default function DatabasePage() {
                   <SortTh label="Semrush" k="semrush" sort={sort} onSort={sortBy} right />
                   <SortTh label="KD %" k="kd" sort={sort} onSort={sortBy} right />
                   <SortTh label="CPC" k="cpc" sort={sort} onSort={sortBy} right />
-                  <th className="px-2 py-3 font-bold">Track</th>
                   <th className="rounded-r-xl px-2 py-3 font-bold">Status</th>
                 </tr>
               </thead>
@@ -306,21 +350,24 @@ export default function DatabasePage() {
                     </td>
                     <td className="min-w-[200px] max-w-[300px] px-2 py-1.5" title={k.notes ?? undefined}>
                       <span className="block font-semibold">{k.keyword}</span>
-                      <span className="block text-[12px] text-vv-muted">{k.sources.map((s) => SOURCE_LABEL[s].replace(' (testing)', '')).join(' · ')}</span>
+                      <span className="block text-[12px] text-vv-muted">{k.sources.map((s) => SOURCE_LABEL[s]).join(' · ')}</span>
                     </td>
                     <td className="px-2 py-1.5"><RoleSelect k={k} onSave={(role) => void run([k.id], { role })} /></td>
                     <td className="px-2 py-1.5">
-                      <select aria-label={`Service for ${k.keyword}`} className={`${INLINE_SELECT} max-w-[170px]`} value={k.serviceId ?? ''} onChange={(e) => void run([k.id], { serviceId: e.target.value || null })}>
-                        <option value="">—</option>
-                        <ServiceOptions svc={svc} />
-                      </select>
+                      <Select
+                        label={`Service for ${k.keyword}`}
+                        value={k.serviceId ?? ''}
+                        onChange={(v) => void run([k.id], { serviceId: v || null })}
+                        options={[{ value: '', label: '—' }, ...serviceOptions(svc)]}
+                        className={INLINE_SELECT}
+                        wrapClassName="max-w-[170px]"
+                      />
                     </td>
                     <td className="px-2 py-1.5"><Intent k={k} /></td>
                     <td className="px-2 py-1.5"><KpCell k={k} onSave={(v) => void run([k.id], { kpVolume: v })} /></td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{k.semrushVolume === null ? NO_DATA : num(k.semrushVolume)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{k.kd === null ? NO_DATA : k.kd}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{k.cpc === null ? NO_DATA : `$${k.cpc.toFixed(2)}`}</td>
-                    <td className="px-2 py-1.5"><TrackToggle k={k} onSave={(track) => void run([k.id], { track })} /></td>
                     <td className="px-2 py-1.5"><StatusSelect plain k={k} onSave={(status) => void run([k.id], { status })} /></td>
                   </tr>
                 ))}
@@ -339,7 +386,6 @@ export default function DatabasePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <RoleSelect k={k} onSave={(role) => void run([k.id], { role })} />
                   <Intent k={k} />
-                  <TrackToggle k={k} onSave={(track) => void run([k.id], { track })} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
                   <span className="text-vv-muted">KP</span> <KpCell k={k} onSave={(v) => void run([k.id], { kpVolume: v })} />
@@ -348,13 +394,16 @@ export default function DatabasePage() {
                   <span><span className="text-vv-muted">CPC</span> {k.cpc === null ? NO_DATA : `$${k.cpc.toFixed(2)}`}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <select aria-label={`Service for ${k.keyword}`} className={SMALL_FIELD} value={k.serviceId ?? ''} onChange={(e) => void run([k.id], { serviceId: e.target.value || null })}>
-                    <option value="">No service</option>
-                    <ServiceOptions svc={svc} />
-                  </select>
+                  <Select
+                    label={`Service for ${k.keyword}`}
+                    value={k.serviceId ?? ''}
+                    onChange={(v) => void run([k.id], { serviceId: v || null })}
+                    options={[{ value: '', label: 'No service' }, ...serviceOptions(svc)]}
+                    className={SMALL_FIELD}
+                  />
                   <StatusSelect k={k} onSave={(status) => void run([k.id], { status })} />
                 </div>
-                <span className="text-xs text-vv-muted">{k.serviceId ? svcName.get(k.serviceId) : ''}{k.sources.length ? ` · ${k.sources.map((s) => SOURCE_LABEL[s].replace(' (testing)', '')).join(' · ')}` : ''}</span>
+                <span className="text-xs text-vv-muted">{k.serviceId ? svcName.get(k.serviceId) : ''}{k.sources.length ? ` · ${k.sources.map((s) => SOURCE_LABEL[s]).join(' · ')}` : ''}</span>
               </li>
             ))}
           </ul>
@@ -392,17 +441,10 @@ export default function DatabasePage() {
   )
 }
 
-function ServiceOptions({ svc }: { svc: ReturnType<typeof services> }) {
+/** Services for a dropdown, under their category heading (S1 · name …), like the old <optgroup>s. */
+function serviceOptions(svc: ReturnType<typeof services>) {
   const groups = [...new Set(svc.map((s) => s.group))]
-  return (
-    <>
-      {groups.map((g) => (
-        <optgroup key={g} label={g}>
-          {svc.filter((s) => s.group === g).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-        </optgroup>
-      ))}
-    </>
-  )
+  return groups.flatMap((g) => svc.filter((s) => s.group === g).map((s) => ({ value: s.id, label: s.label, group: g })))
 }
 
 function SortTh(props: { label: string; k: SortKey; sort: { key: SortKey; dir: 1 | -1 }; onSort: (k: SortKey) => void; right?: boolean; title?: string }) {
@@ -421,15 +463,13 @@ function RoleSelect({ k, onSave }: { k: KeywordItem; onSave: (r: KeywordRole | n
   const unused = k.role === 'primary' && !k.isPrimarySomewhere
   return (
     <span className="inline-flex flex-col items-start gap-1">
-    <select
-      aria-label={`Role for ${k.keyword}`}
-      className={`${k.role ? ROLE_PILL[k.role] : 'inline-flex rounded-full border border-dashed border-vv-field-line bg-transparent px-3 py-1 text-xs font-bold text-vv-muted'} cursor-pointer appearance-none border-0 text-center`}
+    <Select
+      label={`Role for ${k.keyword}`}
+      className={`${k.role ? ROLE_PILL[k.role] : 'inline-flex rounded-full border border-dashed border-vv-field-line bg-transparent px-3 py-1 text-xs font-bold text-vv-muted'} border-0`}
       value={k.role ?? ''}
-      onChange={(e) => onSave((e.target.value || null) as KeywordRole | null)}
-    >
-      <option value="">Needs role</option>
-      {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-    </select>
+      onChange={(v) => onSave((v || null) as KeywordRole | null)}
+      options={[{ value: '', label: 'Needs role' }, ...ROLES.map((r) => ({ value: r as string, label: ROLE_LABEL[r] }))]}
+    />
     {unused && (
       <span className="text-[11px] font-semibold text-vv-orange-ink" title="Primary role, but not the primary of any matrix cell or page. Change the role or use it.">
         Not a primary anywhere
@@ -441,9 +481,13 @@ function RoleSelect({ k, onSave }: { k: KeywordItem; onSave: (r: KeywordRole | n
 
 function StatusSelect({ k, onSave, plain }: { k: KeywordItem; onSave: (s: KeywordStatus) => void; plain?: boolean }) {
   return (
-    <select aria-label={`Status for ${k.keyword}`} className={plain ? INLINE_SELECT : SMALL_FIELD} value={k.status} onChange={(e) => onSave(e.target.value as KeywordStatus)}>
-      {(Object.keys(STATUS_LABEL) as KeywordStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-    </select>
+    <Select<KeywordStatus>
+      label={`Status for ${k.keyword}`}
+      className={plain ? INLINE_SELECT : SMALL_FIELD}
+      value={k.status}
+      onChange={onSave}
+      options={(Object.keys(STATUS_LABEL) as KeywordStatus[]).map((st) => ({ value: st, label: STATUS_LABEL[st] }))}
+    />
   )
 }
 
@@ -453,21 +497,6 @@ function Intent({ k }: { k: KeywordItem }) {
   return <span className="text-vv-body">{parts.map((p) => p.label).join(', ')}</span>
 }
 
-function TrackToggle({ k, onSave }: { k: KeywordItem; onSave: (t: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={k.track}
-      aria-label={`Track ${k.keyword}`}
-      onClick={() => onSave(!k.track)}
-      title={k.track ? 'In Semrush Position Tracking. Click to turn off' : 'Click to track in Semrush'}
-      className={`inline-flex min-h-8 cursor-pointer items-center rounded-full border-0 px-3 font-body text-[12px] font-bold ${k.track ? 'bg-vv-green-100 text-vv-green-ink' : 'bg-vv-st-todo text-vv-st-todo-ink hover:bg-vv-lavender-100'}`}
-    >
-      {k.track ? 'Tracked' : 'Off'}
-    </button>
-  )
-}
 
 /** KP range: click to edit. Quick picks + type your own. Enter / Tab saves (Tab moves to the next row). */
 function KpCell({ k, onSave }: { k: KeywordItem; onSave: (v: string | null) => void }) {
@@ -539,26 +568,24 @@ function BulkKp({ onSet, disabled }: { onSet: (v: string | null) => void; disabl
       </span>
     )
   return (
-    <select
-      aria-label="Set KP range"
-      className={SMALL_FIELD}
+    <Select
+      label="Set KP range"
+      className={`${DD} !min-h-9`}
+      wrapClassName="w-[140px]"
       value=""
+      placeholder="KP range…"
       disabled={disabled}
-      onChange={(e) => {
-        if (e.target.value === '__type') setCustom(true)
-        else onSet(e.target.value === '__clear' ? null : e.target.value)
+      onChange={(v) => {
+        if (v === '__type') setCustom(true)
+        else onSet(v === '__clear' ? null : v)
       }}
-    >
-      <option value="" disabled>KP range…</option>
-      {KP_PICKS.map((p) => <option key={p} value={p}>{p}</option>)}
-      <option value="__type">Type a range…</option>
-      <option value="__clear">Clear range</option>
-    </select>
+      options={[...KP_PICKS.map((p) => ({ value: p as string, label: p as string })), { value: '__type', label: 'Type a range…' }, { value: '__clear', label: 'Clear range' }]}
+    />
   )
 }
 
-/** Page title + tools (design Keywords.png). Export is off until a keyword has Track on. */
-function DbHeader({ siteId, onExport }: { siteId: string; onExport?: () => void }) {
+/** Page title + tools (design Keywords.png). Export tracked list removed with the Track column (Angel, Dec 4). */
+function DbHeader({ siteId }: { siteId: string }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-5">
       <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-2.5">
@@ -568,9 +595,6 @@ function DbHeader({ siteId, onExport }: { siteId: string; onExport?: () => void 
         <p className="m-0 text-[17px] leading-normal text-vv-body">Every keyword for this client · volumes kept exactly as exported</p>
       </div>
       <HeaderTools>
-        <button type="button" className={BTN_GHOST} disabled={!onExport} onClick={onExport} title={onExport ? undefined : 'No keyword has Track on yet'}>
-          Export tracked list
-        </button>
         <Link to={`/clients/${siteId}/strategy/keywords/import`} className={BTN_LIME}>
           Upload CSVs
         </Link>

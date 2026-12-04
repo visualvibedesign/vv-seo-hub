@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import { Bone, Spinner } from '../../components/ui/Loading'
+import Modal from '../../components/ui/Modal'
 import { useKeywords } from '../../hooks/useKeywords'
 import { useMatrix, useSetMatrixCell } from '../../hooks/useMatrix'
 import { ApiError } from '../../lib/api'
@@ -10,6 +11,7 @@ import { downloadTracked, trackedKeywords } from '../../lib/exportTracked'
 import { num, ROLE_LABEL, ROLE_PILL, ROLES } from '../../lib/keywordUi'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, PILL } from '../../lib/ui'
 import type { ClientDetail, KeywordItem, MatrixCell, MatrixKeyword, MatrixState } from '../../types/seo'
+import Select from '../../components/ui/Select'
 
 // Keywords › Matrix (/clients/{site id}/keywords), design docs/design/Keywords.png: Home + S1–S3 rows × A1–A3
 // columns, one primary keyword per cell (+ backups). N/A areas show "N/A · one area only". Click a cell to pick.
@@ -81,7 +83,7 @@ export default function MatrixPage() {
             </button>
           </p>
         )}
-        {a1?.status === 'active' && m.data && !open && <p className="m-0 text-[13px] text-vv-muted">Click a cell to pick its primary keyword and backups.</p>}
+        {a1?.status === 'active' && m.data && <p className="m-0 text-[13px] text-vv-muted">Click a cell to pick its primary keyword and backups.</p>}
       </section>
 
       <DatabaseSummary client={c} keywords={kws.data} pending={kws.isPending} />
@@ -167,7 +169,7 @@ function Cell({ cell, on, onOpen }: { cell: MatrixCell; on: boolean; onOpen: () 
     <button
       type="button"
       onClick={onOpen}
-      aria-expanded={on}
+      aria-haspopup="dialog"
       aria-label={p ? `${cell.category} × ${cell.area}: ${p.keyword}. Change` : `${cell.category} × ${cell.area}: no primary yet. Pick one`}
       className={`flex min-h-[112px] w-full flex-col items-start gap-1.5 rounded-[18px] border-[1.5px] border-solid px-4 py-3.5 text-left font-body ${
         on ? 'border-vv-purple' : notLive ? 'border-[#f0d894] bg-[#fffaeb] dark:border-vv-field-line dark:bg-vv-lavender-50' : 'border-vv-field-line bg-vv-lavender-50 hover:border-vv-lavender'
@@ -245,46 +247,30 @@ function CellEditor({
     save.mutate({ category: cell.category, area: cell.area, primaryId: primary || null, backupIds: [...backups].filter((id) => id !== primary) }, { onSuccess: (data) => onClose(data.replaced) })
 
   return (
-    <div className="flex flex-col gap-4 rounded-[18px] border border-solid border-vv-line bg-vv-lavender-50 p-5 phone:p-4" role="group" aria-label="Edit cell">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="m-0 font-display text-[20px] font-semibold">
-          {cell.category} {row.name} × {cell.area} {[area.name, area.state].filter(Boolean).join(', ')}
-        </h3>
-        <span className="text-[13px] text-vv-body">Keywords on this row’s services · Primary role first</span>
-      </div>
+    <Modal open wide="xl" title={`${cell.category} ${row.name} × ${cell.area} ${[area.name, area.state].filter(Boolean).join(', ')}`} onClose={() => onClose()}>
+      <span className="-mt-2 text-[13px] text-vv-body">Keywords on this row’s services · Primary role first</span>
       {loadingKeywords ? (
         <Bone className="h-24 w-full rounded-xl" />
       ) : (
         <>
           <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-vv-body">
             Primary keyword
-            <select className={FIELD} value={primary} onChange={(e) => setPrimary(e.target.value)}>
-              <option value="">— No primary (Pending)</option>
-              {ROLES.map((role) => {
-                const list = cands.filter((k) => k.role === role)
-                return list.length ? (
-                  <optgroup key={role} label={ROLE_LABEL[role]}>
-                    {list.map((k) => (
-                      <option key={k.id} value={k.id} disabled={usedElsewhere.has(k.id)}>
-                        {k.keyword} · {volumes(k)}
-                        {usedElsewhere.has(k.id) ? ` (primary of ${usedElsewhere.get(k.id)})` : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null
-              })}
-              {cands.some((k) => !k.role) && (
-                <optgroup label="Needs role">
-                  {cands
-                    .filter((k) => !k.role)
-                    .map((k) => (
-                      <option key={k.id} value={k.id} disabled={usedElsewhere.has(k.id)}>
-                        {k.keyword} · {volumes(k)}
-                      </option>
-                    ))}
-                </optgroup>
-              )}
-            </select>
+            <Select
+              label="Primary keyword"
+              value={primary}
+              onChange={setPrimary}
+              options={[
+                { value: '', label: '— No primary (Pending)' },
+                ...ROLES.flatMap((role) =>
+                  cands
+                    .filter((k) => k.role === role)
+                    .map((k) => ({ value: k.id, label: `${k.keyword} · ${volumes(k)}${usedElsewhere.has(k.id) ? ` (primary of ${usedElsewhere.get(k.id)})` : ''}`, disabled: usedElsewhere.has(k.id), group: ROLE_LABEL[role] })),
+                ),
+                ...cands.filter((k) => !k.role).map((k) => ({ value: k.id, label: `${k.keyword} · ${volumes(k)}`, disabled: usedElsewhere.has(k.id), group: 'Needs role' })),
+              ]}
+              className={FIELD}
+              wrapClassName="w-full"
+            />
           </label>
 
           <div className="flex flex-col gap-2">
@@ -334,7 +320,7 @@ function CellEditor({
           Cancel
         </button>
       </div>
-    </div>
+    </Modal>
   )
 }
 

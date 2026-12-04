@@ -127,7 +127,7 @@ export const OVERVIEW_SECTIONS: ClientSection[] = [...OVERVIEW_TOP, ...OVERVIEW_
 /** Strategy Builder: the top items, then one group per Sam day. */
 export const STRATEGY_TOP: ClientSection[] = [
   { key: 'strategy', label: 'Strategy home', path: 'strategy', live: true, tag: '', area: 'strategy' },
-  { key: 'guide', label: 'Step-by-step guide', path: 'strategy/guide', live: true, tag: '', area: 'strategy' },
+  // Step-by-step guide hidden from the sidebar for now (page + route still work at strategy/guide).
   { key: 'uploads', label: 'Uploads + auto-fill', path: 'strategy/uploads', live: true, tag: '', area: 'strategy' },
 ]
 

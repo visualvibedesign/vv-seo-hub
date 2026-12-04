@@ -5,6 +5,7 @@ import { ApiError, saveGoogleLink } from '../../lib/api'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, FIELD, LABEL, PILL } from '../../lib/ui'
 import type { ClientDetail, GoogleSetup } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
+import Select from '../ui/Select'
 
 // Client Overview › Connect Search Console + GA4 (phase 2a). The agency's service account reads both (read-only);
 // its email is added once per client. Here: pick the properties, Save the ids.
@@ -50,6 +51,112 @@ export default function ConnectGoogle({ client: c, open, setOpen }: { client: Cl
         <p className="m-0 text-[14px] font-semibold text-vv-red">{errText(q.error, 'Couldn’t load the Google setup.')}</p>
       )}
     </section>
+  )
+}
+
+/**
+ * Inline "Change the GA4 property" under the GA4 no-data warning: GA4 data that stops usually means the site moved
+ * to a new property. Pick or type it, Save: the Search Console property and query words stay; then it pulls.
+ */
+export function Ga4PropertyFix({ siteId, onSaved }: { siteId: string; onSaved: () => void }) {
+  const [open, setOpen] = useState(false)
+  if (!open)
+    return (
+      <button type="button" className={`${BTN_GHOST} min-h-10 self-start px-4 text-[13px]`} onClick={() => setOpen(true)}>
+        Change the GA4 property
+      </button>
+    )
+  return <Ga4FixForm siteId={siteId} onSaved={onSaved} onClose={() => setOpen(false)} />
+}
+
+function Ga4FixForm({ siteId, onSaved, onClose }: { siteId: string; onSaved: () => void; onClose: () => void }) {
+  const qc = useQueryClient()
+  const q = useGoogleSetup(siteId)
+  const s = q.data
+  const current = s?.link?.ga4Property ?? ''
+  const [ga4, setGa4] = useState('')
+  const [copied, setCopied] = useState(false)
+  const save = useMutation({
+    mutationFn: () => saveGoogleLink(siteId, { gscProperty: s?.link?.gscProperty ?? '', ga4Property: ga4.trim(), queryWords: s?.link?.queryWords ?? [] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['google', siteId] })
+      onClose()
+      onSaved()
+    },
+  })
+  if (q.isPending) return <Spinner />
+  if (!s) return <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(q.error, 'Couldn’t load the GA4 properties.')}</p>
+  const others = s.ga4Properties.filter((p) => p.property !== current)
+  const same = ga4.trim() === current || ga4.trim() === current.replace('properties/', '')
+  return (
+    <form
+      className="flex flex-col gap-2.5 rounded-2xl bg-vv-lavender-50 p-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (ga4.trim() && !same) save.mutate()
+      }}
+    >
+      <span className="text-[13px] text-vv-body">
+        Now: <strong className="text-vv-ink">{current ? current.replace('properties/', '') : '—'}</strong>
+      </span>
+      <ol className="m-0 flex flex-col gap-2 pl-5 text-[13px] leading-relaxed text-vv-body">
+        <li>
+          Copy this account:
+          {s.serviceEmail ? (
+            <span className="mt-1 flex flex-wrap items-center gap-2">
+              <code className="rounded-md bg-vv-surface px-2 py-1 font-mono text-[12px] text-vv-purple-ink [overflow-wrap:anywhere]">{s.serviceEmail}</code>
+              <button type="button" className={`${BTN_GHOST} min-h-8 px-3 text-[12px]`} onClick={() => void navigator.clipboard?.writeText(s.serviceEmail!).then(() => setCopied(true))}>
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </span>
+          ) : (
+            <span className="font-semibold text-vv-red"> the service account isn’t set up on the server (GOOGLE_SERVICE_ACCOUNT_JSON).</span>
+          )}
+        </li>
+        <li>
+          In the new property: <strong className="text-vv-ink">GA4 › Admin › Property access management › +</strong> › Add users. Paste the account, role <strong className="text-vv-ink">Viewer</strong>, untick “Notify”, Add.
+        </li>
+        <li>
+          Find its number: <strong className="text-vv-ink">GA4 › Admin › Property details</strong> (top right, “Property ID”).
+        </li>
+        <li>
+          Pick it below (
+          <button type="button" className={`${BTN_LINK} text-[13px]`} onClick={() => void q.refetch()} disabled={q.isFetching}>
+            {q.isFetching ? 'reloading…' : 'reload the list'}
+          </button>
+          {' '}after step 2) or type the number, then Save and pull.
+        </li>
+      </ol>
+      <div className="flex flex-wrap items-start gap-2.5">
+        {others.length > 0 && (
+          <Select
+            label="GA4 property"
+            value={others.some((p) => p.property === ga4) ? ga4 : ''}
+            onChange={setGa4}
+            options={[{ value: '', label: 'Pick a property…' }, ...others.map((p) => ({ value: p.property, label: `${p.name} · ${p.property.replace('properties/', '')}${p.account ? ` (${p.account})` : ''}` }))]}
+            className={FIELD}
+            wrapClassName="min-w-0 flex-[1_1_240px]"
+          />
+        )}
+        <input aria-label="GA4 property number" inputMode="numeric" className={`${FIELD} min-w-0 flex-[1_1_200px]`} value={ga4} placeholder="e.g. 123456789" onChange={(e) => setGa4(e.target.value)} />
+      </div>
+      {!others.length && <span className="text-[12px] text-vv-muted">No other properties visible yet: do step 2, then reload the list, or type the number.</span>}
+      {same && ga4.trim() !== '' && (
+        <p className="m-0 rounded-xl bg-vv-orange-100 px-3 py-2 text-[13px] text-vv-orange-ink">
+          That’s the property saved now, and Google reads it fine: it just has no organic data after the date above. The site is probably sending to a different property. In WordPress › Site Kit › Settings › Analytics (or GA4 › Admin › Data streams on each property), find the property whose stream is this site, then use that number.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={BTN_LIME} disabled={save.isPending || !ga4.trim() || same}>
+          {save.isPending && <Spinner />}
+          Save and pull
+        </button>
+        <button type="button" className={`${BTN_LINK} text-[13px]`} onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      {save.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(save.error, 'Couldn’t save.')}</p>}
+    </form>
   )
 }
 
@@ -126,15 +233,17 @@ function Panel({ client: c, setup: s, onClose }: { client: ClientDetail; setup: 
         </label>
         <label className={LABEL}>
           GA4 property
-          <select className={FIELD} value={s.ga4Properties.some((p) => p.property === ga4) ? ga4 : ''} onChange={(e) => setGa4(e.target.value)}>
-            <option value="">{s.ga4Properties.length ? 'Pick a property…' : 'None visible yet'}</option>
-            {s.ga4Properties.map((p) => (
-              <option key={p.property} value={p.property}>
-                {p.name} · {p.property.replace('properties/', '')}
-                {p.account ? ` (${p.account})` : ''}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="GA4 property"
+            value={s.ga4Properties.some((p) => p.property === ga4) ? ga4 : ''}
+            onChange={setGa4}
+            options={[
+              { value: '', label: s.ga4Properties.length ? 'Pick a property…' : 'None visible yet' },
+              ...s.ga4Properties.map((p) => ({ value: p.property, label: `${p.name} · ${p.property.replace('properties/', '')}${p.account ? ` (${p.account})` : ''}` })),
+            ]}
+            className={FIELD}
+            wrapClassName="w-full"
+          />
           <input className={`${FIELD} mt-1`} value={ga4} placeholder="or type the property number, e.g. 123456789" onChange={(e) => setGa4(e.target.value)} />
         </label>
       </div>

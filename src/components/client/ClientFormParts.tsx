@@ -3,9 +3,12 @@
 // Logic (form state, checks, site id check) is in src/lib/clientForm.ts. No address field, on purpose.
 import { duplicateServices, NAME_MAX, newKey, splitNames, type CategoryDraft, type FormState, type ServiceDraft, type SetField, type SiteState } from '../../lib/clientForm'
 import { CATEGORY_CODES, CATEGORY_HINT, DEFAULT_FAQ_NAME } from '../../lib/clientSetup'
-import { BTN_GHOST, BTN_LINK, FIELD, LABEL } from '../../lib/ui'
+import { useState } from 'react'
+import { BTN_GHOST, BTN_LIME, BTN_LINK, FIELD, LABEL } from '../../lib/ui'
 import type { AreaStatus, CategoryCode } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
+import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 /** Under the URL field: the site id (same as Vibe SEO and the agency hub), or why it's not OK. */
 export function SiteIdNote({ site, idChanges }: { site: SiteState; idChanges?: boolean }) {
@@ -99,10 +102,17 @@ function CategoryEditor({
   onPending: (text: string) => void
   onMove: (key: string, to: CategoryCode) => void
 }) {
+  const [adding, setAdding] = useState(false)
+  // Cancel / Esc drops what was typed in the popup (nothing is added behind your back on save).
+  const closeAdding = () => {
+    onPending('')
+    setAdding(false)
+  }
   const addPasted = () => {
     const names = splitNames(cat.pending, cat.services.map((s) => s.name))
     if (names.length) onServices([...cat.services, ...names.map((name) => ({ key: newKey(), name }))])
     onPending('')
+    setAdding(false)
   }
   // Typed the services into the name box? Offer to move them into the services list.
   const moveNameToServices = () => {
@@ -143,58 +153,79 @@ function CategoryEditor({
           {cat.services.map((s) => {
             const dupe = dupes.has(s.name.trim().toLowerCase())
             return (
-              <li key={s.key} className="flex flex-wrap items-center gap-2 phone:gap-1.5">
-                <input
-                  aria-label={`Service name (${cat.code})`}
-                  className={`${FIELD} min-h-10 min-w-0 flex-1 py-2 ${dupe ? '!border-vv-error-line' : ''}`}
-                  value={s.name}
-                  onChange={(e) => onServices(cat.services.map((x) => (x.key === s.key ? { ...x, name: e.target.value } : x)))}
-                />
-                <select
-                  aria-label={`Move ${s.name || 'service'} to`}
-                  className={`${FIELD} min-h-10 w-[92px] flex-none px-3 py-2 text-sm phone:w-[72px] phone:px-2`}
-                  value={cat.code}
-                  onChange={(e) => onMove(s.key, e.target.value as CategoryCode)}
-                >
-                  {CATEGORY_CODES.map((c) => (
-                    <option key={c} value={c}>
-                      {c === cat.code ? c : `Move to ${c}`}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className={`${BTN_LINK} px-2 text-vv-muted`}
-                  aria-label={`Remove ${s.name || 'service'}`}
-                  title={s.id ? 'Remove (keywords on it become “no service”)' : 'Remove'}
-                  onClick={() => onServices(cat.services.filter((x) => x.key !== s.key))}
-                >
-                  ✕
-                </button>
-                {dupe && <span className="w-full text-xs font-semibold text-vv-red">Listed twice</span>}
+              <li key={s.key} className="flex min-w-0 flex-col gap-1">
+                {/* One line per service: name · category (house-style dropdown, moves it) · remove. */}
+                <div className="flex min-w-0 items-center gap-2 phone:gap-1.5">
+                  <input
+                    aria-label={`Service name (${cat.code})`}
+                    className={`${FIELD} min-h-10 min-w-0 flex-1 py-2 ${dupe ? '!border-vv-error-line' : ''}`}
+                    value={s.name}
+                    onChange={(e) => onServices(cat.services.map((x) => (x.key === s.key ? { ...x, name: e.target.value } : x)))}
+                  />
+                  <Select<CategoryCode>
+                    label={`Move ${s.name || 'service'} to`}
+                    value={cat.code}
+                    onChange={(to) => to !== cat.code && onMove(s.key, to)}
+                    options={CATEGORY_CODES.map((c) => ({ value: c, label: c === cat.code ? c : `Move to ${c}` }))}
+                    wrapClassName="w-[96px] flex-none phone:w-[80px]"
+                    className="min-h-10 w-full rounded-2xl border-[1.5px] border-solid border-vv-field-line bg-vv-field px-3 font-body text-sm font-semibold text-vv-ink"
+                  />
+                  <button
+                    type="button"
+                    className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border-0 bg-transparent text-vv-muted hover:bg-vv-lavender-50 hover:text-vv-red"
+                    aria-label={`Remove ${s.name || 'service'}`}
+                    title={s.id ? 'Remove (keywords on it become “no service”)' : 'Remove'}
+                    onClick={() => onServices(cat.services.filter((x) => x.key !== s.key))}
+                  >
+                    ✕
+                  </button>
+                </div>
+                {dupe && <span className="pl-4 text-xs font-semibold text-vv-red">Listed twice</span>}
               </li>
             )
           })}
         </ul>
       )}
 
+      {/* A link that opens a popup to type or paste the services (Angel, Dec 4), instead of an always-open box. */}
       {cat.code !== 'FAQ' && (
-        <div className="flex flex-wrap items-end gap-2 pl-[68px] phone:pl-0">
-          <label className={`${LABEL} flex-[1_1_260px]`}>
-            {cat.services.length ? `Add more ${cat.code} services` : `${cat.code} services`} (one per line, or comma-separated)
-            <textarea
-              className={`${FIELD} min-h-[44px] resize-y py-2`}
-              rows={cat.pending.includes('\n') ? 3 : 1}
-              value={cat.pending}
-              onChange={(e) => onPending(e.target.value)}
-              placeholder={cat.code === 'Home' ? 'The main service, as people search it' : 'Service names, as people search them'}
-            />
-          </label>
-          <button type="button" className={`${BTN_GHOST} min-h-[44px]`} onClick={addPasted} disabled={!cat.pending.trim()}>
-            Add
+        <div className="pl-[68px] phone:pl-0">
+          <button type="button" className={BTN_LINK} onClick={() => setAdding(true)}>
+            + {cat.services.length ? `Add more ${cat.code} services` : `Add ${cat.code} services`}
           </button>
-          {cat.pending.trim() && <span className="w-full text-xs text-vv-muted">Not added yet: click Add, or they’re added when you save.</span>}
         </div>
+      )}
+      {adding && (
+        <Modal open title={`Add ${cat.code} services`} onClose={closeAdding}>
+          {/* A div, not a form: the popup sits inside the client form, and forms can't be nested. */}
+          <div className="flex flex-col gap-3">
+            <label className={LABEL}>
+              One per line, or comma-separated
+              <textarea
+                autoFocus
+                className={`${FIELD} min-h-[140px] resize-y py-2`}
+                rows={5}
+                value={cat.pending}
+                onChange={(e) => onPending(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault()
+                    addPasted()
+                  }
+                }}
+                placeholder={cat.code === 'Home' ? 'The main service, as people search it' : 'Service names, as people search them'}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={`${BTN_GHOST} !min-h-10 !px-4`} onClick={closeAdding}>
+                Cancel
+              </button>
+              <button type="button" className={`${BTN_LIME} !min-h-10 !px-5`} onClick={addPasted} disabled={!cat.pending.trim()}>
+                Add
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   )

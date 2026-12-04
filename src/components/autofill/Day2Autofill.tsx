@@ -93,7 +93,7 @@ export default function Day2Autofill({ client: c }: { client: ClientDetail }) {
           <span>
             {stale.length} open list{stale.length === 1 ? '' : 's'} ({stale.map((r) => r.kind.replace('_', ' ')).join(', ')}) point to <strong>{staleGone.toLocaleString('en-US')}</strong> keywords that were removed since. They’re left out of the counts and Approve skips them. Retire these lists (kept, marked replaced), then run again for fresh ones.
           </span>
-          <button type="button" className={`${BTN_GHOST} min-h-9 px-4 text-[13px]`} disabled={retire.isPending} onClick={() => retire.mutate()}>
+          <button type="button" className={`${BTN_GHOST} !min-h-9 !px-4 !text-[13px]`} disabled={retire.isPending} onClick={() => retire.mutate()}>
             {retire.isPending && <Spinner />}
             Retire {stale.length} list{stale.length === 1 ? '' : 's'}
           </button>
@@ -171,11 +171,53 @@ type ReviewProps = {
 
 export function Review({ row, label, pill, flagged, onDecide, busy }: ReviewProps) {
   const [only, setOnly] = useState<'open' | 'all'>('open')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
   const items = row.items.filter((i) => only === 'all' || !i.decision)
   const looks = row.items.filter((i) => !i.decision && i.options.length > 1).length
   const closed = row.status !== 'ready'
+
+  // Bulk (Angel, Dec 4): tick open suggestions, then Approve or Reject them in one go. New-page rows stay
+  // one by one (their URL can be edited first). Approve skips "needs a look" rows (two options: pick one)
+  // and keywords on the scope / triage list (approve there); Reject takes every ticked row.
+  const pickable = (i: AutofillItem) => !closed && !i.decision && !i.page
+  const canApprove = (i: AutofillItem) => i.options.length === 1 && !flagged?.has(i.keywordId)
+  const openPickable = row.items.filter(pickable)
+  const chosen = openPickable.filter((i) => picked.has(i.keywordId)) // decided ones drop out by themselves
+  const toApprove = chosen.filter(canApprove)
+  const allPicked = openPickable.length > 0 && chosen.length === openPickable.length
+  const toggle = (id: string) =>
+    setPicked((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const bulk = (list: AutofillItem[], action: 'approve' | 'reject') => {
+    onDecide(list.map((i) => ({ keywordId: i.keywordId, action })))
+    setPicked(new Set())
+  }
   return (
     <li className="mb-2 flex flex-col gap-2 rounded-2xl border border-solid border-vv-line bg-vv-lavender-50 p-3">
+      {openPickable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-vv-surface px-3 py-2 text-[13px] text-vv-body">
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 font-semibold text-vv-ink">
+            <input type="checkbox" className="h-[18px] w-[18px] accent-vv-purple" checked={allPicked} disabled={busy} onChange={() => setPicked(allPicked ? new Set() : new Set(openPickable.map((i) => i.keywordId)))} />
+            {chosen.length ? `${chosen.length} selected` : `Select all open (${openPickable.length})`}
+          </label>
+          {chosen.length > 0 && (
+            <span className="ml-auto flex flex-wrap items-center gap-1.5">
+              {chosen.length > toApprove.length && <span className="text-[12px] text-vv-muted">{chosen.length - toApprove.length} need a look, Approve skips them</span>}
+              <button type="button" disabled={busy || !toApprove.length} onClick={() => bulk(toApprove, 'approve')} className={`${BTN_LIME} !min-h-9 !px-4 !text-[13px]`}>
+                {busy && <Spinner />}
+                Approve {toApprove.length}
+              </button>
+              <button type="button" disabled={busy} onClick={() => bulk(chosen, 'reject')} className={`${BTN_GHOST} !min-h-9 !px-4 !text-[13px]`}>
+                Reject {chosen.length}
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-vv-body">
         <span>
           {row.items.filter((i) => !i.decision).length} open{looks ? ` · ${looks} need a look` : ''} · {row.items.filter((i) => i.decision === 'approved').length} approved ·{' '}
@@ -191,7 +233,17 @@ export function Review({ row, label, pill, flagged, onDecide, busy }: ReviewProp
           i.page ? (
             <PageItemRow key={i.keywordId} item={i} busy={busy || closed} onDecide={onDecide} />
           ) : (
-            <ItemRow key={i.keywordId} item={i} label={label} pill={pill} flag={flagged?.get(i.keywordId)} busy={busy || closed} onDecide={onDecide} />
+            <ItemRow
+              key={i.keywordId}
+              item={i}
+              label={label}
+              pill={pill}
+              flag={flagged?.get(i.keywordId)}
+              busy={busy || closed}
+              onDecide={onDecide}
+              checked={pickable(i) ? picked.has(i.keywordId) : undefined}
+              onCheck={() => toggle(i.keywordId)}
+            />
           ),
         )}
       </ul>
@@ -218,6 +270,8 @@ function ItemRow({
   flag,
   busy,
   onDecide,
+  checked,
+  onCheck,
 }: {
   item: AutofillItem
   label: (v: string) => string
@@ -225,13 +279,19 @@ function ItemRow({
   flag?: string
   busy: boolean
   onDecide: (d: AutofillDecision[]) => void
+  /** Undefined = no checkbox (decided, or the list is closed). */
+  checked?: boolean
+  onCheck?: () => void
 }) {
   const look = i.options.length > 1
-  const tag = (v: string) => <span className={pill ? pill(v) : `${PILL} bg-vv-surface text-vv-ink`}>{label(v)}</span>
+  const tag = (v: string) => <span className={pill ? pill(v) : `${PILL} bg-vv-lavender-50 text-vv-ink`}>{label(v)}</span>
   return (
-    <li className="flex flex-col gap-1.5 rounded-xl border border-solid border-vv-line bg-vv-surface px-3 py-2.5">
+    <li className={`flex flex-col gap-1.5 rounded-xl border border-solid px-3 py-2.5 ${checked ? 'border-vv-purple bg-vv-lavender-50' : 'border-vv-line bg-vv-surface'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 flex-wrap items-center gap-2 text-[15px] font-semibold text-vv-ink">
+          {checked !== undefined && (
+            <input type="checkbox" aria-label={`Select ${i.keyword}`} className="h-[18px] w-[18px] flex-none accent-vv-purple" checked={checked} disabled={busy} onChange={onCheck} />
+          )}
           {i.keyword}
           {i.category && <span className={`${PILL} bg-vv-orange-100 text-vv-orange-ink`}>{i.category}</span>}
         </span>
@@ -250,7 +310,7 @@ function ItemRow({
           <span className="flex flex-wrap items-center gap-2 text-[13px] text-vv-body">
             {tag(i.options[0].value)} {i.options[0].rule}
           </span>
-          <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} min-h-9 px-4 text-[13px]`}>
+          <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} !min-h-9 !px-4 !text-[13px]`}>
             Reject
           </button>
         </div>
@@ -270,7 +330,7 @@ function ItemRow({
                 Use {label(o.value)} <span className="font-normal text-vv-body">({o.rule})</span>
               </button>
             ))}
-            <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} min-h-9 px-3 text-[13px]`}>
+            <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} !min-h-9 !px-3 !text-[13px]`}>
               Reject
             </button>
           </div>
@@ -280,10 +340,10 @@ function ItemRow({
               {tag(i.options[0].value)} {i.options[0].rule}
             </span>
             <span className="flex gap-1.5">
-              <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'approve' }])} className={`${BTN_LIME} min-h-9 px-4 text-[13px]`}>
+              <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'approve' }])} className={`${BTN_LIME} !min-h-9 !px-4 !text-[13px]`}>
                 Approve
               </button>
-              <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} min-h-9 px-4 text-[13px]`}>
+              <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} !min-h-9 !px-4 !text-[13px]`}>
                 Reject
               </button>
             </span>
@@ -378,10 +438,10 @@ function PageItemRow({ item: i, busy, onDecide }: { item: AutofillItem; busy: bo
             <span className={`${PILL} ${edited ? 'bg-vv-green-100 text-vv-green-ink' : 'bg-vv-st-waiting text-vv-st-waiting-ink'}`}>{edited ? 'yours' : 'suggested'}</span>
           </label>
           <span className="flex gap-1.5">
-            <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'approve', ...(edited ? { path } : {}) }])} className={`${BTN_LIME} min-h-9 px-4 text-[13px]`}>
+            <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'approve', ...(edited ? { path } : {}) }])} className={`${BTN_LIME} !min-h-9 !px-4 !text-[13px]`}>
               Create page
             </button>
-            <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} min-h-9 px-4 text-[13px]`}>
+            <button type="button" disabled={busy} onClick={() => onDecide([{ keywordId: i.keywordId, action: 'reject' }])} className={`${BTN_GHOST} !min-h-9 !px-4 !text-[13px]`}>
               Reject
             </button>
           </span>

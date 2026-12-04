@@ -4,6 +4,7 @@ import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { LilacTable, PageHead, Panel, Soon } from '../../components/overview/OverviewParts'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
+import Icon, { type IconName } from '../../components/ui/Icon'
 import { Bone, Spinner } from '../../components/ui/Loading'
 import { useConnection, useDisconnect, useMakeKey } from '../../hooks/useConnection'
 import { useSiteKind } from '../../hooks/useSiteKind'
@@ -137,45 +138,16 @@ function Connection({ client: c, site, kind }: { client: ClientDetail; site: str
           <p className="m-0 text-[13px] leading-relaxed text-vv-body">One key per site, shown once and stored encrypted. A new key stops the old one right away; paste the new one in WordPress › Settings › Vibe SEO › SEO Hub key. It isn’t Vibe Admin’s hub key: that one is shared by every site and stays as it is.</p>
         </Panel>
         <Panel title="What syncs">
-          <div className="grid grid-cols-2 gap-3.5 phone:grid-cols-1">
-            <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-vv-green-ink">Site → SEO Hub</span>
-              {INBOUND.map((x) => (
-                <span key={x} className="text-[13px]">
-                  {x}
-                </span>
-              ))}
-            </div>
-            <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-vv-purple-ink">SEO Hub → site · later</span>
-              {OUTBOUND.map((x) => (
-                <span key={x} className="text-[13px] text-vv-body">
-                  {x}
-                </span>
-              ))}
-            </div>
+          <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
+            <SyncLane label="Site → SEO Hub" items={INBOUND} live />
+            <SyncLane label="SEO Hub → site" items={OUTBOUND} />
           </div>
         </Panel>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1000px)]:grid-cols-1">
         {s.log.length ? (
-          <Panel title="Check-in log" sub="The latest 14, Manila time" flush>
-            <LilacTable
-              minWidth={480}
-              head={['When', 'Result', 'Pages', 'What changed on the site']}
-              rows={s.log.map((l) => [
-                <span key="w" className="whitespace-nowrap">
-                  {agencyDateTime(l.at)}
-                </span>,
-                <span key="r" className={PILL_DONE}>
-                  OK
-                </span>,
-                l.seen ?? '—',
-                logText(l),
-              ])}
-            />
-          </Panel>
+          <CheckinLog log={s.log} />
         ) : (
           <Panel title="Check-in log">
             <p className="m-0 text-[13px] text-vv-body">No check-ins yet. Each one is listed here: when, pages seen and what changed on the site.</p>
@@ -278,6 +250,91 @@ function Status({ s, site, busy, making, onMake }: { s: SiteConnection; site: st
         </button>
       )}
     </section>
+  )
+}
+
+type LogRow = SiteConnection['log'][number]
+type LogFilter = 'all' | 'changes' | 'quiet'
+const hasChanges = (l: LogRow) => l.seen !== null && !!(l.added || l.changed || l.gone)
+const LOG_FILTERS: { v: LogFilter; icon: IconName; label: string }[] = [
+  { v: 'all', icon: 'list', label: 'All check-ins' },
+  { v: 'changes', icon: 'file-diff', label: 'Only check-ins with page changes' },
+  { v: 'quiet', icon: 'minus', label: 'Only check-ins with no changes' },
+]
+
+/** Check-in log. Past 5 rows it gets icon-only filters: all / with changes / no changes. */
+function CheckinLog({ log }: { log: LogRow[] }) {
+  const [filter, setFilter] = useState<LogFilter>('all')
+  const long = log.length > 5
+  const rows = filter === 'all' ? log : log.filter((l) => (filter === 'changes' ? hasChanges(l) : !hasChanges(l)))
+  const filters = long && (
+    <div role="group" aria-label="Filter the check-in log" className="flex gap-1 rounded-full bg-vv-lavender-50 p-1">
+      {LOG_FILTERS.map((f) => {
+        const on = filter === f.v
+        return (
+          <button
+            key={f.v}
+            type="button"
+            aria-label={f.label}
+            title={f.label}
+            aria-pressed={on}
+            onClick={() => setFilter(f.v)}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${on ? 'bg-vv-lavender text-vv-ink' : 'text-vv-body hover:bg-vv-surface'}`}
+          >
+            <Icon name={f.icon} className="h-4 w-4" />
+          </button>
+        )
+      })}
+    </div>
+  )
+  const sub = filter === 'all' ? `The latest ${log.length}, Manila time` : `${rows.length} of the latest ${log.length}, Manila time`
+  return (
+    <Panel title="Check-in log" sub={sub} right={filters} flush>
+      {rows.length ? (
+        <LilacTable
+          minWidth={480}
+          head={['When', 'Result', 'Pages', 'What changed on the site']}
+          rows={rows.map((l) => [
+            <span key="w" className="whitespace-nowrap">
+              {agencyDateTime(l.at)}
+            </span>,
+            <span key="r" className={PILL_DONE}>
+              OK
+            </span>,
+            l.seen ?? '—',
+            logText(l),
+          ])}
+        />
+      ) : (
+        <p className="m-0 px-5 pb-5 text-[13px] text-vv-body">{filter === 'changes' ? 'No check-ins with page changes.' : 'Every check-in had page changes.'}</p>
+      )}
+    </Panel>
+  )
+}
+
+/** One direction of "What syncs": live (site → hub, every check-in) or later (hub → site, with pushes). */
+function SyncLane({ label, items, live = false }: { label: string; items: string[]; live?: boolean }) {
+  return (
+    <div className={`flex flex-col gap-3 rounded-[16px] p-4 ${live ? 'bg-vv-green-100' : 'border border-dashed border-vv-lavender bg-vv-lavender-50'}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`text-[11px] font-bold uppercase tracking-[0.05em] ${live ? 'text-vv-green-ink' : 'text-vv-purple-ink'}`}>{label}</span>
+        {live ? <span className={`${PILL} !px-2.5 !py-0.5 !text-[11px] bg-vv-surface text-vv-green-ink`}>Every check-in</span> : <Soon>Later</Soon>}
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {items.map((x) => (
+          <li key={x} className={`flex items-start gap-2.5 text-[13px] leading-snug ${live ? '' : 'text-vv-body'}`}>
+            {live ? (
+              <span className="mt-px flex h-[18px] w-[18px] flex-none items-center justify-center rounded-full bg-vv-green text-white" aria-hidden="true">
+                <Icon name="check" className="h-3 w-3" />
+              </span>
+            ) : (
+              <span className="mt-[3px] h-3 w-3 flex-none rounded-full border-2 border-solid border-vv-purple" aria-hidden="true" />
+            )}
+            {x}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

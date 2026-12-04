@@ -61,7 +61,7 @@ export function parseRole(v: string | undefined): 'primary' | 'secondary' | 'faq
 
 // ---- Sources, reports, column matching ------------------------------------------------------
 
-export const SOURCE_LABEL: Record<ImportSource, string> = { kp: 'Keyword Planner', semrush: 'Semrush', sheet: 'Sheet (testing)' }
+export const SOURCE_LABEL: Record<ImportSource, string> = { kp: 'Keyword Planner', semrush: 'Semrush', sheet: 'Sheet' }
 
 export const REPORTS: { report: ImportReport; source: ImportSource; label: string; hint: string }[] = [
   { report: 'kp_ideas', source: 'kp', label: 'Discover new keywords', hint: 'KP “Keyword Stats” export' },
@@ -69,7 +69,7 @@ export const REPORTS: { report: ImportReport; source: ImportSource; label: strin
   { report: 'keyword_magic', source: 'semrush', label: 'Keyword Magic Tool', hint: 'broad-match / all-keywords export' },
   { report: 'keyword_overview', source: 'semrush', label: 'Keyword Overview (bulk)', hint: 'bulk export' },
   { report: 'keyword_gap', source: 'semrush', label: 'Keyword Gap', hint: 'gap.keywords export' },
-  { report: 'master_db', source: 'sheet', label: 'Master Keyword Database', hint: 'Google Sheet tab as CSV (testing only)' },
+  { report: 'master_db', source: 'sheet', label: 'Master Keyword Database', hint: 'Google Sheet tab as CSV' },
 ]
 
 export const sourceOf = (report: ImportReport): ImportSource => REPORTS.find((r) => r.report === report)!.source
