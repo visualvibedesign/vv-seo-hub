@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import { Bone, Spinner } from '../../components/ui/Loading'
+import Modal from '../../components/ui/Modal'
 import { useCommitImport, useImports, usePreviewImport } from '../../hooks/useImports'
 import { useKeywords } from '../../hooks/useKeywords'
 import { useMatrix } from '../../hooks/useMatrix'
@@ -12,7 +13,7 @@ import ErrorBoundary from '../../components/ui/ErrorBoundary'
 import Day2Autofill from '../../components/autofill/Day2Autofill'
 import ClientSheetImport from '../../components/import/ClientSheetImport'
 import { ApiError } from '../../lib/api'
-import { areaState, CORE_ACCOUNT_KINDS, setupGaps } from '../../lib/clientSetup'
+import { areaState, clientPath, CORE_ACCOUNT_KINDS, setupGaps } from '../../lib/clientSetup'
 import { guessFilter, REPORTS, sourceOf } from '../../lib/importRules'
 import { applyMap, fileToBase64, initialMap, MAX_FILE_BYTES, readCsvFile } from '../../lib/readCsv'
 import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../../lib/ui'
@@ -63,9 +64,20 @@ export default function UploadsPage() {
 
       {!day.live ? (
         <section className={`${CARD} items-start`}>
-          <span className={`${PILL} bg-vv-st-todo text-vv-st-todo-ink`}>Coming in phase {day.phase}</span>
+          <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>On its own page</span>
           <h2 className="m-0 font-display text-[24px] font-semibold">{day.label}</h2>
-          <p className="m-0 max-w-[680px] text-[15px] text-vv-body">This day’s exports, how-to steps and auto-fill come with phase {day.phase}. Setup and Keywords work now.</p>
+          {day.elsewhere && (
+            <>
+              <p className="m-0 max-w-[680px] text-[15px] text-vv-body">{day.elsewhere.text}</p>
+              <div className="flex flex-wrap gap-2">
+                {day.elsewhere.links.map((l, i) => (
+                  <Link key={l.path} to={clientPath(c.siteId, l.path)} className={`${i === 0 ? BTN_LIME : BTN_GHOST} !min-h-10 !px-4 !text-[14px] no-underline`}>
+                    {l.label}
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
         </section>
       ) : (
         <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-6 [@media(max-width:1100px)]:grid-cols-1">
@@ -139,6 +151,7 @@ function Day1Needs({ client: c }: { client: ClientDetail }) {
 function Day2Needs({ client: c }: { client: ClientDetail }) {
   const imports = useImports(c.siteId)
   const list = imports.data ?? []
+  const uq = useUploadQueue(c, list)
   const needs = day2Needs(c)
   const required = needs.filter((n) => !n.optional)
   const inCount = required.filter((n) => needDone(n, list, c)).length
@@ -159,11 +172,11 @@ function Day2Needs({ client: c }: { client: ClientDetail }) {
       {imports.data && (
         <ul className="m-0 flex list-none flex-col p-0">
           {needs.map((n, k) => (
-            <NeedRow key={n.key} need={n} n={k + 1} client={c} imports={list} />
+            <NeedRow key={n.key} need={n} n={k + 1} client={c} imports={list} uq={uq} />
           ))}
         </ul>
       )}
-      <DropZone client={c} imports={list} />
+      <DropZone uq={uq} />
       <p className="m-0 pt-4 text-[14px] text-vv-body">Nothing for this step comes from an API. Semrush stays CSV only.</p>
     </section>
   )
@@ -183,18 +196,74 @@ function Tick({ done, n }: { done: boolean; n: number }) {
   )
 }
 
-function NeedRow({ need: n, n: num, client: c, imports }: { need: Need; n: number; client: ClientDetail; imports: ImportRecord[] }) {
+/** Round icon-only button (tooltip + aria-label carry the words). */
+const ICON_BTN = 'inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-solid border-vv-field-line bg-vv-lavender-50 text-vv-purple-deep hover:bg-vv-lavender-100'
+
+function NeedRow({ need: n, n: num, client: c, imports, uq }: { need: Need; n: number; client: ClientDetail; imports: ImportRecord[]; uq: UploadQueue }) {
   const [open, setOpen] = useState(false)
+  const [over, setOver] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   const got = importsFor(n, imports)
   const done = needDone(n, imports, c)
+  const mine = uq.queue.filter((q) => q.need === n.key)
+  const many = n.key === 'keyword_magic'
   return (
-    <li className="flex gap-4 border-0 border-t border-solid border-vv-line py-4">
+    <li
+      className={`flex gap-4 border-0 border-t border-solid border-vv-line py-4 ${over ? 'rounded-2xl bg-vv-lavender-50' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        void uq.add(e.dataTransfer.files, n)
+      }}
+    >
       <Tick done={done} n={num} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="flex flex-wrap items-center gap-2 text-[17px] font-semibold text-vv-ink">
-          {n.title}
-          {n.optional && <span className={`${PILL} bg-vv-lavender-100 text-vv-body`}>Optional</span>}
-        </span>
+        <div className="flex items-start justify-between gap-3">
+          <span className="flex min-w-0 flex-wrap items-center gap-2 text-[17px] font-semibold text-vv-ink">
+            {n.title}
+            {n.optional && <span className={`${PILL} bg-vv-lavender-100 text-vv-body`}>Optional</span>}
+          </span>
+          <span className="flex flex-none gap-1.5">
+            <button type="button" className={ICON_BTN} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`How to get this file: ${n.title}`} title="How to get this file">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <path d="M12 17h.01" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`${ICON_BTN} !bg-vv-green !text-vv-on-green !border-transparent`}
+              onClick={() => input.current?.click()}
+              aria-label={`${many ? 'Upload files' : got.length ? 'Upload a new file' : 'Upload file'} for ${n.title}`}
+              title={many ? 'Upload files (one per service)' : got.length ? 'Upload a new one' : 'Upload file'}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 15V3" />
+                <path d="m7 8 5-5 5 5" />
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              </svg>
+            </button>
+            <input
+              ref={input}
+              type="file"
+              accept=".csv,text/csv"
+              multiple={many}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                if (e.target.files) void uq.add(e.target.files, n)
+                e.target.value = ''
+              }}
+            />
+          </span>
+        </div>
         <span className="text-[15px] text-vv-body">{n.how}</span>
         {n.key === 'keyword_magic' && (
           <span className="text-[14px] font-semibold text-vv-purple-deep">
@@ -202,24 +271,30 @@ function NeedRow({ need: n, n: num, client: c, imports }: { need: Need; n: numbe
           </span>
         )}
         {got.length > 0 && n.key !== 'keyword_magic' && <span className="truncate text-[14px] font-semibold text-vv-purple-deep">{got[0].fileName}</span>}
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          className="mt-1 inline-flex min-h-9 items-center self-start rounded-full border border-solid border-vv-field-line bg-vv-lavender-50 px-4 font-body text-[14px] font-semibold text-vv-purple-deep hover:bg-vv-lavender-100"
-        >
-          {open ? 'Hide steps' : 'How to get this file ›'}
-        </button>
-        {open && (
-          <>
-            <ol className="m-0 mt-1 flex flex-col gap-1.5 rounded-2xl border border-solid border-vv-line bg-vv-lavender-50 py-3 pl-9 pr-4 text-[15px] text-vv-ink">
-              {n.steps.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-            <span className="text-[13px] text-vv-body">Menus can move when the tool updates. Tell me if a step looks different.</span>
-          </>
-        )}
+        <Modal open={open} title={`How to get: ${n.title}`} onClose={() => setOpen(false)}>
+          <ol className="m-0 flex flex-col gap-2 rounded-2xl bg-vv-lavender-50 py-3.5 pl-9 pr-4 text-[15px] leading-snug text-vv-ink">
+            {n.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <span className="text-[13px] text-vv-body">Menus can move when the tool updates. Tell me if a step looks different.</span>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              className={BTN_LIME}
+              onClick={() => {
+                setOpen(false)
+                input.current?.click()
+              }}
+            >
+              {many ? 'Upload files' : 'Upload file'}
+            </button>
+            <button type="button" className={BTN_GHOST} onClick={() => setOpen(false)}>
+              Close
+            </button>
+          </div>
+        </Modal>
+        {mine.length > 0 && <QueueList items={mine} uq={uq} />}
       </div>
     </li>
   )
@@ -236,21 +311,26 @@ type Queued = {
   state: 'reading' | 'checking' | 'ready' | 'importing' | 'done' | 'error' | 'skipped'
   note?: string
   already?: ImportRecord
+  /** The row it was uploaded from (undefined = the big drop zone). */
+  need?: string
+  /** Uploaded on a row, but its columns say it's another export. */
+  otherReport?: string
 }
 let qid = 0
 
-function DropZone({ client: c, imports }: { client: ClientDetail; imports: ImportRecord[] }) {
+type UploadQueue = ReturnType<typeof useUploadQueue>
+
+/** One queue for the page: each row's Upload button and the big drop zone feed it (recognise → preview → import). */
+function useUploadQueue(c: ClientDetail, imports: ImportRecord[]) {
   const [queue, setQueue] = useState<Queued[]>([])
-  const [over, setOver] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
   const previewQ = usePreviewImport()
   const commitQ = useCommitImport(c.siteId)
   const update = (id: number, patch: Partial<Queued>) => setQueue((q) => q.map((x) => (x.id === id ? { ...x, ...patch } : x)))
 
-  const add = async (files: FileList | File[]) => {
+  const add = async (files: FileList | File[], need?: Need) => {
     for (const file of Array.from(files)) {
       const id = ++qid
-      setQueue((q) => [...q, { id, file, label: '…', state: 'reading' }])
+      setQueue((q) => [...q, { id, file, label: '…', state: 'reading', need: need?.key }])
       try {
         if (file.size > MAX_FILE_BYTES) throw new Error('Too big for one upload (over 3 MB). Use Keywords › Import with “Only keywords containing” (e.g. the city).')
         const p = await readCsvFile(file)
@@ -276,7 +356,8 @@ function DropZone({ client: c, imports }: { client: ClientDetail; imports: Impor
           throw new Error('Too big for one go. Use Keywords › Import with “Only keywords containing” (e.g. the city).')
         const label = REPORTS.find((r) => r.report === p.report)!.label
         const already = imports.find((i) => i.fileName === file.name && i.report === p.report)
-        update(id, { label: `${source === 'kp' ? 'Keyword Planner' : 'Semrush'} · ${label}`, payload, state: 'checking', already })
+        const otherReport = need && !need.reports.includes(p.report) ? `${source === 'kp' ? 'Keyword Planner' : 'Semrush'} ${label}` : undefined
+        update(id, { label: `${source === 'kp' ? 'Keyword Planner' : 'Semrush'} · ${label}`, payload, state: 'checking', already, otherReport })
         const preview = await previewQ.mutateAsync(payload)
         update(id, { preview, state: 'ready' })
       } catch (e) {
@@ -296,6 +377,25 @@ function DropZone({ client: c, imports }: { client: ClientDetail; imports: Impor
     }
   }
 
+  return { queue, add, importOne, skip: (id: number) => update(id, { state: 'skipped' }), busy: commitQ.isPending }
+}
+
+function QueueList({ items, uq }: { items: Queued[]; uq: UploadQueue }) {
+  return (
+    <ul className="m-0 mt-1 flex list-none flex-col gap-2 p-0" aria-live="polite">
+      {items.map((q) => (
+        <QueueRow key={q.id} q={q} onImport={() => void uq.importOne(q)} onSkip={() => uq.skip(q.id)} busy={uq.busy} />
+      ))}
+    </ul>
+  )
+}
+
+function DropZone({ uq }: { uq: UploadQueue }) {
+  const [over, setOver] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const add = uq.add
+  const loose = uq.queue.filter((q) => !q.need)
+
   return (
     <div className="flex flex-col gap-3 pt-2">
       <div
@@ -311,8 +411,8 @@ function DropZone({ client: c, imports }: { client: ClientDetail; imports: Impor
         }}
         className={`flex flex-col items-center gap-2 rounded-[18px] border-2 border-dashed px-5 py-7 text-center ${over ? 'border-vv-purple bg-vv-lavender-100' : 'border-vv-lavender bg-vv-lavender-50'}`}
       >
-        <span className="text-[17px] font-bold text-vv-ink">Drop the exports here</span>
-        <span className="text-[14px] text-vv-body">SEO Hub knows which file is which from its columns. Nothing is saved until you click Import.</span>
+        <span className="text-[17px] font-bold text-vv-ink">Or drop them all here</span>
+        <span className="text-[14px] text-vv-body">Several at once: SEO Hub knows which file is which from its columns. Nothing is saved until you click Import.</span>
         <button type="button" className={`${BTN_GHOST} mt-1`} onClick={() => input.current?.click()}>
           Choose files
         </button>
@@ -328,13 +428,7 @@ function DropZone({ client: c, imports }: { client: ClientDetail; imports: Impor
           }}
         />
       </div>
-      {queue.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-live="polite">
-          {queue.map((q) => (
-            <QueueRow key={q.id} q={q} onImport={() => void importOne(q)} onSkip={() => update(q.id, { state: 'skipped' })} busy={commitQ.isPending} />
-          ))}
-        </ul>
-      )}
+      {loose.length > 0 && <QueueList items={loose} uq={uq} />}
     </div>
   )
 }
@@ -361,6 +455,9 @@ function QueueRow({ q, onImport, onSkip, busy }: { q: Queued; onImport: () => vo
         {q.state === 'skipped' && <span className={`${PILL} bg-vv-st-todo text-vv-st-todo-ink`}>Skipped</span>}
       </div>
       {q.state === 'error' && <span className="text-[14px] font-semibold text-vv-red">{q.note}</span>}
+      {q.otherReport && q.state === 'ready' && (
+        <span className="text-[13px] font-semibold text-vv-orange-ink">This looks like a {q.otherReport} export, not this row’s file. Importing is fine: it ticks the right row.</span>
+      )}
       {p && q.state !== 'error' && (
         <span className="text-[14px] text-vv-body">
           {p.rows} rows · {p.newKeywords} new · {p.existing} already in · {p.skippedDuplicates} duplicates skipped · {p.filled} empty numbers {q.state === 'done' ? 'filled' : 'to fill'}

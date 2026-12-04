@@ -3,15 +3,53 @@
 // Works for every client: the city and services in the steps come from the client's own record.
 import type { ClientDetail, ImportRecord, ImportReport } from '../types/seo'
 
-export type UploadDay = { key: string; label: string; step: number; live: boolean; phase?: string }
+/** A day whose uploads / drafts live on its own Strategy Builder page (phases 3 + 4): the tab points there. */
+export type UploadElsewhere = { text: string; links: { label: string; path: string }[] }
+export type UploadDay = { key: string; label: string; step: number; live: boolean; elsewhere?: UploadElsewhere }
 
 // Strategy Builder days only: Day 3 (baseline) and Day 10 (results) uploads live in the client Overview (Nov 26).
+// Days 4–9 were built in phases 3 + 4 with their uploads on their own pages, so those tabs send you there
+// (Dec 4: they still said "Coming in phase 3 / 4").
 export const UPLOAD_DAYS: UploadDay[] = [
   { key: 'day1', label: 'Setup', step: 0, live: true },
   { key: 'day2', label: 'Keywords', step: 1, live: true },
-  { key: 'day4', label: 'GBP check', step: 3, live: false, phase: '4' },
-  { key: 'day56', label: 'Pages', step: 4, live: false, phase: '3' },
-  { key: 'day79', label: 'GBP + links', step: 6, live: false, phase: '4' },
+  {
+    key: 'day4',
+    label: 'GBP check',
+    step: 3,
+    live: false,
+    elsewhere: {
+      text: 'Map screenshots per service go on the GBP check page: Claude reads the competitors into the table, you review and approve.',
+      links: [{ label: 'Open GBP check', path: 'strategy/gbp' }],
+    },
+  },
+  {
+    key: 'day56',
+    label: 'Pages',
+    step: 4,
+    live: false,
+    elsewhere: {
+      text: 'No exports needed: the site plan, hotspots and page briefs are built from the keywords and setup already in. Claude drafts them on those pages, you review and approve.',
+      links: [
+        { label: 'Sitemap + hotspots', path: 'strategy/pages' },
+        { label: 'Site plan', path: 'strategy/plan' },
+        { label: 'Page briefs', path: 'strategy/briefs' },
+      ],
+    },
+  },
+  {
+    key: 'day79',
+    label: 'GBP + links',
+    step: 6,
+    live: false,
+    elsewhere: {
+      text: 'GBP posts and products are drafted on GBP care. The Semrush Backlink Gap CSV goes on the Links page.',
+      links: [
+        { label: 'GBP care', path: 'strategy/gbp-care' },
+        { label: 'Links', path: 'strategy/links' },
+      ],
+    },
+  },
 ]
 
 export type Need = {
