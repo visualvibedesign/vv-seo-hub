@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
+import LeadsByPage from '../../components/overview/LeadsByPage'
 import BaselineCompare from '../../components/overview/BaselineCompare'
 import ThisWeekCard from '../../components/overview/SiteWeekParts'
 import { useNotes } from '../../hooks/useNotes'
@@ -76,6 +77,7 @@ export default function OverviewPage() {
           <>
             <LinkedNumbers siteId={c.siteId} part="traffic" />
             <WebsiteVisits siteId={c.siteId} siteUrl={c.siteUrl} />
+            <LeadsByPage siteId={c.siteId} siteUrl={c.siteUrl} />
           </>
         )}
         {tab === 'local' && (

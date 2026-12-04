@@ -1,7 +1,7 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
 import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
-import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteVisits, SiteWeek } from '../../src/types/seo.js'
+import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteLeads, SiteVisits, SiteWeek } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
@@ -69,6 +69,40 @@ function weekOf(w: Weekly): SiteWeek | null {
   }
 }
 
+const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
+
+/** The stored `weekly.cro` (cleaned on check-in) → the Leads by page card. null = not in the last check-in. */
+function leadsOf(w: Weekly): SiteLeads | null {
+  const c = isObj(w) && isObj(w.cro) ? w.cro : null
+  if (!c) return null
+  return {
+    days: num(c.days),
+    clarity: c.clarity === true,
+    clarityProblem: c.clarity_problem === true,
+    sessions: num(c.sessions),
+    leads: num(c.leads),
+    unknown: num(c.unknown),
+    conv: num(c.conv),
+    scroll: num(c.scroll),
+    pages: rows(c.pages).map((p) => ({
+      path: str(p.path),
+      title: str(p.title),
+      traffic: num(p.traf),
+      sessions: num(p.sess),
+      views: num(p.views),
+      leads: num(p.leads),
+      conv: num(p.conv),
+      scroll: num(p.scroll),
+      time: num(p.time),
+      rage: num(p.rage),
+      dead: num(p.dead),
+      quick: num(p.quick),
+      errors: num(p.errors),
+    })),
+    tips: rows(c.tips).flatMap((t) => (str(t.title) ? [{ level: TIP_LEVELS.find((l) => l === t.level) ?? 'info', title: t.title as string, text: str(t.text), path: str(t.path) }] : [])),
+  }
+}
+
 /** The plugin says score 0 for a site with no pages to score: that's "no score", not 0. */
 const scoreOf = (s: Summary) => (s && s.pages !== 0 ? num(s.score) : null)
 
@@ -114,7 +148,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
   if (kind === 'staging' && !s) throw new VibeInputError('This client has no staging site.')
   const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
-  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null }
+  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null, leads: null }
   if (!s || facts.moved) return empty
   const [listR, goneR] = await Promise.all([
     db().from('seo_site_checkins').select('received_at, pages_cut').eq('site', s.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),
@@ -154,5 +188,6 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     visits: visitsOf(s.weekly),
     visitsMonth: last30Of(s.weekly?.month),
     week: weekOf(s.weekly),
+    leads: leadsOf(s.weekly),
   }
 }

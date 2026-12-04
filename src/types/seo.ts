@@ -783,6 +783,28 @@ export interface SiteData {
   visitsMonth: SiteVisits | null
   /** The site's week (`weekly`). null = the last check-in didn't send it ("Include in the weekly SEO report" is off). */
   week: SiteWeek | null
+  /** Which pages bring leads, last 30 days (`weekly.cro`). null = not in the last check-in. */
+  leads: SiteLeads | null
+}
+
+/** Leads by page, as the site worked it out (Vibe SEO's monthly report). Leads = Fluent Forms entries only. */
+export interface SiteLeads {
+  days: number | null
+  /** Clarity connected: traffic = Clarity sessions; otherwise page views */
+  clarity: boolean
+  /** Clarity reports an error on the site (its text is never kept) */
+  clarityProblem: boolean
+  sessions: number | null
+  /** null = Fluent Forms isn't active on the site (never 0) */
+  leads: number | null
+  /** Leads with no page recorded */
+  unknown: number | null
+  /** Leads ÷ traffic, % */
+  conv: number | null
+  scroll: number | null
+  /** Up to 12, busiest first. Clarity-only fields are null without Clarity. */
+  pages: { path: string | null; title: string | null; traffic: number | null; sessions: number | null; views: number | null; leads: number | null; conv: number | null; scroll: number | null; time: number | null; rage: number | null; dead: number | null; quick: number | null; errors: number | null }[]
+  tips: { level: 'bad' | 'warn' | 'info' | 'good'; title: string; text: string | null; path: string | null }[]
 }
 
 /** The "This week" card. Each null = the site didn't send that part. */
