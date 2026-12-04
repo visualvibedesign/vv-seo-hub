@@ -33,6 +33,14 @@ function PageLink({ siteUrl, path, title }: { siteUrl: string; path: string | nu
   )
 }
 
+/** Clarity columns, % of the page's Clarity sessions. Red from the plugin's own "hot" marks (SEO → Monthly report). */
+const CLARITY_COLS: { key: 'scroll' | 'rage' | 'dead' | 'quick'; label: string; hot: number | null }[] = [
+  { key: 'scroll', label: 'Scroll', hot: null },
+  { key: 'rage', label: 'Rage', hot: 5 },
+  { key: 'dead', label: 'Dead', hot: 10 },
+  { key: 'quick', label: 'Quick back', hot: 15 },
+]
+
 const TIP_TONE: Record<SiteLeads['tips'][number]['level'], { bg: string; ink: string; label: string }> = {
   bad: { bg: 'bg-vv-pink-100', ink: 'text-vv-pink-ink', label: 'Fix' },
   warn: { bg: 'bg-vv-orange-100', ink: 'text-vv-orange-ink', label: 'Check' },
@@ -68,9 +76,9 @@ function Body({ l, siteUrl, counterNew }: { l: SiteLeads; siteUrl: string; count
       {l.pages.length > 0 ? (
         <div className="-mx-5">
           <LilacTable
-            minWidth={460}
-            right={[1, 2, 3]}
-            head={['Page', traffic, 'Leads', 'Conv.']}
+            minWidth={l.clarity ? 720 : 460}
+            right={l.clarity ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3]}
+            head={['Page', traffic, 'Leads', 'Conv.', ...(l.clarity ? CLARITY_COLS.map((c) => c.label) : [])]}
             rows={l.pages.map((p) => [
               <span key="p" className="block max-w-[340px] truncate">
                 <PageLink siteUrl={siteUrl} path={p.path} title={p.title} />
@@ -78,6 +86,16 @@ function Body({ l, siteUrl, counterNew }: { l: SiteLeads; siteUrl: string; count
               <span key="t" className="tabular-nums">{p.traffic === null ? '—' : n(p.traffic)}</span>,
               <span key="l" className={`tabular-nums ${p.leads ? 'font-semibold text-vv-green-ink' : ''}`}>{p.leads === null ? '—' : n(p.leads)}</span>,
               <span key="c" className="tabular-nums">{p.conv === null ? '—' : pc(p.conv)}</span>,
+              ...(l.clarity
+                ? CLARITY_COLS.map((c) => {
+                    const v = p[c.key]
+                    return (
+                      <span key={c.key} className={`tabular-nums ${v !== null && c.hot !== null && v >= c.hot ? 'font-semibold text-vv-red' : ''}`}>
+                        {v === null ? '—' : pc(v)}
+                      </span>
+                    )
+                  })
+                : []),
             ])}
           />
         </div>

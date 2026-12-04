@@ -3,9 +3,11 @@ import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
+import ClarityWeek from '../../components/overview/ClarityWeek'
 import LeadsByPage from '../../components/overview/LeadsByPage'
+import SiteKitSearch from '../../components/overview/SiteKitSearch'
 import BaselineCompare from '../../components/overview/BaselineCompare'
-import ThisWeekCard from '../../components/overview/SiteWeekParts'
+import ThisWeekCard, { NextMovesCard } from '../../components/overview/SiteWeekParts'
 import { useNotes } from '../../hooks/useNotes'
 import { useGoogleSetup } from '../../hooks/useGoogle'
 import ConnectGoogle from '../../components/overview/ConnectGoogle'
@@ -70,6 +72,7 @@ export default function OverviewPage() {
         {tab === 'search' && (
           <>
             <LinkedNumbers siteId={c.siteId} part="search" />
+            <SiteKitSearch siteId={c.siteId} />
             <RankingsCard client={c} />
           </>
         )}
@@ -78,6 +81,7 @@ export default function OverviewPage() {
             <LinkedNumbers siteId={c.siteId} part="traffic" />
             <WebsiteVisits siteId={c.siteId} siteUrl={c.siteUrl} />
             <LeadsByPage siteId={c.siteId} siteUrl={c.siteUrl} />
+            <ClarityWeek siteId={c.siteId} siteUrl={c.siteUrl} />
           </>
         )}
         {tab === 'local' && (
@@ -89,6 +93,7 @@ export default function OverviewPage() {
         {tab === 'progress' && (
           <>
             <ThisWeekCard siteId={c.siteId} siteUrl={c.siteUrl} />
+            <NextMovesCard siteId={c.siteId} />
             <BaselineCompare siteId={c.siteId} />
             <NotesPreview client={c} />
           </>

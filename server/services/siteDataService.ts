@@ -1,7 +1,7 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
 import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
-import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteLeads, SiteVisits, SiteWeek } from '../../src/types/seo.js'
+import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteClarity, SiteKitGsc, SiteLeads, SiteVisits, SiteWeek } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
@@ -74,6 +74,42 @@ function weekOf(w: Weekly): SiteWeek | null {
     changed: Array.isArray(w.changed)
       ? rows(w.changed).flatMap((c) => (str(c.title) || str(c.path) ? [{ title: str(c.title), kind: c.kind === 'new' ? ('new' as const) : ('updated' as const), path: str(c.path), on: str(c.on) }] : []))
       : null,
+    wins: Array.isArray(w.wins) ? rows(w.wins).flatMap((x) => (str(x.title) ? [{ title: x.title as string, text: str(x.text) }] : [])) : null,
+    links: Array.isArray(w.links) ? rows(w.links).flatMap((x) => (str(x.from) && str(x.anchor) && str(x.to) ? [{ from: x.from as string, anchor: x.anchor as string, to: x.to as string }] : [])) : null,
+    linksTotal: num(w.links_total),
+  }
+}
+
+/** A stored pair that may have decimals (positions): [now, before] → { now, before }. */
+function decPair(v: unknown): { now: number; before: number | null } | null {
+  return Array.isArray(v) && num(v[0]) !== null ? { now: v[0] as number, before: num(v[1]) } : null
+}
+
+/** The stored `weekly.gsc` (the site's Search Console through Site Kit, cleaned on check-in). null = not sent. */
+function siteKitGscOf(w: Weekly): SiteKitGsc | null {
+  const g = isObj(w) && isObj(w.gsc) ? w.gsc : null
+  if (!g) return null
+  return {
+    from: str(g.from),
+    to: str(g.to),
+    clicks: pairOf(g.clicks),
+    impressions: pairOf(g.impr),
+    position: decPair(g.pos),
+    queries: rows(g.queries).flatMap((q) => (str(q.search) ? [{ search: q.search as string, clicks: num(q.clicks), impressions: num(q.impr), position: num(q.pos) }] : [])),
+    striking: rows(g.striking).flatMap((q) => (str(q.search) ? [{ search: q.search as string, position: num(q.pos), impressions: num(q.impr) }] : [])),
+    lowCtr: rows(g.lowctr).flatMap((q) => (str(q.path) ? [{ path: q.path as string, ctr: num(q.ctr), impressions: num(q.impr) }] : [])),
+  }
+}
+
+/** The stored `weekly.clarity` (cleaned on check-in). null = the site has no Clarity, or didn't send it. */
+function clarityOf(w: Weekly): SiteClarity | null {
+  const c = isObj(w) && isObj(w.clarity) ? w.clarity : null
+  if (!c) return null
+  return {
+    days: num(c.days),
+    sessions: num(c.sessions),
+    top: rows(c.top).flatMap((t) => (str(t.issue) && str(t.path) && num(t.sessions) !== null ? [{ issue: t.issue as string, path: t.path as string, sessions: t.sessions as number }] : [])),
+    problem: c.problem === true,
   }
 }
 
@@ -156,7 +192,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
   if (kind === 'staging' && !s) throw new VibeInputError('This client has no staging site.')
   const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
-  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null, leads: null }
+  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null, leads: null, siteKitGsc: null, clarity: null }
   if (!s || facts.moved) return empty
   const [listR, goneR] = await Promise.all([
     db().from('seo_site_checkins').select('received_at, pages_cut').eq('site', s.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),
@@ -197,5 +233,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     visitsMonth: last30Of(s.weekly?.month),
     week: weekOf(s.weekly),
     leads: leadsOf(s.weekly),
+    siteKitGsc: siteKitGscOf(s.weekly),
+    clarity: clarityOf(s.weekly),
   }
 }

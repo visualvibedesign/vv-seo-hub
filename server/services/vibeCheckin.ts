@@ -167,6 +167,97 @@ function ai(v: unknown) {
   return Object.fromEntries(AI_NAMES.flatMap((n) => (n in v && pair(v[n]) ? [[n, pair(v[n])]] : [])))
 }
 
+/** A full web address inside a sentence → its path only (query and #part dropped), so no query data is kept. */
+const urlsToPaths = (v: unknown): unknown =>
+  typeof v === 'string'
+    ? v.replace(/https?:\/\/[^\s"'“”‘’<>()]+/gi, (u) => {
+        try {
+          return new URL(u).pathname
+        } catch {
+          return ''
+        }
+      })
+    : v
+
+/** `weekly.wins`: up to 6 × [title, text, admin link]. The admin link is never kept; a win with an @ is dropped. */
+function wins(v: unknown) {
+  return list(v)
+    .slice(0, 6)
+    .map(list)
+    .filter((w) => !w.slice(0, 2).some((t) => typeof t === 'string' && t.includes('@')))
+    .map((w) => ({ title: text(urlsToPaths(w[0]), 160), text: text(urlsToPaths(w[1]), 400) }))
+    .filter((w) => w.title)
+}
+
+/** `weekly.links`: up to 3 × [from page title, anchor, to page title]. A row with any part left out is dropped. */
+function links(v: unknown) {
+  return list(v)
+    .slice(0, 3)
+    .map(list)
+    .map((l) => ({ from: text(l[0], 160), anchor: text(l[1], 120), to: text(l[2], 160) }))
+    .filter((l) => l.from && l.anchor && l.to)
+}
+
+const ymd = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+
+/** A Google search as typed: plain text, no address, no @. */
+const search = (v: unknown) => {
+  const t = text(v, 120)
+  return t && !t.includes('@') ? t : null
+}
+
+/**
+ * `weekly.gsc`: the site's Search Console through Site Kit, last full week (ending 3 days ago) vs the week before.
+ * Counts as sent; positions and CTR keep 1 decimal. Searches through text(); low-CTR pages as paths only.
+ */
+function gsc(v: unknown) {
+  if (!isObj(v)) return null
+  const r = list(v.range)
+  const p = list(v.pos)
+  const out = {
+    from: ymd(r[0]),
+    to: ymd(r[1]),
+    clicks: pair(v.clicks),
+    impr: pair(v.impr),
+    pos: pct(p[0], 1000) === null ? null : [pct(p[0], 1000), pct(p[1], 1000)],
+    queries: list(v.queries)
+      .slice(0, 5)
+      .map(list)
+      .map((q) => ({ search: search(q[0]), clicks: int(q[1]), impr: int(q[2]), pos: pct(q[3], 1000) }))
+      .filter((q) => q.search),
+    striking: list(v.striking)
+      .slice(0, 3)
+      .map(list)
+      .map((q) => ({ search: search(q[0]), pos: pct(q[1], 1000), impr: int(q[2]) }))
+      .filter((q) => q.search),
+    lowctr: list(v.lowctr)
+      .slice(0, 2)
+      .map(list)
+      .map((q) => ({ path: path(q[0]), ctr: pct(q[1], 100), impr: int(q[2]) }))
+      .filter((q) => q.path),
+  }
+  return out.clicks || out.impr ? out : null
+}
+
+/**
+ * `weekly.clarity` (only when the site has a Clarity token): days with data, sessions, top 4 issues as
+ * [issue, page, sessions]. The page may come as a full address: only its path is kept. Clarity's own error text is
+ * never kept, only that there is one.
+ */
+function clarity(v: unknown) {
+  if (!isObj(v)) return null
+  return {
+    days: int(v.days, 366),
+    sessions: int(v.sessions),
+    top: list(v.top)
+      .slice(0, 4)
+      .map(list)
+      .map((t) => ({ issue: text(t[0], 60), path: path(urlsToPaths(t[1])), sessions: int(t[2]) }))
+      .filter((t) => t.issue && t.path && t.sessions !== null),
+    problem: typeof v.error === 'string' && v.error.trim() !== '',
+  }
+}
+
 const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
 
 /**
@@ -229,6 +320,11 @@ function weekly(v: unknown) {
     care,
     month: last30(v.days30), // stored as `month` (no migration); never `v.month` = last calendar month
     cro: cro(v.cro),
+    wins: Array.isArray(v.wins) ? wins(v.wins) : null,
+    links: Array.isArray(v.links) ? links(v.links) : null,
+    links_total: int(v.links_total),
+    gsc: gsc(v.gsc),
+    clarity: clarity(v.clarity),
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }

@@ -788,6 +788,36 @@ export interface SiteData {
   week: SiteWeek | null
   /** Which pages bring leads, last 30 days (`weekly.cro`). null = not in the last check-in. */
   leads: SiteLeads | null
+  /** The site's own Search Console through Site Kit (`weekly.gsc`). Shown only while the hub's own isn't connected. */
+  siteKitGsc: SiteKitGsc | null
+  /** Microsoft Clarity's week as the site sent it (`weekly.clarity`). null = the site has no Clarity. */
+  clarity: SiteClarity | null
+}
+
+export interface SiteClarity {
+  /** Days with Clarity data in the week */
+  days: number | null
+  sessions: number | null
+  /** Up to 4 issues, most first: "Rage clicks" on a page (path only), in how many sessions */
+  top: { issue: string; path: string; sessions: number }[]
+  /** Clarity reports an error on the site (its text is never kept) */
+  problem: boolean
+}
+
+/** Search Console as the site's Site Kit sent it: last full week (ending 3 days ago) vs the week before. */
+export interface SiteKitGsc {
+  /** YYYY-MM-DD */
+  from: string | null
+  to: string | null
+  clicks: { now: number; before: number | null } | null
+  impressions: { now: number; before: number | null } | null
+  /** Average position (1 decimal); lower is better */
+  position: { now: number; before: number | null } | null
+  queries: { search: string; clicks: number | null; impressions: number | null; position: number | null }[]
+  /** Page 1–2, just out of reach (position 8–20, 20+ impressions) */
+  striking: { search: string; position: number | null; impressions: number | null }[]
+  /** Seen a lot, rarely clicked (path only) */
+  lowCtr: { path: string; ctr: number | null; impressions: number | null }[]
 }
 
 /** Leads by page, as the site worked it out (Vibe SEO's monthly report). Leads = Fluent Forms entries only. */
@@ -820,6 +850,12 @@ export interface SiteWeek {
   care: { done: number; total: number } | null
   /** Up to 12 pages added or updated this week */
   changed: { title: string | null; kind: 'new' | 'updated'; path: string | null; on: string | null }[] | null
+  /** The site's quick wins (up to 6), admin links left out. null = not in the last check-in. */
+  wins: { title: string; text: string | null }[] | null
+  /** Internal link ideas (up to 3): add a link on `from` with `anchor` pointing to `to`. null = not sent. */
+  links: { from: string; anchor: string; to: string }[] | null
+  /** How many link ideas the site has in all */
+  linksTotal: number | null
 }
 
 /** One period (7 or 30 days) on the site's own counter vs the period before. Counts are exactly what the site sent. */
