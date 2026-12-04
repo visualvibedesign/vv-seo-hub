@@ -11,11 +11,11 @@ import Select from '../../components/ui/Select'
 import { usePages } from '../../hooks/usePages'
 import { useSiteData } from '../../hooks/useSiteData'
 import { useSiteKind } from '../../hooks/useSiteKind'
-import { agencyDateTime } from '../../lib/agencyTime'
+import { agencyDate, agencyDateTime } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
 import { pageListNote, whyNot } from '../../lib/siteConnection'
-import { comparePage, HIDDEN, isTemplate, matchPages, META_LEN, pageIssues, pathOfUrl, planState, textLength, TITLE_LEN, type FieldCompare, type Issue, type PlanState } from '../../lib/siteData'
+import { comparePage, counterOldEnough, HIDDEN, isTemplate, LOSING_MIN, losingVisits, matchPages, META_LEN, noVisits, pageIssues, pathOfUrl, planState, textLength, TITLE_LEN, type FieldCompare, type Issue, type PlanState } from '../../lib/siteData'
 import { BTN_GHOST, PILL, siteLabel } from '../../lib/ui'
 import type { ClientDetail, LivePage, SiteData, SiteKind, SitePage } from '../../types/seo'
 
@@ -37,13 +37,16 @@ function rowsOf(d: SiteData, plan: SitePage[], siteUrl: string, liveUrl: string)
 }
 
 const has = (kind: Issue['kind']) => (r: Row) => r.issues.some((i) => i.kind === kind)
-const FILTERS: { key: string; label: string; test: (r: Row) => boolean }[] = [
+/** `views` filters only show once the site sends page views; "No visits" only once its counter is old enough. */
+const FILTERS: { key: string; label: string; views?: 'any' | 'old'; test: (r: Row, counterOk: boolean) => boolean }[] = [
   { key: 'all', label: 'All pages', test: () => true },
   { key: 'problems', label: 'Problems', test: (r) => r.issues.some((i) => i.level === 'problem') },
   { key: 'meta', label: 'Missing meta', test: has('meta') },
   { key: 'keyphrase', label: 'Missing keyphrase', test: has('keyphrase') },
   { key: 'alt', label: 'Missing alt', test: has('alt') },
   { key: 'dup', label: 'Duplicates', test: has('dup') },
+  { key: 'losing', label: 'Losing visits', views: 'any', test: (r) => !!r.live && losingVisits(r.live) },
+  { key: 'novisits', label: 'No visits in 30 days', views: 'old', test: (r, ok) => !!r.live && noVisits(r.live, ok) },
 ]
 
 export default function SiteCheckPage() {
@@ -63,7 +66,11 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
   const problem = dataQ.error ?? pagesQ.error
   const site = siteLabel(siteUrl)
   const checked = Boolean(d?.listAt && plan) // both loaded, so a count is never a passing 0
-  const shown = rows.filter(FILTERS.find((f) => f.key === filter)!.test)
+  const hasViews = (d?.pages ?? []).some((p) => p.views30 !== null)
+  const counterOk = Boolean(d && counterOldEnough(d))
+  const filters = FILTERS.filter((f) => !f.views || (hasViews && (f.views === 'any' || counterOk)))
+  const pick = filters.find((f) => f.key === filter) ?? filters[0]!
+  const shown = rows.filter((r) => pick.test(r, counterOk))
   const count = (level: Issue['level']) => rows.reduce((n, r) => n + r.issues.filter((i) => i.level === level).length, 0)
   const known = (d?.pages ?? []).filter((p) => p.indexed !== null)
 
@@ -107,9 +114,9 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
           <span className="text-[13px] font-semibold text-vv-body">Show</span>
           <Select
             label="Show"
-            value={filter}
             onChange={setFilter}
-            options={FILTERS.map((f) => ({ value: f.key, label: `${f.label} · ${f.key === 'dup' && d?.dups === null ? '—' : rows.filter(f.test).length}` }))}
+            value={pick.key}
+            options={filters.map((f) => ({ value: f.key, label: `${f.label} · ${f.key === 'dup' && d?.dups === null ? '—' : rows.filter((r) => f.test(r, counterOk)).length}` }))}
             wrapClassName="w-[240px] max-w-full"
             className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink"
           />
@@ -151,6 +158,7 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
 
         <div className="flex min-w-0 flex-col gap-4">
           {d && <FromPlugin d={d} />}
+          {d && checked && <ToWorkOn rows={rows} counterOk={counterOk} hasViews={hasViews} />}
           {d && (
             <Panel title="This week" sub={kind === 'live' ? 'From the site’s weekly report' : 'From the staging site’s weekly report'}>
               <WeekBody w={d.week} siteUrl={siteUrl} checkedIn={Boolean(d.lastCheckinAt)} />
@@ -196,10 +204,10 @@ function Length({ value, missing, range }: { value: string | null; missing: bool
 function PagesTable({ rows }: { rows: Row[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[680px] border-collapse text-[13px]">
+      <table className="w-full min-w-[760px] border-collapse text-[13px]">
         <thead>
           <tr className="bg-vv-lavender-50 text-left text-[11px] uppercase tracking-[0.05em] text-vv-purple-ink">
-            {['Page', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Noindex'].map((h) => (
+            {['Page', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Views 30d', 'Noindex'].map((h) => (
               <th key={h} scope="col" className="px-2 py-2.5 font-bold first:pl-5 last:pr-5">
                 {h}
               </th>
@@ -246,6 +254,7 @@ function PagesTable({ rows }: { rows: Row[] }) {
                   )}
                 </td>
                 <td className="px-2 py-2.5 tabular-nums">{l && l.missingAlt !== null ? l.missingAlt > 0 ? <Chip cls={WARN}>{l.missingAlt}</Chip> : 0 : <Dash />}</td>
+                <td className="px-2 py-2.5 tabular-nums">{l && l.views30 !== null ? <Views l={l} /> : <Dash />}</td>
                 <td className="py-2.5 pl-2 pr-5">{l && l.indexed !== null ? l.indexed ? <span className="text-vv-muted">No</span> : <Chip cls={BAD}>Yes</Chip> : <Dash />}</td>
               </tr>
             )
@@ -336,5 +345,88 @@ function CountTile({ label, n, bad = false, plain = false }: { label: string; n:
       </span>
       <span className="text-[12px] leading-tight text-vv-body">{label}</span>
     </div>
+  )
+}
+
+/** A page's views, last 30 days, and the 30 before under it. */
+function Views({ l }: { l: LivePage }) {
+  const losing = losingVisits(l)
+  return (
+    <span className="flex flex-col">
+      <span className={losing ? 'font-semibold text-vv-red' : ''}>{l.views30!.toLocaleString('en-US')}</span>
+      {l.views30Before !== null && <span className="text-[11px] text-vv-body">was {l.views30Before.toLocaleString('en-US')}</span>}
+    </span>
+  )
+}
+
+const WORK_SHOWN = 8
+
+/** Pages to work on, from the site's own page views (last 30 days vs the 30 before), with each page's last edit. */
+function ToWorkOn({ rows, counterOk, hasViews }: { rows: Row[]; counterOk: boolean; hasViews: boolean }) {
+  const live = rows.flatMap((r) => (r.live ? [{ l: r.live, planned: !!r.plan }] : []))
+  const losing = live.filter((x) => losingVisits(x.l)).sort((a, b) => b.l.views30Before! - b.l.views30! - (a.l.views30Before! - a.l.views30!))
+  const none = live.filter((x) => noVisits(x.l, counterOk))
+  const edited = (l: LivePage) => (l.lastEdited ? `edited ${agencyDate(l.lastEdited)}` : 'last edit not sent')
+  const list = (items: typeof live, line: (l: LivePage) => string) => (
+    <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
+      {items.slice(0, WORK_SHOWN).map(({ l, planned }) => (
+        <li key={l.id} className="flex flex-col border-0 border-t border-solid border-vv-line py-2 first:border-t-0 first:pt-0">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-vv-ink no-underline hover:text-vv-purple-deep hover:underline [overflow-wrap:anywhere]">
+              {pathOfUrl(l.url)}
+            </a>
+            {planned && <span className="rounded-full bg-vv-lavender-100 px-2 py-0.5 text-[11px] font-bold text-vv-purple-ink">In the site plan</span>}
+          </span>
+          <span className="text-[12px] text-vv-body">
+            {line(l)} · {edited(l)}
+          </span>
+        </li>
+      ))}
+      {items.length > WORK_SHOWN && <li className="pt-1 text-[12px] text-vv-body">+{items.length - WORK_SHOWN} more: pick it under Show</li>}
+    </ul>
+  )
+  return (
+    <Panel title="Pages to work on" sub="From the site’s own page views, last 30 days vs the 30 before">
+      {!hasViews ? (
+        <p className="m-0 text-[13px] text-vv-body">
+          The site doesn’t send page views yet. It needs Vibe SEO 1.4.0, the visit counter on and “Include in the weekly SEO report” on. They show from its next check-in.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
+            <span className={HEAD}>Losing visits</span>
+            <span className="text-[12px] text-vv-body">
+              {LOSING_MIN}+ views before and down 30% or more: refresh the page.
+            </span>
+            {losing.length ? (
+              list(losing, (l) => `${l.views30Before!.toLocaleString('en-US')} → ${l.views30!.toLocaleString('en-US')} views (−${Math.round((1 - l.views30! / l.views30Before!) * 100)}%)`)
+            ) : (
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-vv-green-ink">
+                <Icon name="check" className="h-4 w-4" />
+                No page is losing visits
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col gap-2 border-0 border-t border-solid border-vv-line pt-3.5">
+            <span className={HEAD}>No visits in 30 days</span>
+            {!counterOk ? (
+              <span className="text-[13px] text-vv-body">The visit counter is too new to tell.</span>
+            ) : (
+              <>
+                <span className="text-[12px] text-vv-body">Published, not set to noindex, 0 views: link to it, merge it or drop it. New pages can show 0 too: the site doesn’t send publish dates.</span>
+                {none.length ? (
+                  list(none, (l) => `0 views${l.views30Before ? ` (${l.views30Before.toLocaleString('en-US')} before)` : ''}`)
+                ) : (
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-vv-green-ink">
+                    <Icon name="check" className="h-4 w-4" />
+                    Every page had visits
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </Panel>
   )
 }

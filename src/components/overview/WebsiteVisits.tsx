@@ -59,6 +59,30 @@ const pageHref = (siteUrl: string, path: string) => {
   }
 }
 
+/** "12 visits from AI assistants (ChatGPT 9, Perplexity 3), up from 5". 30 days only; nothing when not sent. */
+function AiLine({ ai }: { ai: NonNullable<SiteVisits['ai']> }) {
+  const now = ai.reduce((s, a) => s + a.now, 0)
+  const known = ai.every((a) => a.before !== null)
+  const before = ai.reduce((s, a) => s + (a.before ?? 0), 0)
+  const by = ai.filter((a) => a.now > 0).sort((a, b) => b.now - a.now)
+  const prev = !known || !ai.length ? '' : before === now ? `, same as the 30 days before` : now === 0 ? ` (${before} in the 30 days before)` : `, ${now > before ? 'up' : 'down'} from ${before}`
+  return (
+    <p className="m-0 rounded-[14px] bg-vv-lavender-50 px-3.5 py-2.5 text-[13px] text-vv-body">
+      {now === 0 ? (
+        <>No visits from AI assistants{prev}.</>
+      ) : (
+        <>
+          <strong className="text-vv-ink">
+            {now} visit{now === 1 ? '' : 's'} from AI assistants
+          </strong>{' '}
+          ({by.map((a) => `${a.name} ${a.now}`).join(', ')}){prev}.
+        </>
+      )}{' '}
+      <span className="text-[12px]">ChatGPT, Perplexity, Claude and Gemini.</span>
+    </p>
+  )
+}
+
 function Body({ v, span, siteUrl }: { v: SiteVisits; span: Span; siteUrl: string }) {
   return (
     <>
@@ -66,6 +90,7 @@ function Body({ v, span, siteUrl }: { v: SiteVisits; span: Span; siteUrl: string
         <Tile tone="purple" label="Visitors" value={v.visitors ? v.visitors.now : '—'} note={v.visitors ? <Change n={v.visitors} span={span} /> : 'Not sent'} />
         <Tile tone="green" label="Page views" value={v.views ? v.views.now : '—'} note={v.views ? <Change n={v.views} span={span} /> : 'Not sent'} />
       </div>
+      {span === 30 && v.ai && <AiLine ai={v.ai} />}
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 [@media(max-width:760px)]:grid-cols-1">
         <List
           head="Top pages"

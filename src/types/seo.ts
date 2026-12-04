@@ -744,6 +744,9 @@ export interface LivePage {
   /** false = noindex set on the page itself (site-wide defaults aren't seen, and it isn't Search Console's word on it) */
   indexed: boolean | null
   lastEdited: string | null
+  /** Page views, last 30 days and the 30 before (site's own counter, 1.4.0+). null = not sent (counter off), never 0. */
+  views30: number | null
+  views30Before: number | null
 }
 
 export interface SiteData {
@@ -783,6 +786,28 @@ export interface SiteData {
   visitsMonth: SiteVisits | null
   /** The site's week (`weekly`). null = the last check-in didn't send it ("Include in the weekly SEO report" is off). */
   week: SiteWeek | null
+  /** Which pages bring leads, last 30 days (`weekly.cro`). null = not in the last check-in. */
+  leads: SiteLeads | null
+}
+
+/** Leads by page, as the site worked it out (Vibe SEO's monthly report). Leads = Fluent Forms entries only. */
+export interface SiteLeads {
+  days: number | null
+  /** Clarity connected: traffic = Clarity sessions; otherwise page views */
+  clarity: boolean
+  /** Clarity reports an error on the site (its text is never kept) */
+  clarityProblem: boolean
+  sessions: number | null
+  /** null = Fluent Forms isn't active on the site (never 0) */
+  leads: number | null
+  /** Leads with no page recorded */
+  unknown: number | null
+  /** Leads ÷ traffic, % */
+  conv: number | null
+  scroll: number | null
+  /** Up to 12, busiest first. Clarity-only fields are null without Clarity. */
+  pages: { path: string | null; title: string | null; traffic: number | null; sessions: number | null; views: number | null; leads: number | null; conv: number | null; scroll: number | null; time: number | null; rage: number | null; dead: number | null; quick: number | null; errors: number | null }[]
+  tips: { level: 'bad' | 'warn' | 'info' | 'good'; title: string; text: string | null; path: string | null }[]
 }
 
 /** The "This week" card. Each null = the site didn't send that part. */
@@ -805,6 +830,8 @@ export interface SiteVisits {
   views: { now: number; before: number | null } | null
   top: { title: string | null; views: number; path: string | null }[]
   sources: { name: string; visits: number }[]
+  /** Visits from AI assistants (ChatGPT, Perplexity, Claude, Gemini), 30 days only. [] = none; null = not sent. */
+  ai: { name: string; now: number; before: number | null }[] | null
 }
 
 export interface ClientDeleteCheck {

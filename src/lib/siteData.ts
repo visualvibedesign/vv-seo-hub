@@ -163,3 +163,22 @@ export function pageIssues(l: LivePage, p: SitePage | null, fields: FieldCompare
 
 /** Same steps as the plugin: 75+ good, 50–74 ok, under 50 low. */
 export const scoreTone = (n: number): string => (n >= 75 ? 'bg-vv-st-done text-vv-st-done-ink' : n >= 50 ? 'bg-vv-orange-100 text-vv-orange-ink' : 'bg-vv-red-100 text-vv-red')
+
+// ---- Page views per page (Vibe SEO 1.4.0+ `pages[].views30`, migration 0028) ---------------------------------------
+// The site's own counter, last 30 days vs the 30 before. null = not sent (counter off): never "no visits".
+
+/** Losing visits: at least 20 views in the 30 days before, and down 30% or more. */
+export const LOSING_MIN = 20
+export function losingVisits(l: LivePage): boolean {
+  return l.views30 !== null && l.views30Before !== null && l.views30Before >= LOSING_MIN && l.views30 <= l.views30Before * 0.7
+}
+
+/** The counter has views in the 30 days before (`days30.views[1] > 0`). If not, it's too new to say a page gets none. */
+export function counterOldEnough(d: Pick<SiteData, 'visitsMonth'>): boolean {
+  return (d.visitsMonth?.views?.before ?? 0) > 0
+}
+
+/** No visits in 30 days: a published page not set to noindex with 0 views, only once the counter is old enough. */
+export function noVisits(l: LivePage, counterOk: boolean): boolean {
+  return counterOk && l.views30 === 0 && l.indexed !== false
+}

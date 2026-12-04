@@ -1,7 +1,7 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
 import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
-import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteVisits, SiteWeek } from '../../src/types/seo.js'
+import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteLeads, SiteVisits, SiteWeek } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
@@ -48,6 +48,14 @@ function period(w: Record<string, unknown>): SiteVisits | null {
     views,
     top: rows(w.top).flatMap((t) => (num(t.views) === null ? [] : [{ title: str(t.title), views: t.views as number, path: str(t.path) }])),
     sources: rows(w.sources).flatMap((s) => (str(s.name) && num(s.visits) !== null ? [{ name: s.name as string, visits: s.visits as number }] : [])),
+    // 30 days only (Vibe SEO 1.4.0+): { name: [now, before] }, already cleaned on check-in. {} = none; missing = not sent.
+    ai:
+      w.ai && typeof w.ai === 'object' && !Array.isArray(w.ai)
+        ? Object.entries(w.ai as Record<string, unknown>).flatMap(([name, p]) => {
+            const v = pairOf(p)
+            return v ? [{ name, ...v }] : []
+          })
+        : null,
   }
 }
 
@@ -66,6 +74,40 @@ function weekOf(w: Weekly): SiteWeek | null {
     changed: Array.isArray(w.changed)
       ? rows(w.changed).flatMap((c) => (str(c.title) || str(c.path) ? [{ title: str(c.title), kind: c.kind === 'new' ? ('new' as const) : ('updated' as const), path: str(c.path), on: str(c.on) }] : []))
       : null,
+  }
+}
+
+const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
+
+/** The stored `weekly.cro` (cleaned on check-in) → the Leads by page card. null = not in the last check-in. */
+function leadsOf(w: Weekly): SiteLeads | null {
+  const c = isObj(w) && isObj(w.cro) ? w.cro : null
+  if (!c) return null
+  return {
+    days: num(c.days),
+    clarity: c.clarity === true,
+    clarityProblem: c.clarity_problem === true,
+    sessions: num(c.sessions),
+    leads: num(c.leads),
+    unknown: num(c.unknown),
+    conv: num(c.conv),
+    scroll: num(c.scroll),
+    pages: rows(c.pages).map((p) => ({
+      path: str(p.path),
+      title: str(p.title),
+      traffic: num(p.traf),
+      sessions: num(p.sess),
+      views: num(p.views),
+      leads: num(p.leads),
+      conv: num(p.conv),
+      scroll: num(p.scroll),
+      time: num(p.time),
+      rage: num(p.rage),
+      dead: num(p.dead),
+      quick: num(p.quick),
+      errors: num(p.errors),
+    })),
+    tips: rows(c.tips).flatMap((t) => (str(t.title) ? [{ level: TIP_LEVELS.find((l) => l === t.level) ?? 'info', title: t.title as string, text: str(t.text), path: str(t.path) }] : [])),
   }
 }
 
@@ -104,7 +146,7 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
   })
 }
 
-type PageRow = { wp_id: number; url: string; url_key: string; post_type: string; title: string | null; seo_title: string | null; meta: string | null; keyphrase: string | null; score: number | null; plugin_score: number | null; missing_alt: number | null; orphan: boolean | null; links_in: number | null; indexed: boolean | null; last_edited: string | null }
+type PageRow = { wp_id: number; url: string; url_key: string; post_type: string; title: string | null; seo_title: string | null; meta: string | null; keyphrase: string | null; score: number | null; plugin_score: number | null; missing_alt: number | null; orphan: boolean | null; links_in: number | null; indexed: boolean | null; last_edited: string | null; views30: number | null; views30_before: number | null }
 
 /** Everything the live (or staging) site last sent about its pages, plus its QA summary and duplicate keyphrases. */
 export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise<SiteData> {
@@ -114,7 +156,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
   if (kind === 'staging' && !s) throw new VibeInputError('This client has no staging site.')
   const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
-  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null }
+  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null, leads: null }
   if (!s || facts.moved) return empty
   const [listR, goneR] = await Promise.all([
     db().from('seo_site_checkins').select('received_at, pages_cut').eq('site', s.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),
@@ -124,8 +166,8 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const gone = (must(goneR, 'Loading the pages') ?? []) as { url: string; title: string | null; gone_on: string }[]
   const pages: LivePage[] = []
   if (list)
-    for await (const p of pagedRows<PageRow>((from, to) => db().from('seo_site_pages').select('wp_id, url, url_key, post_type, title, seo_title, meta, keyphrase, score, plugin_score, missing_alt, orphan, links_in, indexed, last_edited').eq('site', s.id).is('gone_on', null).order('wp_id').range(from, to), 'Loading the pages'))
-      pages.push({ id: p.wp_id, url: p.url, urlKey: p.url_key, type: p.post_type, title: p.title, seoTitle: p.seo_title, meta: p.meta, keyphrase: p.keyphrase, score: p.score, pluginScore: p.plugin_score, missingAlt: p.missing_alt, orphan: p.orphan, linksIn: p.links_in, indexed: p.indexed, lastEdited: p.last_edited })
+    for await (const p of pagedRows<PageRow>((from, to) => db().from('seo_site_pages').select('wp_id, url, url_key, post_type, title, seo_title, meta, keyphrase, score, plugin_score, missing_alt, orphan, links_in, indexed, last_edited, views30, views30_before').eq('site', s.id).is('gone_on', null).order('wp_id').range(from, to), 'Loading the pages'))
+      pages.push({ id: p.wp_id, url: p.url, urlKey: p.url_key, type: p.post_type, title: p.title, seoTitle: p.seo_title, meta: p.meta, keyphrase: p.keyphrase, score: p.score, pluginScore: p.plugin_score, missingAlt: p.missing_alt, orphan: p.orphan, linksIn: p.links_in, indexed: p.indexed, lastEdited: p.last_edited, views30: p.views30, views30Before: p.views30 === null ? null : p.views30_before })
   const sum = s.summary
   return {
     ...empty,
@@ -154,5 +196,6 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     visits: visitsOf(s.weekly),
     visitsMonth: last30Of(s.weekly?.month),
     week: weekOf(s.weekly),
+    leads: leadsOf(s.weekly),
   }
 }
