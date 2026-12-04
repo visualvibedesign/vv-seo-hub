@@ -10,8 +10,9 @@ import Modal from '../ui/Modal'
 import GbpShotDialog from './GbpShotDialog'
 import Icon from '../ui/Icon'
 import { Bone, Spinner } from '../ui/Loading'
-import { Dash, Panel, Ring } from './OverviewParts'
+import { Dash, Panel } from './OverviewParts'
 import Select from '../ui/Select'
+import { RowMenu } from '../client/AccountParts'
 
 // Phase 2d · Overview cards for the numbers the team types in: Google Business Profile (once a month) and the
 // Whitespark map grid (typed scan now, CSV once the sample is in). Real values only; empty = "—". The grid centre is an
@@ -27,9 +28,9 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 /** The three things people do from the profile, in a fixed colour order (checked for colour blindness). */
 const ACTIONS = [
-  { key: 'calls', label: 'Calls', bar: 'bg-vv-gbp-calls' },
-  { key: 'websiteClicks', label: 'Website clicks', bar: 'bg-vv-gbp-web' },
-  { key: 'directions', label: 'Directions', bar: 'bg-vv-gbp-dir' },
+  { key: 'calls', label: 'Calls', bar: 'bg-vv-gbp-calls', line: 'stroke-vv-gbp-calls', dot: 'fill-vv-gbp-calls' },
+  { key: 'websiteClicks', label: 'Website clicks', bar: 'bg-vv-gbp-web', line: 'stroke-vv-gbp-web', dot: 'fill-vv-gbp-web' },
+  { key: 'directions', label: 'Directions', bar: 'bg-vv-gbp-dir', line: 'stroke-vv-gbp-dir', dot: 'fill-vv-gbp-dir' },
 ] as const
 
 /**
@@ -44,11 +45,6 @@ const per100 = (s: GbpSnapshot | undefined): { value: number; used: string; miss
   return { value: (typed.reduce((t, a) => t + (s[a.key] ?? 0), 0) / s.views) * 100, used: typed.map((a) => a.key).join(','), missing: ACTIONS.filter((a) => s[a.key] === null).map((a) => a.label.toLowerCase()) }
 }
 
-/** Axis label: "Oct" for a calendar month, else the start date. */
-const tick = (s: GbpSnapshot) => {
-  const l = periodLabel(s.periodFrom, s.periodTo)
-  return l.includes('–') ? short(s.periodFrom) : d12(s.periodFrom).toLocaleDateString('en-US', { month: 'short' })
-}
 
 function Change({ now, prev, prevLabel }: { now: number | null; prev: number | null; prevLabel: string }) {
   if (now === null || prev === null) return null
@@ -61,7 +57,7 @@ function Change({ now, prev, prevLabel }: { now: number | null; prev: number | n
 export function GbpCard({ siteId }: { siteId: string }) {
   const q = useLocal(siteId)
   const del = useDeleteGbp(siteId)
-  const [edit, setEdit] = useState<GbpInput | null>(null)
+  const [edit, setEdit] = useState<GbpInput | GbpSnapshot | null>(null)
   const [remove, setRemove] = useState<GbpSnapshot | null>(null)
   const [reading, setReading] = useState(false)
   const [reviewing, setReviewing] = useState(false)
@@ -89,14 +85,17 @@ export function GbpCard({ siteId }: { siteId: string }) {
       title="Google Business Profile"
       sub={now ? `Typed in · ${periodLabel(now.periodFrom, now.periodTo)}${prev ? ` vs ${prevLabel}` : ''}` : 'Typed in once a month'}
       right={
-        <span className="flex flex-wrap gap-2">
-          <button type="button" className={`${BTN_GHOST} min-h-10 px-4 text-[13px]`} onClick={() => setReading(true)} disabled={q.isPending}>
-            Read screenshots
-          </button>
-          <button type="button" className={`${now ? BTN_GHOST : BTN_LIME} min-h-10 px-4 text-[13px]`} onClick={() => setEdit(lastMonth())} disabled={q.isPending}>
-            Add this month’s numbers
-          </button>
-        </span>
+        // One "⋯" menu instead of three buttons (Angel, Dec 5).
+        q.isPending ? undefined : (
+          <RowMenu
+            label="Google Business Profile actions"
+            items={[
+              ...(now ? [{ key: 'edit', text: `Edit ${periodLabel(now.periodFrom, now.periodTo)}`, onPick: () => setEdit(now) }] : []),
+              { key: 'read', text: 'Read screenshots', onPick: () => setReading(true) },
+              { key: 'add', text: 'Add this month’s numbers', onPick: () => setEdit(lastMonth()) },
+            ]}
+          />
+        )
       }
     >
       {shot && (
@@ -183,7 +182,7 @@ export function GbpCard({ siteId }: { siteId: string }) {
           />
         )}
       </Modal>
-      <Modal open={!!edit} title="GBP numbers" onClose={() => setEdit(null)}>
+      <Modal open={!!edit} title={edit && 'id' in edit ? `Edit GBP numbers · ${periodLabel(edit.periodFrom, edit.periodTo)}` : 'GBP numbers'} onClose={() => setEdit(null)}>
         {edit && <GbpForm siteId={siteId} start={edit} onDone={() => setEdit(null)} />}
       </Modal>
       <ConfirmDialog
@@ -201,7 +200,9 @@ export function GbpCard({ siteId }: { siteId: string }) {
 
 type ReviewMode = { label: string; busy: boolean; error: unknown; unread: string[]; onApprove: (input: GbpInput) => void; extra?: React.ReactNode }
 
-function GbpForm({ siteId, start, onDone, review }: { siteId: string; start: GbpInput; onDone: () => void; review?: ReviewMode }) {
+function GbpForm({ siteId, start, onDone, review }: { siteId: string; start: GbpInput | GbpSnapshot; onDone: () => void; review?: ReviewMode }) {
+  // A saved period being edited: its id goes along, so changing the dates moves that row (no second copy).
+  const editId = 'id' in start ? start.id : undefined
   const save = useSaveGbp(siteId)
   const [v, setV] = useState<Record<string, string>>(() => {
     const author = start.typedBy ?? savedAuthor()
@@ -218,7 +219,7 @@ function GbpForm({ siteId, start, onDone, review }: { siteId: string; start: Gbp
     if (v.typedBy.trim()) rememberAuthor(v.typedBy)
     const input: GbpInput = { periodFrom: v.periodFrom, periodTo: v.periodTo, views: n('views'), viewsSearchDesktop: n('viewsSearchDesktop'), viewsSearchMobile: n('viewsSearchMobile'), viewsMapsDesktop: n('viewsMapsDesktop'), viewsMapsMobile: n('viewsMapsMobile'), calls: n('calls'), directions: n('directions'), websiteClicks: n('websiteClicks'), reviews: n('reviews'), rating: n('rating'), newestReviewOn: v.newestReviewOn || null, typedBy: v.typedBy || null, note: v.note || null }
     if (review) review.onApprove(input)
-    else save.mutate(input, { onSuccess: onDone })
+    else save.mutate(editId ? { ...input, id: editId } : input, { onSuccess: onDone })
   }
   // Review mode: fields Claude couldn't read are marked so you fill or check them.
   const unread = (k: string) => !!review?.unread.includes(k)
@@ -391,84 +392,69 @@ function Per100({ now, prev, prevLabel }: { now: GbpSnapshot | undefined; prev: 
   )
 }
 
-/** Grouped bars: calls / website clicks / directions per typed month (up to 6, oldest left). Grey stub = not typed. */
+/**
+ * Bar list (Angel, Dec 5: was grouped bars by month): one row per action for the latest typed month: count, share of
+ * all actions, a bar (longest action = full), change vs the month before, and a small trend line once 2+ months are typed.
+ */
 function ActionsChart({ months }: { months: GbpSnapshot[] }) {
-  const [hover, setHover] = useState<string | null>(null)
-  const vals = months.flatMap((m) => ACTIONS.map((a) => m[a.key])).filter((v): v is number => v !== null)
-  if (vals.length === 0) return null
-  const max = Math.max(1, ...vals)
   const now = months[months.length - 1]
+  if (!now || ACTIONS.every((a) => now[a.key] === null)) return null
   const prev = months.length > 1 ? months[months.length - 2] : undefined
   const prevLabel = prev ? periodLabel(prev.periodFrom, prev.periodTo) : ''
-  const hasGap = months.some((m) => ACTIONS.some((a) => m[a.key] === null))
+  const total = ACTIONS.reduce((n, a) => n + (now[a.key] ?? 0), 0)
+  const max = Math.max(1, ...ACTIONS.map((a) => now[a.key] ?? 0))
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="m-0 text-[12px] font-bold uppercase tracking-[0.05em] text-vv-body">Actions by month</h3>
-        <span className="text-[11px] text-vv-muted">{months.length === 1 ? 'one month so far' : `last ${months.length} months`}</span>
+        <h3 className="m-0 text-[12px] font-bold uppercase tracking-[0.05em] text-vv-body">Actions · {periodLabel(now.periodFrom, now.periodTo)}</h3>
+        <span className="text-[12px] text-vv-body">
+          <strong className="text-vv-ink">{total.toLocaleString('en-US')}</strong> in all
+        </span>
       </div>
-      <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12px]">
-        {ACTIONS.map((a) => (
-          <li key={a.key} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${a.bar}`} />
-            <span className="text-vv-body">{a.label}</span>
-            <strong>{now[a.key] ?? '—'}</strong>
-            {prev && <Change now={now[a.key]} prev={prev[a.key]} prevLabel={prevLabel} />}
-          </li>
-        ))}
-      </ul>
-      <div className="relative pl-7">
-        <span className="absolute left-0 top-0 w-6 text-right text-[10px] leading-none text-vv-muted">{max}</span>
-        <span className="absolute bottom-[18px] left-0 w-6 text-right text-[10px] leading-none text-vv-muted">0</span>
-        <span aria-hidden="true" className="absolute left-7 right-0 top-0 border-0 border-t border-dashed border-vv-line" />
-        <div className="flex h-[120px] items-end gap-2 border-0 border-b border-solid border-vv-line">
-          {months.map((m, i) => {
-            const label = periodLabel(m.periodFrom, m.periodTo)
-            const tipPos = i === 0 ? 'left-0' : i === months.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2'
-            return (
-              <div
-                key={m.id}
-                tabIndex={0}
-                aria-label={`${label}: ${ACTIONS.map((a) => `${a.label} ${m[a.key] ?? 'not typed'}`).join(', ')}`}
-                onMouseEnter={() => setHover(m.id)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(m.id)}
-                onBlur={() => setHover(null)}
-                className={`relative flex h-full min-w-0 flex-1 cursor-default items-end justify-center gap-[2px] rounded-t-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-vv-purple ${hover === m.id ? 'bg-vv-lavender-50' : ''}`}
-              >
-                {ACTIONS.map((a) => {
-                  const v = m[a.key]
-                  return v === null ? (
-                    <span key={a.key} className="h-[3px] w-full max-w-[14px] rounded-full bg-vv-line" />
-                  ) : (
-                    <span key={a.key} className={`w-full max-w-[14px] rounded-t-[4px] ${a.bar}`} style={{ height: `${(v / max) * 100}%` }} />
-                  )
-                })}
-                {hover === m.id && (
-                  <span role="tooltip" className={`pointer-events-none absolute bottom-full z-20 mb-1.5 flex w-max flex-col gap-0.5 rounded-lg bg-vv-ink px-2.5 py-1.5 text-[12px] text-vv-surface shadow-lg ${tipPos}`}>
-                    <strong>{label}</strong>
-                    {ACTIONS.map((a) => (
-                      <span key={a.key} className="flex items-center gap-1.5">
-                        <span aria-hidden="true" className={`h-2 w-2 rounded-sm ${a.bar}`} />
-                        {a.label} <strong className="ml-auto pl-3">{m[a.key] ?? '—'}</strong>
-                      </span>
-                    ))}
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {ACTIONS.map((a) => {
+          const v = now[a.key]
+          const share = v !== null && total > 0 ? Math.round((v / total) * 100) : null
+          return (
+            <li key={a.key} className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                  <span className="flex items-center gap-1.5 text-vv-body">
+                    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${a.bar}`} />
+                    {a.label}
                   </span>
-                )}
+                  <strong className="tabular-nums">{v === null ? '—' : v.toLocaleString('en-US')}</strong>
+                  {share !== null && <span className="text-[11px] text-vv-muted">{share}%</span>}
+                  {prev && <Change now={v} prev={prev[a.key]} prevLabel={prevLabel} />}
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-vv-lavender-50 dark:bg-vv-field-line" role="img" aria-label={`${a.label}: ${v ?? 'not typed'}`}>
+                  {v !== null && <div className={`h-full rounded-full ${a.bar}`} style={{ width: `${Math.max(v > 0 ? 2 : 0, (v / max) * 100)}%` }} />}
+                </div>
               </div>
-            )
-          })}
-        </div>
-        <div className="mt-1 flex gap-2">
-          {months.map((m) => (
-            <span key={m.id} className="min-w-0 flex-1 truncate text-center text-[11px] text-vv-body">
-              {tick(m)}
-            </span>
-          ))}
-        </div>
-      </div>
-      {hasGap && <span className="text-[11px] text-vv-muted">Grey stub = not typed for that month.</span>}
+              {months.length > 1 && <Spark values={months.map((m) => m[a.key])} line={a.line} dot={a.dot} label={a.label} />}
+            </li>
+          )
+        })}
+      </ul>
+      <span className="text-[11px] text-vv-muted">{months.length === 1 ? 'One month typed so far. A trend line shows per action from the second month.' : `Trend: last ${months.length} months typed.`}</span>
     </div>
+  )
+}
+
+/** Tiny trend line for one action over the typed months (oldest left). Not-typed months are skipped. */
+function Spark({ values, line, dot, label }: { values: (number | null)[]; line: string; dot: string; label: string }) {
+  const W = 64
+  const H = 24
+  const pts = values.map((v, i) => (v === null ? null : { x: values.length === 1 ? W / 2 : (i / (values.length - 1)) * W, v })).filter((p): p is { x: number; v: number } => p !== null)
+  if (pts.length < 2) return <span className="w-16 flex-none" />
+  const max = Math.max(1, ...pts.map((p) => p.v))
+  const y = (v: number) => H - 3 - (v / max) * (H - 6)
+  const last = pts[pts.length - 1]
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="flex-none overflow-visible" role="img" aria-label={`${label} trend: ${pts.map((p) => p.v).join(', ')}`}>
+      <polyline points={pts.map((p) => `${p.x},${y(p.v)}`).join(' ')} fill="none" className={line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={last.x} cy={y(last.v)} r="2.8" className={dot} />
+    </svg>
   )
 }
 
@@ -483,26 +469,17 @@ function Reviews({ now, prev, prevLabel }: { now: GbpSnapshot; prev: GbpSnapshot
   if (now.rating === null && now.reviews === null && !now.newestReviewOn) return <p className="m-0 text-[13px] text-vv-body">No review numbers typed for this month.</p>
   const added = now.reviews !== null && prev && prev.reviews !== null ? now.reviews - prev.reviews : null
   const when = prev && nextDay(prev.periodTo) === now.periodFrom ? 'this month' : `since ${prevLabel}`
+  // Big rating + 5 stars (partly filled for e.g. 4.6) instead of the ring (Angel, Dec 5).
   return (
-    <div className="flex items-center gap-3 rounded-[14px] bg-vv-orange-100 p-3">
-      {now.rating !== null ? (
-        <span role="img" aria-label={`Rating ${now.rating.toFixed(1)} of 5`}>
-          <Ring
-            value={now.rating}
-            max={5}
-            color="text-vv-orange-ink"
-            center={
-              <span className="flex items-center gap-0.5">
-                <Icon name="star" className="h-3 w-3 text-vv-orange-ink" fill />
-                {now.rating.toFixed(1)}
-              </span>
-            }
-          />
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[14px] bg-vv-orange-100 p-3">
+      <div className="flex items-center gap-2.5" role="img" aria-label={now.rating !== null ? `Rating ${now.rating.toFixed(1)} of 5` : 'Rating not typed'}>
+        <span className="font-display text-[34px] font-semibold leading-none text-vv-orange-ink">{now.rating !== null ? now.rating.toFixed(1) : '—'}</span>
+        <span className="flex flex-col gap-1">
+          <Stars rating={now.rating} />
+          <span className="text-[11px] text-vv-body">out of 5</span>
         </span>
-      ) : (
-        <span className="flex h-[68px] w-[68px] flex-none items-center justify-center rounded-full border-[7px] border-solid border-vv-line text-[12px] text-vv-muted">—</span>
-      )}
-      <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5 border-0 border-l border-solid border-vv-line pl-5 text-[13px] phone:border-l-0 phone:pl-0">
         <strong>{now.reviews !== null ? `${now.reviews.toLocaleString('en-US')} reviews` : 'Reviews not typed'}</strong>
         {added !== null && (
           <span className={added > 0 ? 'font-semibold text-vv-green-ink' : 'text-vv-body'}>{added > 0 ? `+${added} ${when}` : added === 0 ? `No new reviews ${when}` : `${added} ${when}`}</span>
@@ -510,6 +487,27 @@ function Reviews({ now, prev, prevLabel }: { now: GbpSnapshot; prev: GbpSnapshot
         {now.newestReviewOn && <span className="text-vv-body">Newest review {short(now.newestReviewOn)}</span>}
       </div>
     </div>
+  )
+}
+
+/** Five stars; each one filled by how much of it the rating covers (4.6 → 4 full + 60% of the fifth). */
+function Stars({ rating }: { rating: number | null }) {
+  return (
+    <span className="flex gap-0.5" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => {
+        const part = rating === null ? 0 : Math.max(0, Math.min(1, rating - i))
+        return (
+          <span key={i} className="relative inline-flex h-4 w-4">
+            <Icon name="star" className="h-4 w-4 text-vv-line" fill />
+            {part > 0 && (
+              <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${part * 100}%` }}>
+                <Icon name="star" className="h-4 w-4 text-vv-orange-ink" fill />
+              </span>
+            )}
+          </span>
+        )
+      })}
+    </span>
   )
 }
 

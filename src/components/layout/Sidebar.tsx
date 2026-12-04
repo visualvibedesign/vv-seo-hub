@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router'
 import { useClients } from '../../hooks/useClients'
-import { useReviewQueue } from '../../hooks/useReviewQueue'
 import { clientPath, HUB_SECTIONS, OVERVIEW_GROUPS, OVERVIEW_TOP, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
 import { stepDay, stepLabel, strategyCurrent } from '../../lib/guide'
 import type { ClientSummary } from '../../types/seo'
@@ -20,7 +19,8 @@ const SIDEBAR_UNDER_DEV = new Set(['briefs', 'links'])
 
 // Left navigation (design: docs/design/Sidebar.png, Client.png). Same colors, Switch app and phone Menu as HQ.
 // Modes:
-//   - Hub (no client open): Overview · Clients · Settings (Templates + Add client removed, Angel Dec 4). Clients are NEVER listed
+//   - Hub (no client open): Overview · Clients · Settings (Templates + Add client removed, Angel Dec 4), then Recent clients
+//     (last 5 opened, this browser, colored squares; Angel Dec 5). The full client list is NEVER
 //     here (50+ clients): they live on Clients and in the client switcher.
 //   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): the switcher (no back link),
 //     the Overview items, and the Strategy Builder button.
@@ -35,6 +35,29 @@ const HQ_APPS_URL = `${HQ_URL.endsWith('/') ? HQ_URL.slice(0, -1) : HQ_URL}/apps
 
 const COLLAPSE_KEY = 'vv-seo-sidebar-collapsed'
 const PHONE = '(max-width: 900px)'
+const RECENT_KEY = 'vv-seo-recent-clients'
+const RECENT_SHOWN = 5
+
+const readRecent = () => readStored<string[]>(RECENT_KEY, [], (r) => (JSON.parse(r) as unknown[]).filter((x): x is string => typeof x === 'string'))
+
+/** The hub's Clients list: the last 5 opened (still active or paused); topped up from the client list when fewer. */
+function recentClients(recent: string[], clients: ClientSummary[]): ClientSummary[] {
+  const byId = new Map(clients.map((c) => [c.siteId, c]))
+  const picked = recent.map((id) => byId.get(id)).filter((c): c is ClientSummary => !!c)
+  for (const c of clients) {
+    if (picked.length >= RECENT_SHOWN) break
+    if (!picked.includes(c)) picked.push(c)
+  }
+  return picked.slice(0, RECENT_SHOWN)
+}
+
+/** Square color per client, picked from the site id (same client = same color everywhere). */
+const SWATCHES = ['#7C5CE6', '#8FA8E8', '#F2895B', '#C9B8F2', '#AFAFAF', '#4FB3A9', '#BAD657', '#E58BB5']
+function swatch(siteId: string) {
+  let h = 0
+  for (const ch of siteId) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return SWATCHES[h % SWATCHES.length]
+}
 
 /** Icon per sidebar row (shown left of the label, and alone in the collapsed rail). No two rows in one list share an icon. */
 const ICON: Record<string, NavIconName> = {
@@ -43,7 +66,6 @@ const ICON: Record<string, NavIconName> = {
   templates: 'sops',
   connections: 'plug',
   'reports-hub': 'reports',
-  'review-queue': 'review',
   automation: 'automations',
   settings: 'settings',
   overview: 'overview',
@@ -122,6 +144,15 @@ export default function Sidebar() {
   const openId = match?.params.siteId && /^[0-9a-f]{32}$/.test(match.params.siteId) ? match.params.siteId : null
   const close = () => setMenuOpen(false)
 
+  // Recently opened clients (newest first, this browser only), for the hub's short Clients list.
+  // Saved when a client opens; read when the hub list shows (only shown with no client open, so it's always fresh).
+  useEffect(() => {
+    if (!openId) return
+    const r = readRecent()
+    if (r[0] !== openId) store(RECENT_KEY, JSON.stringify([openId, ...r.filter((id) => id !== openId)].slice(0, 20)))
+  }, [openId])
+  const recent = openId ? [] : readRecent()
+
   return (
     <nav
       aria-label="Main"
@@ -160,7 +191,7 @@ export default function Sidebar() {
           menuOpen ? 'phone:flex phone:max-h-[calc(100vh-72px)] phone:w-full phone:flex-col phone:gap-4 phone:overflow-y-auto phone:pb-1.5 phone:pt-3.5' : 'phone:hidden'
         }`}
       >
-        {openId ? <ClientNav siteId={openId} clients={clients} current={everyone.find((c) => c.siteId === openId)} mini={mini} onGo={close} /> : <HubNav mini={mini} onGo={close} />}
+        {openId ? <ClientNav siteId={openId} clients={clients} current={everyone.find((c) => c.siteId === openId)} mini={mini} onGo={close} /> : <HubNav mini={mini} onGo={close} clients={recentClients(recent, clients)} />}
 
         {/* Switch app: same as HQ's sidebar: one button pinned to the bottom (in the Menu on phones) that
             opens HQ's Apps page and stays signed in. */}
@@ -210,7 +241,9 @@ const rowClass = (mini: boolean, active: boolean, dim = false) =>
     mini ? 'justify-center px-0' : 'justify-between px-4'
   } ${active ? 'bg-vv-lavender font-bold' : 'bg-transparent font-medium hover:bg-vv-lavender-50'} ${dim && !active ? 'text-vv-muted' : ''}`
 
-function Item({ to, label, iconKey, mini, end, tag, onGo }: { to: string; label: string; iconKey: string; mini: boolean; end?: boolean; tag?: string; onGo: () => void }) {
+function Item({ to, label, iconKey, mini, end, tag, onGo, alsoOn }: { to: string; label: string; iconKey: string; mini: boolean; end?: boolean; tag?: string; onGo: () => void; alsoOn?: string }) {
+  // alsoOn: another address that lights this row up too (Settings on its Site connection tab).
+  const here = useLocation().pathname === alsoOn
   // Under dev on the live site: greyed, "Under dev" tag, not a link (localhost keeps it clickable).
   if (tag === UNDER_DEV && !import.meta.env.DEV) {
     return (
@@ -230,7 +263,7 @@ function Item({ to, label, iconKey, mini, end, tag, onGo }: { to: string; label:
     )
   }
   return (
-    <NavLink to={to} end={end} onClick={onGo} title={mini ? (tag ? `${label} (${tag})` : label) : undefined} className={({ isActive }) => rowClass(mini, isActive, tag === 'Later')}>
+    <NavLink to={to} end={end} onClick={onGo} title={mini ? (tag ? `${label} (${tag})` : label) : undefined} className={({ isActive }) => rowClass(mini, isActive || here, tag === 'Later')}>
       {({ isActive }) =>
         mini ? (
           <span className="inline-flex h-[26px] w-[26px] items-center justify-center text-vv-purple-deep">
@@ -239,7 +272,7 @@ function Item({ to, label, iconKey, mini, end, tag, onGo }: { to: string; label:
           </span>
         ) : (
           <>
-            <RowLabel label={label} iconKey={iconKey} className={isActive ? 'text-vv-ink' : 'text-vv-purple-deep'} />
+            <RowLabel label={label} iconKey={iconKey} className={isActive || here ? 'text-vv-ink' : 'text-vv-purple-deep'} />
             {tag && <Tag text={tag} />}
           </>
         )
@@ -268,18 +301,41 @@ function Tag({ text }: { text: string }) {
 const sidebarTag = (s: ClientSection) => (SIDEBAR_UNDER_DEV.has(s.key) ? UNDER_DEV : s.tag === 'Later' ? s.tag : undefined)
 
 /** No client open. */
-function HubNav({ mini, onGo }: { mini: boolean; onGo: () => void }) {
-  // How many suggestions / drafts wait for review (all clients), shown next to Review queue.
-  const waiting = useReviewQueue().data?.length ?? 0
+function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clients: ClientSummary[] }) {
+  // Site connections + Settings sit below Recent clients (Angel, Dec 5).
+  const item = (s: (typeof HUB_SECTIONS)[number]) => (
+    // All clients stays active on /clients/new (the Add client page, design NewClient.png).
+    <Item key={s.key} to={s.path} end={s.path === '/'} label={s.label} iconKey={s.key} mini={mini} onGo={onGo} />
+  )
   return (
-    <div className="flex flex-col gap-1">
-      {HUB_SECTIONS.map((s) => (
-        // All clients stays active on /clients/new (the Add client page, design NewClient.png).
-        <Item key={s.key} to={s.path} end={s.path === '/'} label={s.label} iconKey={s.key} mini={mini} onGo={onGo} tag={s.key === 'review-queue' && waiting ? String(waiting) : undefined} />
-      ))}
-    </div>
+    <>
+      <div className="flex flex-col gap-1">{HUB_SECTIONS.filter((s) => !HUB_BOTTOM.has(s.key)).map(item)}</div>
+      {/* Recent clients (Angel, Dec 5): only the last 5 opened, never the whole list (50+ clients). */}
+      {clients.length > 0 && (
+        <div className="-mt-2 flex flex-col gap-1">
+          {!mini && <span className="flex min-h-8 items-center px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body">Recent clients</span>}
+          {clients.map((c) => (
+            <NavLink key={c.siteId} to={clientPath(c.siteId)} onClick={onGo} title={mini ? c.name : undefined} className={rowClass(mini, false)}>
+              <span className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-md font-body text-[10px] font-bold text-white" style={{ background: swatch(c.siteId) }}>
+                  {mini ? initials(c.name).slice(0, 1) : ''}
+                </span>
+                <span className={mini ? 'sr-only' : 'min-w-0 truncate text-[14px]'}>{c.name}</span>
+              </span>
+            </NavLink>
+          ))}
+          {!mini && (
+            <Link to="/clients" onClick={onGo} className="px-4 py-1.5 text-[13px] font-bold text-vv-purple-deep no-underline hover:underline">
+              All clients ›
+            </Link>
+          )}
+        </div>
+      )}
+      <div className="flex flex-col gap-1">{HUB_SECTIONS.filter((s) => HUB_BOTTOM.has(s.key)).map(item)}</div>
+    </>
   )
 }
+const HUB_BOTTOM = new Set(['connections', 'settings'])
 
 /**
  * A client open. Two areas (Angel, Nov 26), picked from the address:
@@ -377,7 +433,7 @@ function Group({ group: g, siteId, mini, onGo }: { group: ClientGroup; siteId: s
     <div className="-mt-2 flex flex-col gap-1">
       {!mini && <span className="flex min-h-10 items-center px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body">{g.label}</span>}
       {g.items.map((s) => (
-        <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} />
+        <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} alsoOn={s.key === 'client-settings' ? clientPath(siteId, 'site') : undefined} />
       ))}
     </div>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import SettingsTabs from '../../components/client/SettingsTabs'
 import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { LilacTable, PageHead, Panel, Soon } from '../../components/overview/OverviewParts'
@@ -14,7 +15,7 @@ import { logText, openRefusal, whyNot } from '../../lib/siteConnection'
 import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL, PILL_DONE, siteLabel } from '../../lib/ui'
 import type { ClientDetail, SiteConnection, SiteKind } from '../../types/seo'
 
-// Client Overview › Site connection (/clients/{site id}/site): the per-site SEO Hub key (shown once), whether the Vibe
+// Client › Settings › Site connection tab (/clients/{site id}/site; a Settings tab since Angel, Dec 5): the per-site SEO Hub key (shown once), whether the Vibe
 // SEO plugin is checking in, and the check-in log. Design: docs/design/overview/Connection.dc.html. "Ask for a
 // check-in" and the work log come with pushes (later).
 
@@ -36,9 +37,10 @@ export default function ConnectionPage() {
   const site = siteLabel(url)
   return (
     <>
-      <PageHead lead="Site connection," accent="via Vibe SEO." sub={`The plugin on ${site} checks in once a day. Nothing is pushed to the site without your OK.`}>
+      <PageHead lead="Client" accent="settings." sub={`Site connection via Vibe SEO: the plugin on ${site} checks in once a day. Nothing is pushed to the site without your OK.`}>
         {c.staging && <SiteSwitch kind={kind} onChange={setKind} />}
       </PageHead>
+      <SettingsTabs siteId={c.siteId} />
       {kind === 'staging' && <StagingNote />}
       {/* Another client or site starts clean: a key just made for one can't stay on screen. */}
       <Connection key={`${c.siteId} ${url}`} client={c} site={site} kind={kind} />
