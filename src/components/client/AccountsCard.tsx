@@ -11,7 +11,10 @@ import { LinkEditor, OpenButton, RowMenu } from './AccountParts'
 // Client › Settings › Accounts (moved off the Overview, Angel Dec 4): the tools the agency needs access to, links and
 // status only. One line each: name, Open, status; the client's own link + a next step live in the ⋯ menu and show under the name only once filled in (Angel, Dec 4).
 
-/** The 6 core accounts (count toward "pending" + the guide tick), then "More accounts", both always shown. Each row opens the tool. */
+// "More accounts" (the optional ones) hidden for now (Angel, Dec 4). Their rows stay in the database; true brings the section back.
+const SHOW_MORE_ACCOUNTS = false
+
+/** The 6 core accounts (count toward "pending" + the guide tick), then "More accounts" (hidden for now). Each row opens the tool. */
 export default function AccountsCard({ client: c }: { client: ClientDetail }) {
   const rows = (core: boolean) =>
     ACCOUNTS.filter((d) => d.core === core).flatMap((def) => {
@@ -21,7 +24,7 @@ export default function AccountsCard({ client: c }: { client: ClientDetail }) {
   const core = c.accounts.filter((a) => ACCOUNTS.find((d) => d.kind === a.kind)?.core)
   const ready = core.filter((a) => a.status === 'ready').length
   const counted = core.filter((a) => a.status !== 'n_a').length
-  const more = rows(false)
+  const more = SHOW_MORE_ACCOUNTS ? rows(false) : []
   return (
     <section className={CARD} aria-labelledby="ov-accounts">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
