@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Dash, PageHead, Panel, Tile } from '../../components/overview/OverviewParts'
-import { Checklist, ScoreTrend, TodoList, WeekBody } from '../../components/overview/SiteWeekParts'
+import { Checklist, NextMovesBody, ScoreTrend, TodoList, WeekBody } from '../../components/overview/SiteWeekParts'
 import { LiveText } from '../../components/pages/LiveVsPlan'
 import { Bone } from '../../components/ui/Loading'
 import Icon from '../../components/ui/Icon'
@@ -162,6 +162,11 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
           {d && (
             <Panel title="This week" sub={kind === 'live' ? 'From the site’s weekly report' : 'From the staging site’s weekly report'}>
               <WeekBody w={d.week} siteUrl={siteUrl} checkedIn={Boolean(d.lastCheckinAt)} />
+            </Panel>
+          )}
+          {d?.week && (
+            <Panel title="Next moves from the site" sub="Quick wins and link ideas from the site’s weekly report">
+              <NextMovesBody w={d.week} />
             </Panel>
           )}
         </div>

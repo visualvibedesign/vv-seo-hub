@@ -174,6 +174,62 @@ export function WeekBody({ w, siteUrl, checkedIn }: { w: SiteWeek | null; siteUr
   )
 }
 
+/** The site's quick wins + internal link ideas, as its weekly report wrote them (admin links left out). */
+export function NextMovesBody({ w }: { w: SiteWeek }) {
+  if (w.wins === null && w.links === null) return <p className="m-0 text-[13px] text-vv-body">Quick wins and link ideas come with the site’s next check-in.</p>
+  const more = w.linksTotal !== null && w.links ? w.linksTotal - w.links.length : 0
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2">
+        <span className={HEAD}>Quick wins</span>
+        {!w.wins?.length ? (
+          <span className="text-[13px] text-vv-body">{w.wins ? 'No quick wins this week.' : '—'}</span>
+        ) : (
+          <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+            {w.wins.map((x, i) => (
+              <li key={i} className="pl-1">
+                <strong className="text-vv-ink">{x.title}</strong>
+                {x.text && <span className="block text-vv-body">{x.text}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      <div className="flex flex-col gap-2 border-0 border-t border-solid border-vv-line pt-3.5">
+        <span className={HEAD}>Link ideas</span>
+        {!w.links?.length ? (
+          <span className="text-[13px] text-vv-body">{w.links ? 'No link ideas right now.' : '—'}</span>
+        ) : (
+          <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
+            {w.links.map((l, i) => (
+              <li key={i} className="border-0 border-t border-solid border-vv-line py-2 first:border-t-0 first:pt-0">
+                On <strong className="text-vv-ink">{l.from}</strong>, link <em className="font-semibold not-italic text-vv-purple-deep">“{l.anchor}”</em> to <strong className="text-vv-ink">{l.to}</strong>
+              </li>
+            ))}
+            {more > 0 && (
+              <li className="pt-1 text-[12px] text-vv-body">
+                +{more} more on the site’s <strong>SEO → Links</strong>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Client Overview › Progress: next moves for the live site. Hidden until the site sends its week (the This week card says how). */
+export function NextMovesCard({ siteId }: { siteId: string }) {
+  const q = useSiteData(siteId, 'live')
+  const w = q.data?.week
+  if (!w) return null
+  return (
+    <Panel title="Next moves from the site" sub="Quick wins and link ideas from the site’s weekly report">
+      <NextMovesBody w={w} />
+    </Panel>
+  )
+}
+
 /** Client Overview › Progress: the live site's week. */
 export default function ThisWeekCard({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
   const q = useSiteData(siteId, 'live')

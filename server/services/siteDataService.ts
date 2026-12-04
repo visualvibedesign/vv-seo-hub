@@ -74,6 +74,9 @@ function weekOf(w: Weekly): SiteWeek | null {
     changed: Array.isArray(w.changed)
       ? rows(w.changed).flatMap((c) => (str(c.title) || str(c.path) ? [{ title: str(c.title), kind: c.kind === 'new' ? ('new' as const) : ('updated' as const), path: str(c.path), on: str(c.on) }] : []))
       : null,
+    wins: Array.isArray(w.wins) ? rows(w.wins).flatMap((x) => (str(x.title) ? [{ title: x.title as string, text: str(x.text) }] : [])) : null,
+    links: Array.isArray(w.links) ? rows(w.links).flatMap((x) => (str(x.from) && str(x.anchor) && str(x.to) ? [{ from: x.from as string, anchor: x.anchor as string, to: x.to as string }] : [])) : null,
+    linksTotal: num(w.links_total),
   }
 }
 

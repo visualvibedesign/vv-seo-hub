@@ -820,6 +820,12 @@ export interface SiteWeek {
   care: { done: number; total: number } | null
   /** Up to 12 pages added or updated this week */
   changed: { title: string | null; kind: 'new' | 'updated'; path: string | null; on: string | null }[] | null
+  /** The site's quick wins (up to 6), admin links left out. null = not in the last check-in. */
+  wins: { title: string; text: string | null }[] | null
+  /** Internal link ideas (up to 3): add a link on `from` with `anchor` pointing to `to`. null = not sent. */
+  links: { from: string; anchor: string; to: string }[] | null
+  /** How many link ideas the site has in all */
+  linksTotal: number | null
 }
 
 /** One period (7 or 30 days) on the site's own counter vs the period before. Counts are exactly what the site sent. */

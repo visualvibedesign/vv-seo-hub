@@ -5,7 +5,7 @@ import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
 import LeadsByPage from '../../components/overview/LeadsByPage'
 import BaselineCompare from '../../components/overview/BaselineCompare'
-import ThisWeekCard from '../../components/overview/SiteWeekParts'
+import ThisWeekCard, { NextMovesCard } from '../../components/overview/SiteWeekParts'
 import { useNotes } from '../../hooks/useNotes'
 import { useGoogleSetup } from '../../hooks/useGoogle'
 import ConnectGoogle from '../../components/overview/ConnectGoogle'
@@ -89,6 +89,7 @@ export default function OverviewPage() {
         {tab === 'progress' && (
           <>
             <ThisWeekCard siteId={c.siteId} siteUrl={c.siteUrl} />
+            <NextMovesCard siteId={c.siteId} />
             <BaselineCompare siteId={c.siteId} />
             <NotesPreview client={c} />
           </>

@@ -167,6 +167,37 @@ function ai(v: unknown) {
   return Object.fromEntries(AI_NAMES.flatMap((n) => (n in v && pair(v[n]) ? [[n, pair(v[n])]] : [])))
 }
 
+/** A full web address inside a sentence → its path only (query and #part dropped), so no query data is kept. */
+const urlsToPaths = (v: unknown): unknown =>
+  typeof v === 'string'
+    ? v.replace(/https?:\/\/[^\s"'“”‘’<>()]+/gi, (u) => {
+        try {
+          return new URL(u).pathname
+        } catch {
+          return ''
+        }
+      })
+    : v
+
+/** `weekly.wins`: up to 6 × [title, text, admin link]. The admin link is never kept; a win with an @ is dropped. */
+function wins(v: unknown) {
+  return list(v)
+    .slice(0, 6)
+    .map(list)
+    .filter((w) => !w.slice(0, 2).some((t) => typeof t === 'string' && t.includes('@')))
+    .map((w) => ({ title: text(urlsToPaths(w[0]), 160), text: text(urlsToPaths(w[1]), 400) }))
+    .filter((w) => w.title)
+}
+
+/** `weekly.links`: up to 3 × [from page title, anchor, to page title]. A row with any part left out is dropped. */
+function links(v: unknown) {
+  return list(v)
+    .slice(0, 3)
+    .map(list)
+    .map((l) => ({ from: text(l[0], 160), anchor: text(l[1], 120), to: text(l[2], 160) }))
+    .filter((l) => l.from && l.anchor && l.to)
+}
+
 const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
 
 /**
@@ -229,6 +260,9 @@ function weekly(v: unknown) {
     care,
     month: last30(v.days30), // stored as `month` (no migration); never `v.month` = last calendar month
     cro: cro(v.cro),
+    wins: Array.isArray(v.wins) ? wins(v.wins) : null,
+    links: Array.isArray(v.links) ? links(v.links) : null,
+    links_total: int(v.links_total),
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }
