@@ -1,7 +1,7 @@
 // What the sites sent (Vibe SEO check-ins, migration 0025), for the Overview, Sitemap and Site check. Reads only.
 // A client whose URL changed after its key was made shows nothing: those numbers belong to the old address.
 import { connectionState, stoppedCheckingIn } from '../../src/lib/siteConnection.js'
-import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteVisits } from '../../src/types/seo.js'
+import type { LivePage, SiteData, SiteKind, SiteOverviewRow, SiteVisits, SiteWeek } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow } from './clientService.js'
 import { connectionFacts, VibeInputError, type ConnectionRow } from './vibeService.js'
@@ -51,6 +51,24 @@ function period(w: Record<string, unknown>): SiteVisits | null {
   }
 }
 
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** The stored `weekly` block → the "This week" card. null = the last check-in didn't send `weekly` ("Include in the
+ *  weekly SEO report" is off: each check-in replaces it). A part it didn't send stays null. */
+function weekOf(w: Weekly): SiteWeek | null {
+  if (!isObj(w)) return null
+  const care = isObj(w.care) && num(w.care.done) !== null && num(w.care.total) !== null ? { done: w.care.done as number, total: w.care.total as number } : null
+  return {
+    score: pairOf(w.score),
+    forms: pairOf(w.forms),
+    redirects: num(w.redirects),
+    care,
+    changed: Array.isArray(w.changed)
+      ? rows(w.changed).flatMap((c) => (str(c.title) || str(c.path) ? [{ title: str(c.title), kind: c.kind === 'new' ? ('new' as const) : ('updated' as const), path: str(c.path), on: str(c.on) }] : []))
+      : null,
+  }
+}
+
 /** The plugin says score 0 for a site with no pages to score: that's "no score", not 0. */
 const scoreOf = (s: Summary) => (s && s.pages !== 0 ? num(s.score) : null)
 
@@ -96,7 +114,7 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const s = must(rowR, 'Loading the site') as unknown as (DataRow & { qa: SiteData['qa']; dups: SiteData['dups'] }) | null
   if (kind === 'staging' && !s) throw new VibeInputError('This client has no staging site.')
   const facts = connectionFacts(s, kind === 'live' ? c.site_id : s!.site_id)
-  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null }
+  const empty: SiteData = { kind, state: connectionState(facts, Date.now()), lastCheckinAt: facts.lastCheckinAt, listAt: null, cut: false, seoPlugin: null, summary: null, qa: null, dups: null, pages: [], gone: [], goneCount: 0, visits: null, visitsMonth: null, week: null }
   if (!s || facts.moved) return empty
   const [listR, goneR] = await Promise.all([
     db().from('seo_site_checkins').select('received_at, pages_cut').eq('site', s.id).not('pages_seen', 'is', null).order('received_at', { ascending: false }).order('sent_at', { ascending: false }).limit(1),
@@ -114,7 +132,20 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     listAt: list?.received_at ?? null,
     cut: list?.pages_cut ?? false,
     seoPlugin: s.seo_plugin,
-    summary: sum && { score: scoreOf(sum), pages: num(sum.pages), noMeta: num(sum.missing_desc), noKeyphrase: num(sum.missing_kw), noAlt: num(sum.missing_alt), orphans: num(sum.orphans) },
+    summary: sum && {
+      score: scoreOf(sum),
+      pages: num(sum.pages),
+      noMeta: num(sum.missing_desc),
+      noKeyphrase: num(sum.missing_kw),
+      noAlt: num(sum.missing_alt),
+      orphans: num(sum.orphans),
+      longTitle: num(sum.long_title),
+      noImage: num(sum.no_image),
+      dupKw: num(sum.dup_kw),
+      stale: num(sum.stale),
+      checklistDone: num(sum.checklist_done),
+      checklistTotal: num(sum.checklist_total),
+    },
     qa: s.qa,
     dups: s.dups,
     pages,
@@ -122,5 +153,6 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
     goneCount: goneR.count ?? gone.length,
     visits: visitsOf(s.weekly),
     visitsMonth: last30Of(s.weekly?.month),
+    week: weekOf(s.weekly),
   }
 }

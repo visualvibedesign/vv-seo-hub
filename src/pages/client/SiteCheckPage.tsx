@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { SiteSwitch, StagingNote } from '../../components/client/SiteSwitch'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Dash, PageHead, Panel, Tile } from '../../components/overview/OverviewParts'
+import { Checklist, ScoreTrend, TodoList, WeekBody } from '../../components/overview/SiteWeekParts'
 import { LiveText } from '../../components/pages/LiveVsPlan'
 import { Bone } from '../../components/ui/Loading'
 import Icon from '../../components/ui/Icon'
@@ -84,7 +85,18 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
       {d && <ConnectionNote d={d} siteId={siteId} kind={kind} />}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
-        <Tile label="SEO score" value={d?.summary?.score ?? <Dash />} note="Out of 100, from Vibe SEO" tone="purple" />
+        <Tile
+          label="SEO score"
+          value={d?.summary?.score ?? <Dash />}
+          note={
+            <span className="flex flex-col">
+              <span>Out of 100, from Vibe SEO</span>
+              <Checklist s={d?.summary} />
+              <ScoreTrend score={d?.week?.score} />
+            </span>
+          }
+          tone="purple"
+        />
         <Tile label="Problems" value={checked ? count('problem') : <Dash />} note="Missing meta, duplicates, noindex" tone="pink" />
         <Tile label="Warnings" value={checked ? count('warning') : <Dash />} note="Keyphrase, alt, lengths, differs" tone="orange" />
         <Tile label="Set to noindex" value={known.length ? known.filter((p) => p.indexed === false).length : <Dash />} note="On the page itself" tone="green" />
@@ -137,7 +149,14 @@ function SiteCheck({ client: c, kind, siteUrl, setKind }: { client: ClientDetail
           </p>
         </Panel>
 
-        <div className="flex min-w-0 flex-col gap-4">{d && <FromPlugin d={d} />}</div>
+        <div className="flex min-w-0 flex-col gap-4">
+          {d && <FromPlugin d={d} />}
+          {d && (
+            <Panel title="This week" sub={kind === 'live' ? 'From the site’s weekly report' : 'From the staging site’s weekly report'}>
+              <WeekBody w={d.week} siteUrl={siteUrl} checkedIn={Boolean(d.lastCheckinAt)} />
+            </Panel>
+          )}
+        </div>
       </div>
     </>
   )
@@ -251,16 +270,15 @@ function FromPlugin({ d }: { d: SiteData }) {
             <strong className="font-display text-[22px] font-semibold text-vv-ink tabular-nums">{pages == null ? '—' : pages.toLocaleString('en-US')}</strong> pages
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <CountTile label="Missing meta" n={s?.noMeta} />
-          <CountTile label="Missing keyphrase" n={s?.noKeyphrase} />
-          <CountTile label="Images without alt" n={s?.noAlt} />
-          <CountTile label="Orphan pages" n={s?.orphans} />
-        </div>
       </div>
 
       <div className="flex flex-col gap-2.5 border-0 border-t border-solid border-vv-line pt-3.5">
-        <span className={HEAD}>Duplicate keyphrases</span>
+        <span className={HEAD}>To do</span>
+        <TodoList s={s} />
+      </div>
+
+      <div className="flex flex-col gap-2.5 border-0 border-t border-solid border-vv-line pt-3.5">
+        <span className={HEAD}>Pages sharing a keyphrase</span>
         {d.dups === null ? (
           <Dash />
         ) : d.dups.length === 0 ? (
