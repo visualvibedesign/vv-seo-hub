@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { PageHead } from '../../components/overview/OverviewParts'
 import VibeChat from '../../components/overview/VibeChat'
@@ -6,12 +5,10 @@ import VibeSeo from '../../components/overview/VibeSeo'
 
 // Vibe SEO (/clients/{site id}/vibe-seo): a chat about this client, laid out like HQ's Ask Vibe page (Angel, Dec 4):
 // the chat on the left, Claude's saved summary + "Good to know" on the right. Read-only on client data.
-// Under dev (Angel, Dec 4): only opens on localhost; on the live site the URL goes back to the Overview and the
-// sidebar item is greyed out (SIDEBAR_UNDER_DEV in Sidebar.tsx).
+// Live on the site since Dec 4 (Angel: no longer under dev).
 
 export default function VibeSeoPage() {
   const c = useClientContext()
-  if (!import.meta.env.DEV) return <Navigate to={`/clients/${c.siteId}`} replace />
   return (
     <>
       <PageHead lead="Vibe SEO," accent="what’s next." sub={`Ask anything about ${c.name}: keywords, pages, GBP, links, numbers and Sam’s steps.`}>

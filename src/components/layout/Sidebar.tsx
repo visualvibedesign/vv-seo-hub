@@ -13,9 +13,10 @@ import ThemeToggle from '../ui/ThemeToggle'
 // the Strategy home + Sitemap + hotspots items (Site plan stays): Angel, Dec 4.
 const SIDEBAR_HIDDEN = new Set(['day4', 'day7'])
 const SIDEBAR_HIDDEN_ITEMS = new Set(['strategy', 'pages'])
-// Shown as "Under dev" and not clickable on the live site; clickable on localhost (Angel, Dec 4). Page briefs, Links, Vibe SEO.
+// Shown as "Under dev" and not clickable on the live site; clickable on localhost (Angel, Dec 4). Page briefs, Links.
+// Vibe SEO left this list Dec 4 (chat page done).
 const UNDER_DEV = 'Under dev'
-const SIDEBAR_UNDER_DEV = new Set(['briefs', 'links', 'vibe-seo'])
+const SIDEBAR_UNDER_DEV = new Set(['briefs', 'links'])
 
 // Left navigation (design: docs/design/Sidebar.png, Client.png). Same colors, Switch app and phone Menu as HQ.
 // Modes:
