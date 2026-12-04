@@ -790,6 +790,18 @@ export interface SiteData {
   leads: SiteLeads | null
   /** The site's own Search Console through Site Kit (`weekly.gsc`). Shown only while the hub's own isn't connected. */
   siteKitGsc: SiteKitGsc | null
+  /** Microsoft Clarity's week as the site sent it (`weekly.clarity`). null = the site has no Clarity. */
+  clarity: SiteClarity | null
+}
+
+export interface SiteClarity {
+  /** Days with Clarity data in the week */
+  days: number | null
+  sessions: number | null
+  /** Up to 4 issues, most first: "Rage clicks" on a page (path only), in how many sessions */
+  top: { issue: string; path: string; sessions: number }[]
+  /** Clarity reports an error on the site (its text is never kept) */
+  problem: boolean
 }
 
 /** Search Console as the site's Site Kit sent it: last full week (ending 3 days ago) vs the week before. */

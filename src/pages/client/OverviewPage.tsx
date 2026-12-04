@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
+import ClarityWeek from '../../components/overview/ClarityWeek'
 import LeadsByPage from '../../components/overview/LeadsByPage'
 import SiteKitSearch from '../../components/overview/SiteKitSearch'
 import BaselineCompare from '../../components/overview/BaselineCompare'
@@ -80,6 +81,7 @@ export default function OverviewPage() {
             <LinkedNumbers siteId={c.siteId} part="traffic" />
             <WebsiteVisits siteId={c.siteId} siteUrl={c.siteUrl} />
             <LeadsByPage siteId={c.siteId} siteUrl={c.siteUrl} />
+            <ClarityWeek siteId={c.siteId} siteUrl={c.siteUrl} />
           </>
         )}
         {tab === 'local' && (

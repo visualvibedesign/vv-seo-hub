@@ -239,6 +239,25 @@ function gsc(v: unknown) {
   return out.clicks || out.impr ? out : null
 }
 
+/**
+ * `weekly.clarity` (only when the site has a Clarity token): days with data, sessions, top 4 issues as
+ * [issue, page, sessions]. The page may come as a full address: only its path is kept. Clarity's own error text is
+ * never kept, only that there is one.
+ */
+function clarity(v: unknown) {
+  if (!isObj(v)) return null
+  return {
+    days: int(v.days, 366),
+    sessions: int(v.sessions),
+    top: list(v.top)
+      .slice(0, 4)
+      .map(list)
+      .map((t) => ({ issue: text(t[0], 60), path: path(urlsToPaths(t[1])), sessions: int(t[2]) }))
+      .filter((t) => t.issue && t.path && t.sessions !== null),
+    problem: typeof v.error === 'string' && v.error.trim() !== '',
+  }
+}
+
 const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
 
 /**
@@ -305,6 +324,7 @@ function weekly(v: unknown) {
     links: Array.isArray(v.links) ? links(v.links) : null,
     links_total: int(v.links_total),
     gsc: gsc(v.gsc),
+    clarity: clarity(v.clarity),
     changed: list(v.changed).slice(0, 12).map(list).map((c) => ({ title: text(c[0], 120), kind: c[1] === 'new' ? 'new' : 'updated', path: path(c[2]), on: typeof c[3] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c[3]) ? c[3] : null })).filter((c) => c.title || c.path),
   }
 }
