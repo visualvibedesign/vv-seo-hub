@@ -10,6 +10,7 @@ import ConfirmDialog from '../ui/ConfirmDialog'
 import { Bone, Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
 import ReportNotes from './ReportNotes'
+import Select from '../ui/Select'
 
 // Results › one monthly report: the month's frozen numbers vs the baseline copy it was made with, Draft / Sent, refresh
 // (draft only), up to 3 next actions, and the notes (Claude drafts, Angel approves: ReportNotes).
@@ -267,13 +268,7 @@ function Actions({ siteId, r }: { siteId: string; r: Report }) {
               if (!dirty && a.body.trim()) persist(next)
             }}
           />
-          <select aria-label={`Action ${i + 1} type`} className={`${FIELD} !py-2 !text-[13px]`} value={a.kind} onChange={(e) => set(i, { kind: e.target.value as ReportActionKind })}>
-            {(Object.keys(KIND_LABEL) as ReportActionKind[]).map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABEL[k]}
-              </option>
-            ))}
-          </select>
+          <Select<ReportActionKind> label={`Action ${i + 1} type`} value={a.kind} onChange={(v) => set(i, { kind: v })} options={(Object.keys(KIND_LABEL) as ReportActionKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} className={`${FIELD} !py-2 !text-[13px]`} wrapClassName="w-full" />
           <input aria-label={`Action ${i + 1}`} className={`${FIELD} !py-2 !text-[13px] ${a.done ? 'line-through opacity-70' : ''}`} value={a.body} maxLength={300} placeholder="What needs doing" onChange={(e) => set(i, { body: e.target.value })} />
           <input aria-label={`Action ${i + 1} owner`} className={`${FIELD} !py-2 !text-[13px]`} value={a.owner ?? ''} maxLength={60} placeholder="Owner" onChange={(e) => set(i, { owner: e.target.value || null })} />
           <input aria-label={`Action ${i + 1} due`} type="date" className={`${FIELD} !py-2 !text-[13px]`} value={a.due ?? ''} onChange={(e) => set(i, { due: e.target.value || null })} />

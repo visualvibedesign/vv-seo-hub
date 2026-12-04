@@ -6,6 +6,7 @@ import { BTN_LIME, BTN_LINK, FIELD, LABEL } from '../../lib/ui'
 import type { ReportsState } from '../../types/seo'
 import { Bone, Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // Results › Create report: pick a month (from the baseline's month onward, without a report yet), see what it will
 // freeze (each source's dates) and what's missing for that month, then create. Missing stays "—" in the report.
@@ -32,14 +33,7 @@ export default function CreateReport({ siteId, state, open, onClose, onCreated }
         >
           <label className={LABEL}>
             Month
-            <select className={FIELD} value={month} onChange={(e) => setMonth(e.target.value)}>
-              {months.map((m) => (
-                <option key={m.month} value={m.month}>
-                  {m.title}
-                  {m.current ? ' (month not over)' : ''}
-                </option>
-              ))}
-            </select>
+            <Select label="Month" value={month} onChange={setMonth} options={months.map((m) => ({ value: m.month, label: `${m.title}${m.current ? ' (month not over)' : ''}` }))} className={FIELD} wrapClassName="w-full" />
           </label>
           <p className="m-0 text-[13px] text-vv-body">Freezes the month’s numbers next to the baseline. Search Console + GA4 use the 28 days ending on the month’s last pulled day. You can refresh them while it’s a draft.</p>
           {preview.isPending ? (

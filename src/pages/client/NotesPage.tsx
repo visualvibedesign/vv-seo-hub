@@ -11,6 +11,7 @@ import { GUIDE, stepDay } from '../../lib/guide'
 import { AUTHOR_MAX, LINK_LABEL_MAX, LINK_NOTE_MAX, NOTE_KIND_LABEL, NOTE_KINDS, NOTE_MAX, linkInitials, linkProblem, noteProblem, rememberAuthor, savedAuthor, shortLink } from '../../lib/notes'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE, FIELD, LABEL, PILL, siteLabel } from '../../lib/ui'
 import type { ClientDetail, ClientLink, ClientNote, NoteKind } from '../../types/seo'
+import Select from '../../components/ui/Select'
 
 // Site › Notes & links (/clients/{site id}/notes), design docs/design/Notes.png.
 // Links: the website, the client's account links (same rows as Settings › Accounts, not stored twice) and extra links
@@ -275,14 +276,15 @@ function NotesCard({ client: c, notes, earlier }: { client: ClientDetail; notes:
           </div>
           <label className={`${LABEL} w-[150px]`}>
             Step
-            <select className={`${FIELD} min-h-10 py-1.5 text-[14px]`} value={isAgency || day === null ? '' : String(day)} disabled={isAgency} onChange={(e) => setDay(e.target.value === '' ? null : Number(e.target.value))}>
-              <option value="">No day</option>
-              {DAY_OPTIONS.map((d) => (
-                <option key={d} value={d}>
-                  {dayLabel(d)}
-                </option>
-              ))}
-            </select>
+            <Select
+              label="Step"
+              className={`${FIELD} min-h-10 py-1.5 text-[14px]`}
+              wrapClassName="w-full"
+              value={isAgency || day === null ? '' : String(day)}
+              disabled={isAgency}
+              onChange={(v) => setDay(v === '' ? null : Number(v))}
+              options={[{ value: '', label: 'No day' }, ...DAY_OPTIONS.map((d) => ({ value: String(d), label: dayLabel(d) }))]}
+            />
           </label>
           <label className={`${LABEL} w-[170px]`}>
             Your name

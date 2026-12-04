@@ -4,6 +4,7 @@ import { useAddIndustry, useIndustries } from '../../hooks/useIndustries'
 import { ApiError } from '../../lib/api'
 import { BTN_GHOST, BTN_LIME, FIELD, LABEL } from '../../lib/ui'
 import type { Industry } from '../../types/seo'
+import Select from '../ui/Select'
 
 // Industries come from the database list (seo_industries). Angel adds one wherever he needs it: the Add client
 // wizard ("+ New industry") or Templates ("Add industry"). An industry never needs its own template versions:
@@ -14,15 +15,18 @@ export function IndustrySelect({ value, onChange, empty, className }: { value: s
   const q = useIndustries()
   const list = q.data ?? []
   return (
-    <select className={className ?? FIELD} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">{empty}</option>
-      {value && !list.some((i) => i.key === value) && <option value={value}>{q.isPending ? 'Loading…' : value}</option>}
-      {list.map((i) => (
-        <option key={i.key} value={i.key}>
-          {i.label}
-        </option>
-      ))}
-    </select>
+    <Select
+      label="Industry"
+      value={value ?? ''}
+      onChange={(v) => onChange(v || null)}
+      options={[
+        { value: '', label: empty },
+        ...(value && !list.some((i) => i.key === value) ? [{ value, label: q.isPending ? 'Loading…' : value }] : []),
+        ...list.map((i) => ({ value: i.key, label: i.label })),
+      ]}
+      className={className ?? FIELD}
+      wrapClassName={className ? '' : 'w-full'}
+    />
   )
 }
 

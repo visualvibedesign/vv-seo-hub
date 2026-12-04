@@ -8,6 +8,7 @@ import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, FIELD, PILL } from '../../lib/ui'
 import type { BriefVersion, PageBrief, SectionKey, SectionStatus, SitePage, WorksheetKey } from '../../types/seo'
 import { Bone, Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // Phase 3 step 6 · Page briefs › page copy for one page: V1 (hotspots + header and footer) or V2 (all 11 StoryBrand
 // sections), the Day 5 brief fields, Claude's draft (cost first, "Ready to review"; saving approves it) and "Copy for
@@ -27,14 +28,15 @@ export default function PageCopyCard({ siteId, pages, pageId, onPick }: { siteId
         <h2 id="copy-title" className="m-0 font-display text-[24px] font-semibold">
           Page copy
         </h2>
-        <select aria-label="Page" className="max-w-[260px] rounded-full border border-solid border-vv-field-line bg-vv-surface px-3 py-1.5 font-body text-[14px] font-semibold text-vv-ink" value={pageId ?? ''} onChange={(e) => onPick(e.target.value)}>
-          {!pageId && <option value="">Pick a page</option>}
-          {pages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.code ?? ''} {p.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Page"
+          value={pageId ?? ''}
+          onChange={onPick}
+          placeholder="Pick a page"
+          options={pages.map((p) => ({ value: p.id, label: `${p.code ?? ''} ${p.name}`.trim() }))}
+          className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink"
+          wrapClassName="max-w-[260px]"
+        />
       </div>
       {!pageId ? (
         <p className="m-0 text-[14px] text-vv-body">Pick a page to write its brief and copy.</p>
@@ -179,13 +181,7 @@ function Editor({ siteId, b }: { siteId: string; b: PageBrief }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-[15px] font-semibold text-vv-ink">{s.label}</span>
                   {on ? (
-                    <select aria-label={`${s.label} status`} className={`${PILL} cursor-pointer border-0 font-body ${STATUS_TONE[st]}`} value={st} onChange={(e) => setStatus(s.key, e.target.value as SectionStatus)}>
-                      {(Object.keys(STATUS_LABEL) as SectionStatus[]).map((k) => (
-                        <option key={k} value={k}>
-                          {STATUS_LABEL[k]}
-                        </option>
-                      ))}
-                    </select>
+                    <Select<SectionStatus> label={`${s.label} status`} value={st} onChange={(v) => setStatus(s.key, v)} options={(Object.keys(STATUS_LABEL) as SectionStatus[]).map((k) => ({ value: k, label: STATUS_LABEL[k] }))} className={`${PILL} border-0 font-body ${STATUS_TONE[st]}`} />
                   ) : (
                     <span className={`${PILL} bg-vv-st-todo text-vv-st-todo-ink`}>V2 only</span>
                   )}

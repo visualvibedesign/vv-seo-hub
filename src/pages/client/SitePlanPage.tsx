@@ -9,6 +9,7 @@ import { ApiError } from '../../lib/api'
 import { ACTION_TONE, ACTION_LABEL, NEXT_REDIRECT, REDIRECT_LABEL, REDIRECT_TONE, STRUCTURE_LABEL } from '../../lib/pages'
 import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../../lib/ui'
 import type { PagesState, PageType, SitePage, SiteRedirect } from '../../types/seo'
+import Select from '../../components/ui/Select'
 
 // Strategy Builder › Day 5 · Site plan (/clients/{site id}/strategy/plan). Design: docs/design/SitePlan.png.
 // How the pages connect: the tree for the client's structure (Home → service / location pages → children → supporting),
@@ -105,21 +106,16 @@ function Tree({ siteId, s }: { siteId: string; s: PagesState }) {
         <span className="ml-auto flex items-center gap-1.5">
           {moving === p.id ? (
             <>
-              <select
-                aria-label={`Move ${p.name} under`}
+              <Select
+                label={`Move ${p.name} under`}
                 autoFocus
-                className="max-w-[200px] rounded-full border border-solid border-vv-field-line bg-vv-field px-2.5 py-1 font-body text-[13px] text-vv-ink"
-                defaultValue={p.parentId ?? ''}
+                className="rounded-full border border-solid border-vv-field-line bg-vv-surface px-3 py-1 font-body text-[13px] font-bold text-vv-ink"
+                wrapClassName="max-w-[220px]"
+                value={p.parentId ?? ''}
                 disabled={parent.isPending}
-                onChange={(e) => parent.mutate({ pageId: p.id, parentId: e.target.value || null }, { onSuccess: () => setMoving(null) })}
-              >
-                <option value="">Top level</option>
-                {optionsFor(p).map((x) => (
-                  <option key={x.id} value={x.id}>
-                    Under {x.code ?? ''} {x.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => parent.mutate({ pageId: p.id, parentId: v || null }, { onSuccess: () => setMoving(null) })}
+                options={[{ value: '', label: 'Top level' }, ...optionsFor(p).map((x) => ({ value: x.id, label: `Under ${x.code ?? ''} ${x.name}` }))]}
+              />
               {parent.isPending ? <Spinner /> : <button type="button" className="border-0 bg-transparent p-0 font-body text-[12px] text-vv-body" onClick={() => setMoving(null)}>Cancel</button>}
             </>
           ) : (

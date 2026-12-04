@@ -9,8 +9,9 @@ import { IndustrySelect, NewIndustryForm } from '../components/client/IndustryPi
 import { useIndustryLabel } from '../hooks/useIndustries'
 import { stepDay } from '../lib/guide'
 import { fill, fillSearch, seedsFor, varsFromClient, WORD_GROUP_LABEL } from '../lib/templates'
-import { BTN_GHOST, BTN_LIME, CARD, FIELD, PILL } from '../lib/ui'
+import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../lib/ui'
 import type { ClientIndustry, Template, WordGroup } from '../types/seo'
+import Select from '../components/ui/Select'
 
 // Templates (/templates), design docs/design/Templates.png: one template per step of Sam's 10 days. Pick an
 // industry to see its versions (falls back to the generic one). Apply stores a copy on the client, so editing a
@@ -64,7 +65,7 @@ export default function TemplatesPage() {
         <HeaderTools>
           <label className="flex items-center gap-2 text-[15px] font-semibold text-vv-ink">
             Industry
-            <IndustrySelect className={`${FIELD} w-auto rounded-full`} value={industry || null} onChange={(k) => set('industry', k ?? '')} empty="All industries (generic)" />
+            <IndustrySelect className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink" value={industry || null} onChange={(k) => set('industry', k ?? '')} empty="All industries (generic)" />
           </label>
           <button type="button" className={BTN_GHOST} onClick={() => setAdding(true)} disabled={adding}>
             Add industry
@@ -204,13 +205,7 @@ function Detail({ t }: { t: Template }) {
         <div className="flex flex-col gap-2 rounded-[18px] border border-solid border-vv-line bg-vv-lavender-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[13px] font-bold uppercase tracking-[0.12em] text-vv-body">Preview for</span>
-            <select aria-label="Preview for client" className={`${FIELD} w-auto max-w-[220px] rounded-full py-1.5 text-[14px]`} value={pick} onChange={(e) => setSiteId(e.target.value)}>
-              {clients.map((c) => (
-                <option key={c.siteId} value={c.siteId}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <Select label="Preview for client" value={pick} onChange={setSiteId} options={clients.map((c) => ({ value: c.siteId, label: c.name }))} className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink" wrapClassName="max-w-[220px]" />
           </div>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {[...preview, ...textPreview].slice(0, 8).map((line, n) => (

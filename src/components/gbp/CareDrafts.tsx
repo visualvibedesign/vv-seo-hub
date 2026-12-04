@@ -8,6 +8,7 @@ import { BTN_GHOST, BTN_LIME, BTN_LINK, FIELD } from '../../lib/ui'
 import type { CarePage, GbpCareState, PostsDraft, ProductDraft } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // 4b step 4 · Claude drafts on GBP care: a run popup (cost first, then one call) and a review popup per draft.
 // Nothing changes until "Use …" (kept items go through the normal saves); "Skip draft" drops it.
@@ -159,15 +160,14 @@ export function PostsDraftReview({ siteId, draft, s, onClose }: { siteId: string
               <input type="checkbox" aria-label={`Use week ${r.week}`} className="h-4 w-4 accent-[#7C5CE6]" checked={r.keep} disabled={locked.has(r.week)} onChange={(e) => set(i, { keep: e.target.checked })} />
               <strong className="w-16 text-[13px] text-vv-purple">Week {r.week}</strong>
               <input className={`${cell} min-w-0 flex-1 basis-[200px]`} aria-label="Topic" value={r.topic} maxLength={120} onChange={(e) => set(i, { topic: e.target.value })} />
-              <select className={`${cell} !w-auto max-w-[240px]`} aria-label="Links to" value={r.pageId} onChange={(e) => set(i, { pageId: e.target.value })}>
-                <option value="">No page</option>
-                {live.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code ? `${p.code} · ` : ''}
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <Select
+                label="Links to"
+                value={r.pageId}
+                onChange={(v) => set(i, { pageId: v })}
+                options={[{ value: '', label: 'No page' }, ...live.map((p) => ({ value: p.id, label: `${p.code ? `${p.code} · ` : ''}${p.name}` }))]}
+                className={cell}
+                wrapClassName="max-w-[240px]"
+              />
               {locked.has(r.week) && <span className="text-[12px] font-semibold text-vv-body">already approved: kept</span>}
             </div>
             {r.keep && (

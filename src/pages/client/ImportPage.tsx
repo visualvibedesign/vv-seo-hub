@@ -12,6 +12,7 @@ import { FIELD_LABEL, keywordKey, REPORTS, SOURCE_FIELDS, SOURCE_LABEL, sourceOf
 import { applyMap, fileToBase64, filterRows, initialMap, readCsvFile, type ParsedFile } from '../../lib/readCsv'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL, PILL_DONE, PILL_WAITING } from '../../lib/ui'
 import type { ClientDetail, ImportField, ImportPayload, ImportPreview, ImportReport, ImportSource, NumberField } from '../../types/seo'
+import Select from '../../components/ui/Select'
 
 // Keywords › Import (/clients/{site id}/keywords/import): CSV import wizard.
 // Source → upload → match columns → preview (dry run on the server) → import. Raw file kept untouched.
@@ -381,13 +382,7 @@ function MatchStep(props: {
       <div className="grid grid-cols-3 gap-4 [@media(max-width:1199px)]:grid-cols-1">
         <label className={LABEL}>
           Report
-          <select className={FIELD} value={props.report} onChange={(e) => props.changeReport(e.target.value as ImportReport)}>
-            {REPORTS.map((r) => (
-              <option key={r.report} value={r.report}>
-                {SOURCE_LABEL[r.source]} · {r.label}
-              </option>
-            ))}
-          </select>
+          <Select<ImportReport> label="Report" value={props.report} onChange={props.changeReport} options={REPORTS.map((r) => ({ value: r.report, label: `${SOURCE_LABEL[r.source]} · ${r.label}` }))} className={FIELD} wrapClassName="w-full" />
         </label>
         <label className={LABEL}>
           {source === 'kp' ? 'KP location' : source === 'semrush' ? 'Semrush database' : 'Sheet location (as in its column header)'}
@@ -404,18 +399,14 @@ function MatchStep(props: {
           <label key={f} className={LABEL}>
             {FIELD_LABEL[f]}
             {f === 'keyword' ? ' (required)' : ''}
-            <select
+            <Select
+              label={FIELD_LABEL[f]}
               className={`${FIELD} ${f === 'keyword' && !map.keyword ? '!border-vv-error-line' : ''}`}
+              wrapClassName="w-full"
               value={map[f] ?? ''}
-              onChange={(e) => props.setMap({ ...map, [f]: e.target.value || undefined })}
-            >
-              <option value="">— not in this file —</option>
-              {parsed.headers.map((h, i) => (
-                <option key={`${h}-${i}`} value={h}>
-                  {h || `Column ${i + 1}`}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => props.setMap({ ...map, [f]: v || undefined })}
+              options={[{ value: '', label: '— not in this file —' }, ...parsed.headers.map((h, i) => ({ value: h, label: h || `Column ${i + 1}` }))]}
+            />
           </label>
         ))}
       </div>

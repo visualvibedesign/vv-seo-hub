@@ -7,6 +7,7 @@ import { addBulkClients, ApiError, previewBulkClients } from '../lib/api'
 import { autoMapClients, BULK_FIELDS, mapClientRows, parseClientsCsv, type BulkField, type BulkFile } from '../lib/clientsCsv'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL, PILL, PILL_DONE, PILL_TODO, PILL_WAITING, siteLabel } from '../lib/ui'
 import type { BulkClientCheck } from '../types/seo'
+import Select from '../components/ui/Select'
 
 // Add clients from CSV (/clients/import): name, URL, city, state, industry (optional). Read the file → match the
 // columns → Check (server works out site ids, skips clients that exist and repeats, nothing saved) → Add the new ones.
@@ -121,21 +122,17 @@ export default function AddClientsCsvPage() {
               <label key={field} className={LABEL}>
                 {label}
                 {required ? '' : ' (optional)'}
-                <select
+                <Select
+                  label={label}
                   className={`${FIELD} ${required && map[field] === undefined ? '!border-vv-error-line' : ''}`}
-                  value={map[field] ?? ''}
-                  onChange={(e) => {
+                  wrapClassName="w-full"
+                  value={map[field] === undefined ? '' : String(map[field])}
+                  onChange={(v) => {
                     preview.reset()
-                    setMap((m) => ({ ...m, [field]: e.target.value === '' ? undefined : Number(e.target.value) }))
+                    setMap((m) => ({ ...m, [field]: v === '' ? undefined : Number(v) }))
                   }}
-                >
-                  <option value="">— not in this file —</option>
-                  {file.headers.map((h, i) => (
-                    <option key={`${h}-${i}`} value={i}>
-                      {h || `Column ${i + 1}`}
-                    </option>
-                  ))}
-                </select>
+                  options={[{ value: '', label: '— not in this file —' }, ...file.headers.map((h, i) => ({ value: String(i), label: h || `Column ${i + 1}` }))]}
+                />
               </label>
             ))}
           </div>

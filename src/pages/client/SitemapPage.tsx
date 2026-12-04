@@ -19,6 +19,7 @@ import { LiveVsPlan, PlanPill } from '../../components/pages/LiveVsPlan'
 import AddPageDialog from '../../components/pages/AddPageDialog'
 import HotspotsDraftDialog from '../../components/pages/HotspotsDraftDialog'
 import type { HotspotDraft, PageAction, PagesState, PageType, SiteData, SiteKind, SitePage, SiteStructure } from '../../types/seo'
+import Select from '../../components/ui/Select'
 
 // Strategy Builder › Day 5 · Sitemap + hotspots (/clients/{site id}/strategy/pages). Design: docs/design/Pages.png.
 // One page per keyword cluster (the Clusters pages), each with a code (P1…), keep / improve / new and its SEO hotspots:
@@ -130,20 +131,15 @@ function StructurePicker({ siteId, value }: { siteId: string; value: SiteStructu
   const save = useSiteStructure(siteId)
   return (
     <span className="inline-flex items-center gap-2">
-      <select
-        aria-label="Site structure"
-        className="rounded-full border border-solid border-vv-field-line bg-vv-surface px-3 py-1 font-body text-[15px] font-semibold text-vv-ink"
+      <Select<SiteStructure>
+        label="Site structure"
+        className="min-h-10 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 font-body text-[13px] font-bold text-vv-ink"
         value={value}
         disabled={save.isPending}
-        onChange={(e) => save.mutate(e.target.value as SiteStructure)}
+        onChange={(v) => save.mutate(v)}
         title="Service first: /service/ hubs with /service/city/ children (most common). Location first: /city/ hubs. Flat: /service-city/."
-      >
-        {(Object.keys(STRUCTURE_LABEL) as SiteStructure[]).map((k) => (
-          <option key={k} value={k}>
-            {STRUCTURE_LABEL[k]}
-          </option>
-        ))}
-      </select>
+        options={(Object.keys(STRUCTURE_LABEL) as SiteStructure[]).map((k) => ({ value: k, label: STRUCTURE_LABEL[k] }))}
+      />
       {save.isPending && <Spinner />}
       {save.error && <span className="text-[13px] font-semibold text-vv-red">{errText(save.error, 'Couldn’t save.')}</span>}
     </span>
@@ -266,25 +262,11 @@ function HotspotEditor({ siteId, state, page, onDraft, live, liveFailed, kind, c
         </label>
         <label className={LABEL}>
           Type
-          <select className={FIELD} value={v.type} onChange={set('type')}>
-            <option value="">Not set</option>
-            {(Object.keys(TYPE_LABEL) as PageType[]).map((k) => (
-              <option key={k} value={k}>
-                {TYPE_LABEL[k]}
-              </option>
-            ))}
-          </select>
+          <Select label="Type" value={v.type} onChange={(x) => setV({ ...v, type: x })} options={[{ value: '', label: 'Not set' }, ...(Object.keys(TYPE_LABEL) as PageType[]).map((k) => ({ value: k, label: TYPE_LABEL[k] }))]} className={FIELD} wrapClassName="w-full" />
         </label>
         <label className={LABEL}>
           Keep / improve / new
-          <select className={FIELD} value={v.action} onChange={set('action')}>
-            <option value="">Not set</option>
-            {(Object.keys(ACTION_LABEL) as PageAction[]).map((k) => (
-              <option key={k} value={k}>
-                {ACTION_LABEL[k]}
-              </option>
-            ))}
-          </select>
+          <Select label="Action" value={v.action} onChange={(x) => setV({ ...v, action: x })} options={[{ value: '', label: 'Not set' }, ...(Object.keys(ACTION_LABEL) as PageAction[]).map((k) => ({ value: k, label: ACTION_LABEL[k] }))]} className={FIELD} wrapClassName="w-full" />
         </label>
       </div>
 

@@ -14,8 +14,11 @@ import { createPortal } from 'react-dom'
  *   It opens upward when there's no room below, never runs off the sides on phones, and closes
  *   when the page scrolls or resizes.
  * - ARIA combobox + listbox, so screen readers (and tests: getByRole('combobox', { name })) see it.
+ * - SEO Hub additions (Dec 4, 2026; not in HQ yet): `disabled`, `autoFocus`, `title`, and per option
+ *   `disabled` (skipped by keys and clicks) and `group` (a small heading over each run of the same group,
+ *   like the browser's <optgroup>).
  */
-export type SelectOption<T extends string = string> = { value: T; label: string }
+export type SelectOption<T extends string = string> = { value: T; label: string; disabled?: boolean; group?: string }
 
 const GAP = 6
 const EDGE = 12
@@ -37,8 +40,14 @@ export default function Select<T extends string>(props: {
   icon?: React.ReactNode
   /** Button text instead of the picked option's label (e.g. "Filter" while nothing is picked). */
   buttonText?: string
+  /** Can't be opened (e.g. while saving). */
+  disabled?: boolean
+  /** Focus the button when it first shows. */
+  autoFocus?: boolean
+  /** Hover text on the button. */
+  title?: string
 }) {
-  const { value, onChange, options, label, placeholder, className = '', wrapClassName = '', icon, buttonText } = props
+  const { value, onChange, options, label, placeholder, className = '', wrapClassName = '', icon, buttonText, disabled = false, autoFocus = false, title } = props
   const id = useId()
   const btn = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -49,6 +58,16 @@ export default function Select<T extends string>(props: {
   const typed = useRef({ text: '', at: 0 })
 
   const picked = options.findIndex((o) => o.value === value)
+  const usable = (i: number) => !!options[i] && !options[i].disabled
+  /** The nearest usable row from i, going in dir (1 down, -1 up); i itself if usable. */
+  const nearest = (i: number, dir: 1 | -1) => {
+    for (let j = i; j >= 0 && j < options.length; j += dir) if (usable(j)) return j
+    return -1
+  }
+
+  useEffect(() => {
+    if (autoFocus) btn.current?.focus()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on mount
   const shown = picked >= 0 ? options[picked].label : (placeholder ?? '')
 
   const place = () => {
@@ -73,7 +92,8 @@ export default function Select<T extends string>(props: {
     setHost(el.closest('dialog') ?? document.body)
   }
 
-  const show = (at = picked >= 0 ? picked : 0) => {
+  const show = (at = picked >= 0 ? picked : Math.max(nearest(0, 1), 0)) => {
+    if (disabled) return
     place()
     setActive(at)
     setOpen(true)
@@ -84,7 +104,8 @@ export default function Select<T extends string>(props: {
   }
   const choose = (i: number) => {
     const o = options[i]
-    if (o && o.value !== value) onChange(o.value)
+    if (!o || o.disabled) return
+    if (o.value !== value) onChange(o.value)
     hide()
   }
 
@@ -116,20 +137,22 @@ export default function Select<T extends string>(props: {
 
   const onKey = (e: React.KeyboardEvent) => {
     const last = options.length - 1
-    const move = (i: number) => {
+    const move = (i: number, dir: 1 | -1) => {
       e.preventDefault()
-      if (open) setActive(Math.max(0, Math.min(last, i)))
-      else show()
+      if (!open) return show()
+      const j = nearest(Math.max(0, Math.min(last, i)), dir)
+      if (j >= 0) setActive(j)
     }
+    if (disabled) return
     switch (e.key) {
       case 'ArrowDown':
-        return move(active + 1)
+        return move(active + 1, 1)
       case 'ArrowUp':
-        return move(active - 1)
+        return move(active - 1, -1)
       case 'Home':
-        return move(0)
+        return move(0, 1)
       case 'End':
-        return move(last)
+        return move(last, -1)
       case 'Enter':
       case ' ':
         e.preventDefault()
@@ -149,7 +172,7 @@ export default function Select<T extends string>(props: {
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const now = Date.now()
       typed.current = { text: (now - typed.current.at < 700 ? typed.current.text : '') + e.key.toLowerCase(), at: now }
-      const i = options.findIndex((o) => o.label.toLowerCase().startsWith(typed.current.text))
+      const i = options.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(typed.current.text))
       if (i >= 0) {
         if (open) setActive(i)
         else onChange(options[i].value)
@@ -168,13 +191,15 @@ export default function Select<T extends string>(props: {
         aria-expanded={open}
         aria-controls={`${id}-list`}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
+        disabled={disabled}
+        title={title}
         onClick={(e) => {
           e.preventDefault() // inside a <label>, don't let it fire a second click
           if (open) hide()
           else show()
         }}
         onKeyDown={onKey}
-        className={`flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left ${className}`}
+        className={`flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       >
         <span className="flex min-w-0 items-center gap-2">
           {icon}
@@ -204,25 +229,34 @@ export default function Select<T extends string>(props: {
           style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }}
           className="fixed z-[60] m-0 box-border flex list-none flex-col gap-0.5 overflow-y-auto rounded-[20px] border border-solid border-vv-line bg-vv-surface p-1.5 text-left font-body text-vv-ink shadow-[0_20px_40px_-18px_rgba(42,28,110,0.35)]"
         >
-          {options.map((o, i) => {
+          {options.flatMap((o, i) => {
             const sel = i === picked
-            return (
+            const head = o.group && o.group !== options[i - 1]?.group
+            return [
+              ...(head
+                ? [
+                    <li key={`group-${i}`} role="presentation" className="px-3 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-[0.06em] text-vv-muted first:pt-1">
+                      {o.group}
+                    </li>,
+                  ]
+                : []),
               <li
                 key={o.value}
                 id={`${id}-${i}`}
                 data-i={i}
                 role="option"
                 aria-selected={sel}
-                onMouseEnter={() => setActive(i)}
+                aria-disabled={o.disabled || undefined}
+                onMouseEnter={() => !o.disabled && setActive(i)}
                 onMouseDown={(e) => e.preventDefault()} // keep focus on the button
                 onClick={(e) => {
                   e.preventDefault() // inside a <label>, don't re-open through it
                   e.stopPropagation()
                   choose(i)
                 }}
-                className={`flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm phone:min-h-11 ${
+                className={`flex min-h-10 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm phone:min-h-11 ${o.disabled ? 'cursor-not-allowed font-semibold text-vv-muted opacity-60' : `cursor-pointer ${
                   sel ? 'bg-vv-lavender-100 font-bold text-vv-purple-ink dark:bg-vv-lavender-200' : i === active ? 'bg-vv-lavender-50 font-semibold' : 'font-semibold'
-                } ${sel && i === active ? 'ring-1 ring-inset ring-vv-field-line' : ''}`}
+                }`} ${sel && i === active ? 'ring-1 ring-inset ring-vv-field-line' : ''}`}
               >
                 <span className="min-w-0 break-words">{o.label}</span>
                 {sel && (
@@ -230,8 +264,8 @@ export default function Select<T extends string>(props: {
                     <path d="M5 12.5 10 17l9-10" />
                   </svg>
                 )}
-              </li>
-            )
+              </li>,
+            ]
           })}
         </ul>,
         host,

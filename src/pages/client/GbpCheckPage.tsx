@@ -12,6 +12,7 @@ import { ApiError } from '../../lib/api'
 import { GBP_FACTORS, MAP_SERVICES, MAX_COMPETITORS, mapPackStats, PROFILE_CHECKS } from '../../lib/gbpCheck'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE, FIELD, LABEL, PILL, siteLabel } from '../../lib/ui'
 import type { GbpCheckState, GbpFactor, GbpFactorStatus, MapCompetitor, MapServiceCode, ProfileCheckKey } from '../../types/seo'
+import Select from '../../components/ui/Select'
 
 // Strategy Builder › Day 4 · GBP check (/clients/{site id}/strategy/gbp). Design: docs/design/GBP.png.
 // Who's in the map pack per service (S1–S3), typed from a Maps search in a Chrome guest profile (ads skipped,
@@ -351,19 +352,14 @@ function Factors({ s, siteId }: { s: GbpCheckState; siteId: string }) {
               <div className="flex items-center gap-3">
                 <span className="w-6 shrink-0 text-[14px] font-bold text-vv-purple">{meta.no}</span>
                 <span className="min-w-0 flex-1 text-[15px] text-vv-ink">{meta.label}</span>
-                <select
-                  aria-label={`${meta.label} status`}
-                  className={`${PILL} cursor-pointer appearance-none border-0 text-center font-body ${STATUS[f.status].cls}`}
+                <Select<GbpFactorStatus>
+                  label={`${meta.label} status`}
+                  className={`${PILL} border-0 font-body ${STATUS[f.status].cls}`}
                   value={f.status}
                   disabled={save.isPending}
-                  onChange={(e) => put(f, e.target.value as GbpFactorStatus, f.note)}
-                >
-                  {(Object.keys(STATUS) as GbpFactorStatus[]).map((k) => (
-                    <option key={k} value={k}>
-                      {STATUS[k].label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => put(f, v, f.note)}
+                  options={(Object.keys(STATUS) as GbpFactorStatus[]).map((k) => ({ value: k, label: STATUS[k].label }))}
+                />
               </div>
               <div className="pl-9 text-[13px] text-vv-body">
                 {noteFor === meta.key ? (

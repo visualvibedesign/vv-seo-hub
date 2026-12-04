@@ -6,6 +6,7 @@ import { BTN_LIME, BTN_LINK, FIELD, LABEL } from '../../lib/ui'
 import type { CategoryCode, PagesState, PageType } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // Phase 3 · "+ Add page" (Sitemap + hotspots, Site plan): a planned page (New) with the next free code. Its keywords
 // are set in Clusters (a keyword sits on one page only).
@@ -35,23 +36,11 @@ export default function AddPageDialog({ siteId, state, onClose, onAdded }: { sit
         <div className="grid grid-cols-2 gap-3">
           <label className={LABEL}>
             Category
-            <select className={FIELD} value={category} onChange={(e) => setCategory(e.target.value as CategoryCode)}>
-              {(['Home', 'S1', 'S2', 'S3', 'FAQ'] as CategoryCode[]).map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
+            <Select<CategoryCode> label="Category" value={category} onChange={setCategory} options={(['Home', 'S1', 'S2', 'S3', 'FAQ'] as CategoryCode[]).map((k) => ({ value: k, label: k }))} className={FIELD} wrapClassName="w-full" />
           </label>
           <label className={LABEL}>
             Type
-            <select className={FIELD} value={type} onChange={(e) => setType(e.target.value as PageType)}>
-              {(Object.keys(TYPE_LABEL) as PageType[]).map((k) => (
-                <option key={k} value={k}>
-                  {TYPE_LABEL[k]}
-                </option>
-              ))}
-            </select>
+            <Select<PageType> label="Type" value={type} onChange={setType} options={(Object.keys(TYPE_LABEL) as PageType[]).map((k) => ({ value: k, label: TYPE_LABEL[k] }))} className={FIELD} wrapClassName="w-full" />
           </label>
         </div>
         {add.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(add.error, 'Couldn’t add the page.')}</p>}

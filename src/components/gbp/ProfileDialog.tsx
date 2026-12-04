@@ -6,6 +6,7 @@ import { BTN_LIME, BTN_LINK, FIELD, LABEL } from '../../lib/ui'
 import type { GbpProfile } from '../../types/seo'
 import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // Phase 4a · GBP business details: PUBLIC fields only (they must match the website). There is no address field, on
 // purpose: only "address shown on GBP?" yes / no. The server refuses anything that looks like a street address.
@@ -80,11 +81,18 @@ export default function ProfileDialog({ siteId, profile, onClose }: { siteId: st
           {field('email', 'Public email', { maxLength: 160 })}
           <label className={LABEL}>
             Address shown on GBP?
-            <select className={FIELD} value={f.addressShown} onChange={set('addressShown')}>
-              <option value="">Not checked</option>
-              <option value="yes">Yes, shown</option>
-              <option value="no">No, hidden (service area / home)</option>
-            </select>
+            <Select
+              label="Address shown on GBP?"
+              value={f.addressShown}
+              onChange={(v) => setF({ ...f, addressShown: v })}
+              options={[
+                { value: '', label: 'Not checked' },
+                { value: 'yes', label: 'Yes, shown' },
+                { value: 'no', label: 'No, hidden (service area / home)' },
+              ]}
+              className={FIELD}
+              wrapClassName="w-full"
+            />
           </label>
         </div>
         {field('primaryCategory', 'Primary category', { maxLength: 120 })}

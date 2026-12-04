@@ -5,6 +5,7 @@ import { BTN_GHOST, BTN_LIME, BTN_LINK, FIELD, LABEL } from '../../lib/ui'
 import ConfirmDialog from '../ui/ConfirmDialog'
 import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // Phase 4c · one popup form for every row on the Links screen (citation, opportunity, premier link, sponsorship,
 // search, authority check, settings). Fields are listed by the caller; the server does the checks.
@@ -73,13 +74,7 @@ export default function LinkForm({ siteId, spec, onClose }: { siteId: string; sp
               <label key={f.key} className={`${LABEL} ${f.half ? '' : 'col-span-full'}`}>
                 {f.label}
                 {f.type === 'select' ? (
-                  <select className={FIELD} value={v[f.key] as string} onChange={(e) => set(f.key, e.target.value)}>
-                    {f.options.map(([k, label]) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  <Select label={f.label} value={v[f.key] as string} onChange={(x) => set(f.key, x)} options={f.options.map(([k, label]) => ({ value: k, label }))} className={FIELD} wrapClassName="w-full" />
                 ) : (
                   <input className={FIELD} type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} required={f.required} maxLength={f.max} placeholder={f.hint} value={v[f.key] as string} onChange={(e) => set(f.key, e.target.value)} />
                 )}

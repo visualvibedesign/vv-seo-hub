@@ -11,6 +11,7 @@ import GbpShotDialog from './GbpShotDialog'
 import Icon from '../ui/Icon'
 import { Bone, Spinner } from '../ui/Loading'
 import { Dash, Panel, Ring } from './OverviewParts'
+import Select from '../ui/Select'
 
 // Phase 2d · Overview cards for the numbers the team types in: Google Business Profile (once a month) and the
 // Whitespark map grid (typed scan now, CSV once the sample is in). Real values only; empty = "—". The grid centre is an
@@ -763,10 +764,17 @@ function GridForm({ siteId, last, onDone }: { siteId: string; last: MapGrid | un
         </label>
         <label className={LABEL}>
           Grid
-          <select className={FIELD} value={size} onChange={(e) => resize(Number(e.target.value))}>
-            <option value={5}>5×5 (25 points)</option>
-            <option value={7}>7×7 (49 points)</option>
-          </select>
+          <Select
+            label="Grid"
+            value={String(size)}
+            onChange={(v) => resize(Number(v))}
+            options={[
+              { value: '5', label: '5×5 (25 points)' },
+              { value: '7', label: '7×7 (49 points)' },
+            ]}
+            className={FIELD}
+            wrapClassName="w-full"
+          />
         </label>
         <label className={LABEL}>
           Spacing

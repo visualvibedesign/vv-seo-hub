@@ -8,6 +8,7 @@ import type { CarePage, GbpPost, GbpProduct, PostStatus, ReviewChannel, ReviewRe
 import ConfirmDialog from '../ui/ConfirmDialog'
 import { Spinner } from '../ui/Loading'
 import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 // Phase 4b · GBP care popups: a product (one per service page), a review request (ref only), one week's post.
 
@@ -120,23 +121,11 @@ export function RequestDialog({ siteId, request, onClose }: { siteId: string; re
           </label>
           <label className={LABEL}>
             Channel
-            <select className={FIELD} value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value as ReviewChannel })}>
-              {(Object.keys(CHANNEL_LABEL) as ReviewChannel[]).map((k) => (
-                <option key={k} value={k}>
-                  {CHANNEL_LABEL[k]}
-                </option>
-              ))}
-            </select>
+            <Select<ReviewChannel> label="Channel" value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={(Object.keys(CHANNEL_LABEL) as ReviewChannel[]).map((k) => ({ value: k, label: CHANNEL_LABEL[k] }))} className={FIELD} wrapClassName="w-full" />
           </label>
           <label className={LABEL}>
             Result
-            <select className={FIELD} value={f.result} onChange={(e) => setF({ ...f, result: e.target.value as ReviewResult })}>
-              {(Object.keys(RESULT_LABEL) as ReviewResult[]).map((k) => (
-                <option key={k} value={k}>
-                  {RESULT_LABEL[k]}
-                </option>
-              ))}
-            </select>
+            <Select<ReviewResult> label="Result" value={f.result} onChange={(v) => setF({ ...f, result: v })} options={(Object.keys(RESULT_LABEL) as ReviewResult[]).map((k) => ({ value: k, label: RESULT_LABEL[k] }))} className={FIELD} wrapClassName="w-full" />
           </label>
           <label className={LABEL}>
             One follow-up (1–3 days)
@@ -208,16 +197,14 @@ export function PostDialog({ siteId, post, quarterStart, pages, onClose }: { sit
           </label>
           <label className={LABEL}>
             Links to (a real page)
-            <select className={FIELD} value={f.pageId} onChange={set('pageId')}>
-              <option value="">No page yet</option>
-              {pages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code ? `${p.code} · ` : ''}
-                  {p.name}
-                  {p.status === 'live' ? '' : ' (not live yet)'}
-                </option>
-              ))}
-            </select>
+            <Select
+              label="Links to"
+              value={f.pageId}
+              onChange={(v) => setF({ ...f, pageId: v })}
+              options={[{ value: '', label: 'No page yet' }, ...pages.map((p) => ({ value: p.id, label: `${p.code ? `${p.code} · ` : ''}${p.name}${p.status === 'live' ? '' : ' (not live yet)'}` }))]}
+              className={FIELD}
+              wrapClassName="w-full"
+            />
           </label>
         </div>
         {page && <p className="m-0 break-all text-[12px] text-vv-body">Link: {utmLink(page.url) ?? 'this page has no URL yet'}</p>}
@@ -227,13 +214,7 @@ export function PostDialog({ siteId, post, quarterStart, pages, onClose }: { sit
         </label>
         <label className={LABEL}>
           Status
-          <select className={FIELD} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as PostStatus })}>
-            {(Object.keys(POST_STATUS_LABEL) as PostStatus[]).map((k) => (
-              <option key={k} value={k}>
-                {POST_STATUS_LABEL[k]}
-              </option>
-            ))}
-          </select>
+          <Select<PostStatus> label="Status" value={f.status} onChange={(v) => setF({ ...f, status: v })} options={(Object.keys(POST_STATUS_LABEL) as PostStatus[]).map((k) => ({ value: k, label: POST_STATUS_LABEL[k] }))} className={FIELD} wrapClassName="w-full" />
         </label>
         {(save.error || clear.error) && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(save.error ?? clear.error, 'Couldn’t save the post.')}</p>}
         <div className="sticky bottom-0 bg-vv-surface pt-2">

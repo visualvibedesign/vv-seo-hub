@@ -12,6 +12,7 @@ import StagingSite from '../components/client/StagingSite'
 import DeleteClient from '../components/client/DeleteClient'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientDetail, ClientStatus } from '../types/seo'
+import Select from '../components/ui/Select'
 
 // Client setup (/clients/:siteId/strategy/setup): everything on one page. Add client (/clients/new) only makes the
 // client (name + site) and lands here to fill in the rest. There is NO address field on purpose.
@@ -124,11 +125,18 @@ function EditForm({ existing }: { existing: ClientDetail }) {
           </label>
           <label className={LABEL}>
             Status
-            <select className={FIELD} value={f.status} onChange={(e) => set('status', e.target.value as ClientStatus)}>
-              <option value="active">Active</option>
-              <option value="paused">Paused</option>
-              <option value="archived">Archived</option>
-            </select>
+            <Select<ClientStatus>
+              label="Status"
+              value={f.status}
+              onChange={(v) => set('status', v)}
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'paused', label: 'Paused' },
+                { value: 'archived', label: 'Archived' },
+              ]}
+              className={FIELD}
+              wrapClassName="w-full"
+            />
           </label>
         </div>
         <NoAddressNote />

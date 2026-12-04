@@ -10,6 +10,7 @@ import { GUIDE } from '../lib/guide'
 import { fill, fillSearch, stateName, TEMPLATE_KINDS, VARIABLES, varsFromClient, WORD_GROUP_LABEL } from '../lib/templates'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientIndustry, Template, TemplateInput, TemplateItem, TemplateKind, WordGroup } from '../types/seo'
+import Select from '../components/ui/Select'
 
 // Template editor (/templates/new, /templates/:id/edit), design docs/design/TemplateEditor.png: name, type, Sam day,
 // industry, variables, the lines (patterns, words, rules, exports, steps) and a live preview with a sample client.
@@ -127,31 +128,21 @@ function Editor({ existing }: { existing?: Template }) {
             </label>
             <label className={LABEL}>
               Type
-              <select
+              <Select<TemplateKind>
+                label="Kind"
                 className={FIELD}
+                wrapClassName="w-full"
                 value={kind}
-                onChange={(e) => {
-                  const k = e.target.value as TemplateKind
+                onChange={(k) => {
                   setKind(k)
                   if (!existing) setSamStep(TEMPLATE_KINDS.find((x) => x.kind === k)!.step)
                 }}
-              >
-                {TEMPLATE_KINDS.map((k) => (
-                  <option key={k.kind} value={k.kind}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
+                options={TEMPLATE_KINDS.map((k) => ({ value: k.kind, label: k.label }))}
+              />
             </label>
             <label className={LABEL}>
               Sam day
-              <select className={FIELD} value={samStep} onChange={(e) => setSamStep(Number(e.target.value))}>
-                {GUIDE.map((g) => (
-                  <option key={g.n} value={g.n}>
-                    {g.short}
-                  </option>
-                ))}
-              </select>
+              <Select label="Step" value={String(samStep)} onChange={(v) => setSamStep(Number(v))} options={GUIDE.map((g) => ({ value: String(g.n), label: g.short }))} className={FIELD} wrapClassName="w-full" />
             </label>
             <label className={LABEL}>
               Industry
