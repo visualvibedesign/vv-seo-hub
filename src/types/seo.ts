@@ -744,6 +744,9 @@ export interface LivePage {
   /** false = noindex set on the page itself (site-wide defaults aren't seen, and it isn't Search Console's word on it) */
   indexed: boolean | null
   lastEdited: string | null
+  /** Page views, last 30 days and the 30 before (site's own counter, 1.4.0+). null = not sent (counter off), never 0. */
+  views30: number | null
+  views30Before: number | null
 }
 
 export interface SiteData {

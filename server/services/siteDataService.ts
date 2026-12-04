@@ -146,7 +146,7 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
   })
 }
 
-type PageRow = { wp_id: number; url: string; url_key: string; post_type: string; title: string | null; seo_title: string | null; meta: string | null; keyphrase: string | null; score: number | null; plugin_score: number | null; missing_alt: number | null; orphan: boolean | null; links_in: number | null; indexed: boolean | null; last_edited: string | null }
+type PageRow = { wp_id: number; url: string; url_key: string; post_type: string; title: string | null; seo_title: string | null; meta: string | null; keyphrase: string | null; score: number | null; plugin_score: number | null; missing_alt: number | null; orphan: boolean | null; links_in: number | null; indexed: boolean | null; last_edited: string | null; views30: number | null; views30_before: number | null }
 
 /** Everything the live (or staging) site last sent about its pages, plus its QA summary and duplicate keyphrases. */
 export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise<SiteData> {
@@ -166,8 +166,8 @@ export async function siteData(siteId: string, kind: SiteKind = 'live'): Promise
   const gone = (must(goneR, 'Loading the pages') ?? []) as { url: string; title: string | null; gone_on: string }[]
   const pages: LivePage[] = []
   if (list)
-    for await (const p of pagedRows<PageRow>((from, to) => db().from('seo_site_pages').select('wp_id, url, url_key, post_type, title, seo_title, meta, keyphrase, score, plugin_score, missing_alt, orphan, links_in, indexed, last_edited').eq('site', s.id).is('gone_on', null).order('wp_id').range(from, to), 'Loading the pages'))
-      pages.push({ id: p.wp_id, url: p.url, urlKey: p.url_key, type: p.post_type, title: p.title, seoTitle: p.seo_title, meta: p.meta, keyphrase: p.keyphrase, score: p.score, pluginScore: p.plugin_score, missingAlt: p.missing_alt, orphan: p.orphan, linksIn: p.links_in, indexed: p.indexed, lastEdited: p.last_edited })
+    for await (const p of pagedRows<PageRow>((from, to) => db().from('seo_site_pages').select('wp_id, url, url_key, post_type, title, seo_title, meta, keyphrase, score, plugin_score, missing_alt, orphan, links_in, indexed, last_edited, views30, views30_before').eq('site', s.id).is('gone_on', null).order('wp_id').range(from, to), 'Loading the pages'))
+      pages.push({ id: p.wp_id, url: p.url, urlKey: p.url_key, type: p.post_type, title: p.title, seoTitle: p.seo_title, meta: p.meta, keyphrase: p.keyphrase, score: p.score, pluginScore: p.plugin_score, missingAlt: p.missing_alt, orphan: p.orphan, linksIn: p.links_in, indexed: p.indexed, lastEdited: p.last_edited, views30: p.views30, views30Before: p.views30 === null ? null : p.views30_before })
   const sum = s.summary
   return {
     ...empty,
