@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router'
 import { useClients } from '../../hooks/useClients'
 import { clientPath, HUB_SECTIONS, OVERVIEW_GROUPS, OVERVIEW_TOP, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
@@ -9,13 +9,17 @@ import NavIcon, { type NavIconName } from '../ui/NavIcon'
 import ThemeToggle from '../ui/ThemeToggle'
 
 // Strategy groups / items hidden from the sidebar for now (pages + routes still work). GBP check + GBP care groups and
-// the Strategy home + Sitemap + hotspots items (Site plan stays): Angel, Dec 4. Page briefs group too: Angel, Dec 5.
-const SIDEBAR_HIDDEN = new Set(['day4', 'day6', 'day7'])
+// the Strategy home + Sitemap + hotspots items (Site plan stays): Angel, Dec 4. Page briefs + Links groups too: Angel, Dec 5.
+const SIDEBAR_HIDDEN = new Set(['day4', 'day6', 'day7', 'day89'])
 const SIDEBAR_HIDDEN_ITEMS = new Set(['strategy', 'pages'])
-// Shown as "Under dev" and not clickable on the live site; clickable on localhost (Angel, Dec 4). Links.
-// Vibe SEO left this list Dec 4 (chat page done); Page briefs left Dec 5 (hidden instead).
+// Strategy Builder sidebar (Angel, Dec 8: fewer one-item headings): Day 1's Client setup sits under "Start" with
+// Uploads, and the Sitemap group is called "Plan" here.
+const START_GROUP = 'day1'
+const SIDEBAR_GROUP_LABEL: Record<string, string> = { day5: 'Plan' }
+// Shown as "Under dev" and not clickable on the live site; clickable on localhost (Angel, Dec 4). Empty for now:
+// Vibe SEO left Dec 4 (chat page done); Page briefs + Links left Dec 5 (hidden instead).
 const UNDER_DEV = 'Under dev'
-const SIDEBAR_UNDER_DEV = new Set(['links'])
+const SIDEBAR_UNDER_DEV = new Set<string>()
 
 // Left navigation (design: docs/design/Sidebar.png, Client.png). Same colors, Switch app and phone Menu as HQ.
 // Modes:
@@ -115,7 +119,6 @@ export default function Sidebar() {
   const everyone = useClients().data ?? []
   // The switcher lists active + paused clients; an archived client still shows its own name when it's open.
   const clients = everyone.filter((c) => c.status !== 'archived')
-  const [menuOpen, setMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => readStored(COLLAPSE_KEY, false, (r) => r === '1'))
   const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches)
   useEffect(() => {
@@ -132,17 +135,35 @@ export default function Sidebar() {
     })
   }
 
+  // Phones (same as HQ): the slide-in menu is open only on the page it was opened on, and only at phone
+  // width, so it closes by itself when the page changes (also Back/Forward) or the window grows.
+  const { pathname } = useLocation()
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const menuOpen = phone && openOn === pathname
+  const setMenuOpen = (open: boolean) => setOpenOn(open ? pathname : null)
+
+  // While open: Esc closes it, the page behind doesn't scroll, focus starts on the close button.
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const burgerRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!menuOpen) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpenOn(null)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+    const burger = burgerRef.current
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+      burger?.focus()
+    }
   }, [menuOpen])
 
   // Which client is open? Only a real site id (32 hex): /clients/new and /clients/import are hub pages, not clients.
   const match = useMatch('/clients/:siteId/*')
   const openId = match?.params.siteId && /^[0-9a-f]{32}$/.test(match.params.siteId) ? match.params.siteId : null
-  const close = () => setMenuOpen(false)
+  const close = () => setOpenOn(null)
 
   // Recently opened clients (newest first, this browser only), for the hub's short Clients list.
   // Saved when a client opens; read when the hub list shows (only shown with no client open, so it's always fresh).
@@ -156,11 +177,12 @@ export default function Sidebar() {
   return (
     <nav
       aria-label="Main"
-      className={`sticky top-0 box-border flex h-screen flex-none flex-col gap-6 overflow-y-auto overflow-x-hidden bg-vv-lavender-100 py-7 transition-[width] duration-200 motion-reduce:transition-none phone:z-[35] phone:h-auto phone:w-auto phone:flex-row phone:flex-wrap phone:items-center phone:justify-between phone:gap-0 phone:overflow-visible phone:px-4 phone:py-2.5 phone:shadow-[0_10px_24px_-20px_rgba(75,51,181,.6)] ${
+      // Scrolls without showing a scrollbar (same as HQ).
+      className={`sticky top-0 box-border flex h-screen flex-none flex-col gap-6 overflow-y-auto overflow-x-hidden bg-vv-lavender-100 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-7 transition-[width] duration-200 motion-reduce:transition-none ${menuOpen ? 'phone:z-[70]' : 'phone:z-[35]'} phone:h-auto phone:w-auto phone:flex-row phone:flex-wrap phone:items-center phone:justify-between phone:gap-0 phone:overflow-visible phone:px-4 phone:py-2.5 phone:shadow-[0_10px_24px_-20px_rgba(75,51,181,.6)] ${
         mini ? 'w-[84px] px-3' : 'w-[272px] px-4'
       }`}
     >
-      {/* Logo + "SEO HUB" (the collapse button moved down, above Switch app: Angel, Dec 4) */}
+      {/* Logo + "SEO HUB" */}
       <div className={`flex items-center gap-2 phone:contents ${mini ? 'flex-col' : ''}`}>
         <Link to="/" className={`flex flex-col text-vv-ink no-underline ${mini ? '' : 'px-2.5'}`} aria-label="SEO Hub home">
           {mini ? <img src="/brand/icon-192.png" alt="" className="h-10 w-10 rounded-full" /> : <Logo height={36} className="phone:hidden" />}
@@ -169,61 +191,91 @@ export default function Sidebar() {
         </Link>
       </div>
 
+      {/* Collapse button on the edge between the sidebar and the page, level with the logo (same as HQ).
+          Fixed so the sidebar's scrolling doesn't clip it. Desktop only. */}
+      <button
+        type="button"
+        onClick={toggleCollapsed}
+        aria-label={mini ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
+        aria-pressed={mini}
+        title={mini ? 'Expand' : 'Collapse'}
+        className={`fixed top-[30px] z-40 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-solid border-vv-field-line bg-vv-surface text-vv-purple-deep shadow-[0_6px_16px_-8px_rgba(75,51,181,.55)] transition-[left] duration-200 hover:border-vv-purple motion-reduce:transition-none phone:hidden ${
+          mini ? 'left-[68px]' : 'left-[256px]'
+        }`}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {mini ? <path d="m9 6 6 6-6 6" /> : <path d="m15 6-6 6 6 6" />}
+        </svg>
+      </button>
+
       {/* Phones: dark mode icon in the top bar */}
       <ThemeToggle iconOnly className="hidden phone:ml-auto phone:mr-2 phone:inline-flex phone:min-h-11 phone:min-w-11 phone:justify-center phone:px-0" />
 
+      {/* Phones: hamburger icon only (same as HQ) */}
       <button
+        ref={burgerRef}
         type="button"
-        onClick={() => setMenuOpen((o) => !o)}
+        onClick={() => setMenuOpen(true)}
+        aria-label="Open menu"
         aria-expanded={menuOpen}
         aria-controls="vv-navlinks"
-        className="hidden min-h-11 items-center gap-2 rounded-full bg-vv-surface px-4 text-sm font-bold text-vv-purple-ink phone:inline-flex"
+        className="hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-vv-surface text-vv-purple-ink phone:inline-flex"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-          <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
         </svg>
-        Menu
       </button>
 
+      {/* Dimmed page behind the open menu; a tap closes it */}
+      <div
+        aria-hidden="true"
+        onClick={() => setMenuOpen(false)}
+        className={`hidden phone:fixed phone:inset-0 phone:z-[59] phone:block phone:bg-[rgba(42,28,110,0.28)] phone:transition-opacity phone:duration-200 motion-reduce:transition-none ${
+          menuOpen ? 'phone:opacity-100' : 'phone:pointer-events-none phone:opacity-0'
+        }`}
+      />
+
+      {/* Links: always shown on desktop. Phones: a panel that slides in from the right (same as HQ). */}
       <div
         id="vv-navlinks"
-        className={`contents ${
-          menuOpen ? 'phone:flex phone:max-h-[calc(100vh-72px)] phone:w-full phone:flex-col phone:gap-4 phone:overflow-y-auto phone:pb-1.5 phone:pt-3.5' : 'phone:hidden'
+        role={phone ? 'dialog' : undefined}
+        aria-modal={phone && menuOpen ? true : undefined}
+        aria-label={phone ? 'Menu' : undefined}
+        className={`contents phone:fixed phone:inset-y-0 phone:right-0 phone:z-[60] phone:box-border phone:flex phone:w-[min(320px,86vw)] phone:flex-col phone:gap-5 phone:overflow-y-auto phone:bg-vv-lavender-100 phone:px-4 phone:pb-6 phone:pt-4 phone:shadow-[-20px_0_40px_-24px_rgba(42,28,110,0.5)] phone:transition-[transform,visibility] phone:duration-200 motion-reduce:transition-none ${
+          menuOpen ? 'phone:visible phone:translate-x-0' : 'phone:invisible phone:translate-x-full'
         }`}
       >
+        {/* Panel header (phones): logo + close */}
+        <div className="hidden items-center justify-between phone:flex">
+          <Logo height={28} />
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-vv-surface text-vv-purple-ink"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
+            </svg>
+          </button>
+        </div>
+
         {openId ? <ClientNav siteId={openId} clients={clients} current={everyone.find((c) => c.siteId === openId)} mini={mini} onGo={close} /> : <HubNav mini={mini} onGo={close} clients={recentClients(recent, clients)} />}
 
         {/* Switch app: same as HQ's sidebar: one button pinned to the bottom (in the Menu on phones) that
             opens HQ's Apps page and stays signed in. */}
-        <div className="sticky -bottom-7 z-[1] -mx-1 mt-auto flex flex-col gap-2 bg-vv-lavender-100 px-1 pb-7 pt-2 phone:static phone:m-0 phone:p-0">
-          {/* Collapse / expand (desktop only), just above Switch app. */}
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            aria-label={mini ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
-            aria-pressed={mini}
-            title={mini ? 'Expand' : undefined}
-            className={`box-border flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-transparent font-body text-[15px] font-medium text-vv-body hover:bg-vv-lavender-50 hover:text-vv-purple-deep phone:hidden ${
-              mini ? 'justify-center px-0' : 'px-4'
-            }`}
-          >
-            <span className="inline-flex h-5 w-5 flex-none items-center justify-center text-vv-purple-deep">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {mini ? <path d="m6 17 5-5-5-5M13 17l5-5-5-5" /> : <path d="m18 17-5-5 5-5M11 17l-5-5 5-5" />}
-              </svg>
-            </span>
-            {!mini && <span className="whitespace-nowrap">Collapse</span>}
-          </button>
+        <div className="sticky -bottom-7 z-[1] -mx-1 mt-auto bg-vv-lavender-100 px-1 pb-7 pt-2 phone:static phone:m-0 phone:p-0">
           <a
             href={HQ_APPS_URL}
             onClick={close}
             title={mini ? 'Switch app' : undefined}
-            className={`box-border flex min-h-[52px] w-full items-center gap-3 rounded-full border border-solid border-vv-field-line bg-vv-surface text-left text-[15px] font-semibold text-vv-ink no-underline hover:bg-vv-lavender-50 hover:text-vv-ink ${
-              mini ? 'justify-center px-0' : 'px-5'
+            className={`box-border flex min-h-[46px] w-full items-center gap-3 rounded-[14px] border border-solid border-vv-field-line bg-vv-surface text-left text-[15px] font-semibold text-vv-ink no-underline hover:bg-vv-lavender hover:text-vv-ink ${
+              mini ? 'justify-center px-0' : 'px-3'
             }`}
           >
-            <span className="inline-flex h-[26px] w-[26px] flex-none items-center justify-center text-vv-purple-deep">
-              <NavIcon name="apps" />
+            <span className="inline-flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg text-vv-purple-deep">
+              <NavIcon name="apps" size={18} duotone />
             </span>
             <span className={mini ? 'sr-only' : 'whitespace-nowrap'}>Switch app</span>
           </a>
@@ -235,10 +287,10 @@ export default function Sidebar() {
 
 // ---- Pieces ---------------------------------------------------------------------
 
-/** Nav row: lavender pill (#BFAFFF) when active, bold. */
+/** Nav row (same as HQ): lavender pill (#BFAFFF) when active, bold. */
 const rowClass = (mini: boolean, active: boolean, dim = false) =>
-  `box-border flex min-h-[44px] w-full items-center gap-2.5 rounded-[14px] text-left text-[15px] text-vv-ink no-underline ${
-    mini ? 'justify-center px-0' : 'justify-between px-4'
+  `box-border flex min-h-[46px] w-full items-center gap-2.5 rounded-[14px] text-left text-[15px] text-vv-ink no-underline ${
+    mini ? 'justify-center px-0' : 'justify-between px-3'
   } ${active ? 'bg-vv-lavender font-bold' : 'bg-transparent font-medium hover:bg-vv-lavender-50'} ${dim && !active ? 'text-vv-muted' : ''}`
 
 function Item({ to, label, iconKey, mini, end, tag, onGo, alsoOn }: { to: string; label: string; iconKey: string; mini: boolean; end?: boolean; tag?: string; onGo: () => void; alsoOn?: string }) {
@@ -250,12 +302,12 @@ function Item({ to, label, iconKey, mini, end, tag, onGo, alsoOn }: { to: string
       <span aria-disabled="true" title={`${label}: under development`} className={`${rowClass(mini, false, true)} cursor-not-allowed hover:!bg-transparent`}>
         {mini ? (
           <span className="inline-flex h-[26px] w-[26px] items-center justify-center text-vv-muted">
-            <NavIcon name={ICON[iconKey] ?? 'overview'} />
+            <NavIcon name={ICON[iconKey] ?? 'overview'} size={18} duotone />
             <span className="sr-only">{label} (under development)</span>
           </span>
         ) : (
           <>
-            <RowLabel label={label} iconKey={iconKey} className="text-vv-muted" />
+            <RowLabel label={label} iconKey={iconKey} active={false} className="text-vv-muted" />
             <Tag text={tag} />
           </>
         )}
@@ -266,13 +318,13 @@ function Item({ to, label, iconKey, mini, end, tag, onGo, alsoOn }: { to: string
     <NavLink to={to} end={end} onClick={onGo} title={mini ? (tag ? `${label} (${tag})` : label) : undefined} className={({ isActive }) => rowClass(mini, isActive || here, tag === 'Later')}>
       {({ isActive }) =>
         mini ? (
-          <span className="inline-flex h-[26px] w-[26px] items-center justify-center text-vv-purple-deep">
-            <NavIcon name={ICON[iconKey] ?? 'overview'} />
+          <span className={`inline-flex h-[26px] w-[26px] items-center justify-center rounded-lg text-vv-purple-deep ${isActive || here ? 'bg-vv-surface' : ''}`}>
+            <NavIcon name={ICON[iconKey] ?? 'overview'} size={18} duotone />
             <span className="sr-only">{label}</span>
           </span>
         ) : (
           <>
-            <RowLabel label={label} iconKey={iconKey} className={isActive || here ? 'text-vv-ink' : 'text-vv-purple-deep'} />
+            <RowLabel label={label} iconKey={iconKey} active={isActive || here} className="text-vv-purple-deep" />
             {tag && <Tag text={tag} />}
           </>
         )
@@ -281,12 +333,12 @@ function Item({ to, label, iconKey, mini, end, tag, onGo, alsoOn }: { to: string
   )
 }
 
-/** Open sidebar: icon left of the label (like HQ's sidebar). The icon color comes from className. */
-function RowLabel({ label, iconKey, className }: { label: string; iconKey: string; className: string }) {
+/** Open sidebar: icon left of the label (like HQ's sidebar): a small white box behind the icon when active. The icon color comes from className. */
+function RowLabel({ label, iconKey, active, className }: { label: string; iconKey: string; active: boolean; className: string }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <span className={`inline-flex h-5 w-5 flex-none items-center justify-center ${className}`}>
-        <NavIcon name={ICON[iconKey] ?? 'overview'} size={18} />
+      <span className={`inline-flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg ${active ? 'bg-vv-surface' : 'bg-transparent'} ${className}`}>
+        <NavIcon name={ICON[iconKey] ?? 'overview'} size={18} duotone />
       </span>
       <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{label}</span>
     </span>
@@ -309,11 +361,14 @@ function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clie
   )
   return (
     <>
-      <div className="flex flex-col gap-1">{HUB_SECTIONS.filter((s) => !HUB_BOTTOM.has(s.key)).map(item)}</div>
+      <div className="flex flex-col gap-[3px]">
+        <GroupHeading label="Workspace" mini={mini} />
+        {HUB_SECTIONS.filter((s) => !HUB_BOTTOM.has(s.key)).map(item)}
+      </div>
       {/* Recent clients (Angel, Dec 5): only the last 5 opened, never the whole list (50+ clients). */}
       {clients.length > 0 && (
-        <div className="-mt-2 flex flex-col gap-1">
-          {!mini && <span className="flex min-h-8 items-center px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body">Recent clients</span>}
+        <div className="flex flex-col gap-[3px]">
+          <GroupHeading label="Recent clients" mini={mini} />
           {clients.map((c) => (
             <NavLink key={c.siteId} to={clientPath(c.siteId)} onClick={onGo} title={mini ? c.name : undefined} className={rowClass(mini, false)}>
               <span className="flex min-w-0 items-center gap-3">
@@ -325,13 +380,16 @@ function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clie
             </NavLink>
           ))}
           {!mini && (
-            <Link to="/clients" onClick={onGo} className="px-4 py-1.5 text-[13px] font-bold text-vv-purple-deep no-underline hover:underline">
+            <Link to="/clients" onClick={onGo} className="px-3 py-1.5 text-[13px] font-bold text-vv-purple-deep no-underline hover:underline">
               All clients ›
             </Link>
           )}
         </div>
       )}
-      <div className="flex flex-col gap-1">{HUB_SECTIONS.filter((s) => HUB_BOTTOM.has(s.key)).map(item)}</div>
+      <div className="flex flex-col gap-[3px]">
+        <GroupHeading label="Setup" mini={mini} />
+        {HUB_SECTIONS.filter((s) => HUB_BOTTOM.has(s.key)).map(item)}
+      </div>
     </>
   )
 }
@@ -355,16 +413,18 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
     <>
       <div className="flex flex-col gap-2">
         {inStrategy && (
+          // Back to the client: a white pill, like the client switcher (Angel, Dec 8).
           <Link
             to={base}
             onClick={onGo}
             title={mini ? 'Client overview' : undefined}
-            className={`flex min-h-8 items-center gap-1.5 rounded-[14px] text-[15px] font-medium text-vv-body no-underline hover:text-vv-purple-deep ${mini ? 'justify-center' : 'px-3'}`}
+            className={`box-border flex min-h-11 items-center gap-2 rounded-full border border-solid border-vv-field-line bg-vv-surface text-[14px] font-semibold text-vv-ink no-underline hover:border-vv-lavender hover:text-vv-ink ${mini ? 'justify-center px-0' : 'px-4'}`}
           >
-            <span aria-hidden="true">←</span>
-            <span className={mini ? 'sr-only' : ''}>Client overview</span>
+            <span aria-hidden="true" className="text-vv-purple-deep">←</span>
+            <span className={mini ? 'sr-only' : 'truncate'}>Client overview</span>
           </Link>
         )}
+        {inStrategy && !mini && <span className="mt-2 px-3 font-display text-[20px] font-semibold leading-tight text-vv-ink">Strategy Builder</span>}
         {/* Strategy Builder: no client switcher, only "← Client overview" (Angel, Dec 4). */}
         {inStrategy ? null : mini ? (
           <Link to={base} onClick={onGo} title={current?.name ?? 'Client'} className="mx-auto no-underline">
@@ -377,23 +437,27 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
 
       {inStrategy ? (
         <>
-          {!mini && <span className="-mb-4 px-4 text-xs font-bold uppercase tracking-[0.18em] text-vv-purple-deep">Strategy Builder</span>}
-          <div className="flex flex-col gap-1">
-            {STRATEGY_TOP.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)).map((s) => (
-              <Item
-                key={s.key}
-                to={clientPath(siteId, s.path)}
-                end
-                label={s.label}
-                iconKey={s.key}
-                mini={mini}
-                tag={s.key === 'guide' && current ? stepDay(strategyNow) : sidebarTag(s)}
-                onGo={onGo}
-              />
-            ))}
+          {/* Fewer headings (Angel, Dec 8): Start = the top items + Client setup (Day 1); the Sitemap group shows as "Plan".
+              Sidebar only: the group labels elsewhere (breadcrumbs, guide) stay. */}
+          <div className="flex flex-col gap-[3px]">
+            <GroupHeading label="Start" mini={mini} />
+            {[...STRATEGY_TOP, ...(STRATEGY_GROUPS.find((g) => g.key === START_GROUP)?.items ?? [])]
+              .filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key))
+              .map((s) => (
+                <Item
+                  key={s.key}
+                  to={clientPath(siteId, s.path)}
+                  end
+                  label={s.label}
+                  iconKey={s.key}
+                  mini={mini}
+                  tag={s.key === 'guide' && current ? stepDay(strategyNow) : sidebarTag(s)}
+                  onGo={onGo}
+                />
+              ))}
           </div>
-          {STRATEGY_GROUPS.filter((g) => !SIDEBAR_HIDDEN.has(g.key))
-            .map((g) => ({ ...g, items: g.items.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)) }))
+          {STRATEGY_GROUPS.filter((g) => g.key !== START_GROUP && !SIDEBAR_HIDDEN.has(g.key))
+            .map((g) => ({ ...g, label: SIDEBAR_GROUP_LABEL[g.key] ?? g.label, items: g.items.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)) }))
             .filter((g) => g.items.length > 0)
             .map((g) => (
             <Group key={g.key} group={g} siteId={siteId} mini={mini} onGo={onGo} />
@@ -402,36 +466,51 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
         </>
       ) : (
         <>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-[3px]">
+            <GroupHeading label="Home" mini={mini} />
             {OVERVIEW_TOP.map((s) => (
               <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} />
             ))}
           </div>
+          {/* Strategy Builder button sits right under Website › Site check, before Client (Angel, Dec 8). */}
           {OVERVIEW_GROUPS.map((g) => (
-            <Group key={g.key} group={g} siteId={siteId} mini={mini} onGo={onGo} />
+            <Fragment key={g.key}>
+              <Group group={g} siteId={siteId} mini={mini} onGo={onGo} />
+              {g.key === 'ov-website' && (
+                <Link
+                  to={strategyPath(siteId)}
+                  onClick={onGo}
+                  title={mini ? 'Strategy Builder' : undefined}
+                  aria-label={mini ? 'Strategy Builder' : undefined}
+                  className={`box-border inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full bg-vv-green text-[16px] font-bold text-vv-on-green no-underline hover:text-vv-on-green ${
+                    mini ? 'mx-auto h-[50px] w-[50px] px-0' : 'mx-1'
+                  }`}
+                >
+                  {mini ? <NavIcon name="plan" /> : 'Strategy Builder'}
+                </Link>
+              )}
+            </Fragment>
           ))}
-          <Link
-            to={strategyPath(siteId)}
-            onClick={onGo}
-            title={mini ? 'Strategy Builder' : undefined}
-            aria-label={mini ? 'Strategy Builder' : undefined}
-            className={`box-border inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full bg-vv-green text-[16px] font-bold text-vv-on-green no-underline hover:text-vv-on-green ${
-              mini ? 'mx-auto h-[50px] w-[50px] px-0' : 'mx-1'
-            }`}
-          >
-            {mini ? <NavIcon name="plan" /> : 'Strategy Builder'}
-          </Link>
         </>
       )}
     </>
   )
 }
 
+/** Group heading (same as HQ): small grey capitals; a thin line instead when the sidebar is collapsed. */
+function GroupHeading({ label, mini }: { label: string; mini: boolean }) {
+  return mini ? (
+    <span className="mx-2 mb-1.5 border-t border-solid border-vv-field-line" aria-hidden="true" />
+  ) : (
+    <span className="whitespace-nowrap px-3 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-vv-muted">{label}</span>
+  )
+}
+
 /** A group: plain header label (no fold arrow, always open: Angel, Dec 4) and its items. */
 function Group({ group: g, siteId, mini, onGo }: { group: ClientGroup; siteId: string; mini: boolean; onGo: () => void }) {
   return (
-    <div className="-mt-2 flex flex-col gap-1">
-      {!mini && <span className="flex min-h-10 items-center px-4 font-body text-xs font-bold uppercase tracking-[0.14em] text-vv-body">{g.label}</span>}
+    <div className="flex flex-col gap-[3px]">
+      <GroupHeading label={g.label} mini={mini} />
       {g.items.map((s) => (
         <Item key={s.key} to={clientPath(siteId, s.path)} end label={s.label} iconKey={s.key} mini={mini} tag={sidebarTag(s)} onGo={onGo} alsoOn={s.key === 'client-settings' ? clientPath(siteId, 'site') : undefined} />
       ))}

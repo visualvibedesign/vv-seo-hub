@@ -125,7 +125,7 @@ function CategoryEditor({
     <div className="flex flex-col gap-3 rounded-2xl border border-solid border-vv-line p-4">
       <div className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-3 phone:grid-cols-1">
         <span className="pt-8 font-display text-lg font-semibold text-vv-purple-deep phone:hidden">{cat.code}</span>
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 max-w-[520px] flex-col gap-1.5">
           <label className={LABEL}>
             {cat.code === 'Home' ? 'Home category name' : cat.code === 'FAQ' ? 'Help pages category name' : `${cat.code} category name`}
             <input
@@ -149,7 +149,7 @@ function CategoryEditor({
       </div>
 
       {cat.services.length > 0 && (
-        <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-2 p-0 pl-[68px] [@media(max-width:1199px)]:grid-cols-1 phone:pl-0">
+        <ul className="m-0 grid max-w-[1000px] list-none grid-cols-2 gap-x-4 gap-y-2 p-0 pl-[68px] [@media(max-width:1199px)]:grid-cols-1 phone:pl-0">
           {cat.services.map((s) => {
             const dupe = dupes.has(s.name.trim().toLowerCase())
             return (

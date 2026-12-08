@@ -3,6 +3,7 @@
 import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, ReportsOverview, ReviewQueueItem, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteKind, SiteOverviewRow } from '../types/seo'
 import type { AiTask } from './aiModels'
 import type { VibeChatAnswer, VibeChatMessage, VibeSummaryEstimate, VibeSummaryState } from './vibeSummary'
+import type { SearchSummaryEstimate, SearchSummaryState } from './searchSummary'
 import type { AccountKind, AccountStatus, ClientAccount, ClientDetail, ClientInput, ClientSummary, ClusterPage, DeleteImportCheck, GuideState, ImportPayload, MatrixCellInput, MatrixState, Template, TemplateInput, ImportPreview, ImportRecord, KeywordItem, KeywordUpdateRequest, KeywordUpdateResult, SiteIdCheck } from '../types/seo'
 
 export class ApiError extends Error {
@@ -744,6 +745,21 @@ export function estimateVibeSummary(siteId: string): Promise<VibeSummaryEstimate
 /** Claude reads the client's data and writes a new summary (the last one is replaced). Never changes client data. */
 export function runVibeSummary(siteId: string): Promise<VibeSummaryState> {
   return call('/api/metrics/vibe-summary-run', json({ siteId }))
+}
+
+// ---- Overview › Search: Claude's bullets on the Search Console numbers (one per range) ---------------------------
+
+export function getSearchSummary(siteId: string, range: MetricRange): Promise<SearchSummaryState> {
+  return call(`/api/metrics/search-summary?site=${encodeURIComponent(siteId)}&range=${range}`)
+}
+
+export function estimateSearchSummary(siteId: string, range: MetricRange): Promise<SearchSummaryEstimate> {
+  return call(`/api/metrics/search-summary-estimate?site=${encodeURIComponent(siteId)}&range=${range}`)
+}
+
+/** Claude reads this range's Search Console numbers and writes new bullets (the last ones for the range are replaced). */
+export function runSearchSummary(siteId: string, range: MetricRange): Promise<SearchSummaryState> {
+  return call('/api/metrics/search-summary-run', json({ siteId, range }))
 }
 
 /** Vibe SEO page chat: Claude answers the last question from the client's data. Nothing is stored. */

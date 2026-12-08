@@ -20,6 +20,8 @@
 //   POST /api/metrics/links-write { siteId, op, ... }  -> LinksState (pastes: { rows, skipped, state? }; dry run unless apply)
 //   GET  /api/metrics/vibe-summary?site=<site id>          -> VibeSummaryState (Vibe SEO tab: the last Claude summary)
 //   GET  /api/metrics/vibe-summary-estimate?site=<site id> -> VibeSummaryEstimate   POST /api/metrics/vibe-summary-run { siteId }
+//   GET  /api/metrics/search-summary?site=<site id>&range=28d|3m|12m -> SearchSummaryState (Overview › Search bullets)
+//   GET  /api/metrics/search-summary-estimate?site=&range= -> SearchSummaryEstimate   POST /api/metrics/search-summary-run { siteId, range }
 //   POST /api/metrics/vibe-chat { siteId, messages }      -> VibeChatAnswer (Vibe SEO page chat; not stored)
 //   GET  /api/metrics/cron                            -> daily pull for every linked client. Vercel Cron only:
 //        Authorization: Bearer <CRON_SECRET> (no login cookie); without CRON_SECRET set it always refuses.
@@ -41,6 +43,7 @@ import { AiCallError } from '../../server/services/aiService.js'
 import { AiConfigError } from '../../server/clients/anthropic.js'
 import { linksState, linksWrite, LinksInputError } from '../../server/services/linksService.js'
 import { estimateVibeSummary, runVibeSummary, VibeSummaryInputError, vibeSummaryState } from '../../server/services/vibeSummaryService.js'
+import { estimateSearchSummary, rangeOf, runSearchSummary, SearchSummaryInputError, searchSummaryState } from '../../server/services/searchSummaryService.js'
 import { askVibeChat, VibeChatInputError } from '../../server/services/vibeChatService.js'
 import type { VibeChatMessage } from '../../src/lib/vibeSummary.js'
 import { requireSession } from '../../server/utils/auth.js'
@@ -158,6 +161,13 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown }
       return Response.json(await runVibeSummary(String(body.siteId ?? '')))
     }
+    // Overview › Search · Claude's bullets on the Search Console numbers for one range: saved summary, estimate, run
+    if (method === 'GET' && action === 'search-summary') return Response.json(await searchSummaryState(params.get('site') ?? '', rangeOf(params.get('range'))))
+    if (method === 'GET' && action === 'search-summary-estimate') return Response.json(await estimateSearchSummary(params.get('site') ?? '', rangeOf(params.get('range'))))
+    if (method === 'POST' && action === 'search-summary-run') {
+      const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; range?: unknown }
+      return Response.json(await runSearchSummary(String(body.siteId ?? ''), rangeOf(body.range)))
+    }
     // Vibe SEO page · chat about the client (read-only, nothing stored)
     if (method === 'POST' && action === 'vibe-chat') {
       const body = ((await request.json().catch(() => null)) ?? {}) as { siteId?: unknown; messages?: unknown }
@@ -205,7 +215,7 @@ async function handle(request: Request, method: 'GET' | 'POST') {
     }
     return Response.json({ error: 'Not found' }, { status: 404 })
   } catch (err) {
-    if (err instanceof GoogleInputError || err instanceof GoogleConfigError || err instanceof RankInputError || err instanceof LocalInputError || err instanceof BaselineInputError || err instanceof ReportInputError || err instanceof ScreenshotInputError || err instanceof GbpCheckInputError || err instanceof GbpCareInputError || err instanceof AiConfigError || err instanceof LinksInputError || err instanceof VibeSummaryInputError || err instanceof VibeChatInputError) return Response.json({ error: 'invalid', detail: err.message }, { status: 400 })
+    if (err instanceof GoogleInputError || err instanceof GoogleConfigError || err instanceof RankInputError || err instanceof LocalInputError || err instanceof BaselineInputError || err instanceof ReportInputError || err instanceof ScreenshotInputError || err instanceof GbpCheckInputError || err instanceof GbpCareInputError || err instanceof AiConfigError || err instanceof LinksInputError || err instanceof VibeSummaryInputError || err instanceof SearchSummaryInputError || err instanceof VibeChatInputError) return Response.json({ error: 'invalid', detail: err.message }, { status: 400 })
     if (err instanceof AiCallError) return Response.json({ error: 'ai', detail: err.message }, { status: 502 })
     if (err instanceof DatabaseError) return Response.json({ error: 'database', detail: err.message }, { status: 500 })
     throw err

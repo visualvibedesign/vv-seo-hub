@@ -207,7 +207,8 @@ const PATHS: Record<NavIconName, React.ReactNode> = {
   ),
 }
 
-export default function NavIcon({ name, size = 17 }: { name: NavIconName; size?: number }) {
+/** `duotone`: the sidebar's look (same as HQ), a slightly bolder line. */
+export default function NavIcon({ name, size = 17, duotone = false }: { name: NavIconName; size?: number; duotone?: boolean }) {
   return (
     <svg
       width={size}
@@ -215,7 +216,7 @@ export default function NavIcon({ name, size = 17 }: { name: NavIconName; size?:
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.9"
+      strokeWidth={duotone ? 2 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

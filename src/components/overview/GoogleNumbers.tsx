@@ -9,6 +9,7 @@ import { Bone, Spinner } from '../ui/Loading'
 import { Ga4PropertyFix } from './ConnectGoogle'
 import Select from '../ui/Select'
 import { Dash, LilacTable, Panel } from './OverviewParts'
+import SearchSummary from './SearchSummary'
 
 // Client Overview › Search Console + GA4 numbers (phase 2b; design docs/design/overview/Main.dc.html). Read from the
 // last pull (daily cron + "Update numbers"). Each range is compared with the period of the same length just before;
@@ -426,6 +427,8 @@ export default function GoogleNumbers({ siteId, part }: { siteId: string; part: 
             </div>
           </Panel>
       )}
+
+      {isSearch && g && g.queries.length > 0 && <SearchSummary siteId={siteId} range={range} rangeWords={RANGE_WORDS[range]} />}
 
       {isSearch && g && (
         <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-4 [@media(max-width:1100px)]:grid-cols-1">

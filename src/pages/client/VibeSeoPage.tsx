@@ -1,7 +1,6 @@
 import { useClientContext } from '../../components/layout/ClientLayout'
 import { PageHead } from '../../components/overview/OverviewParts'
 import VibeChat from '../../components/overview/VibeChat'
-import VibeSeo from '../../components/overview/VibeSeo'
 
 // Vibe SEO (/clients/{site id}/vibe-seo): a chat about this client, laid out like HQ's Ask Vibe page (Angel, Dec 4):
 // the chat on the left, Claude's saved summary + "Good to know" on the right. Read-only on client data.
@@ -24,7 +23,7 @@ export default function VibeSeoPage() {
         </section>
 
         <aside className="flex min-w-0 flex-[2_1_280px] flex-col gap-4">
-          <VibeSeo siteId={c.siteId} />
+          {/* Summary card removed from this page (Angel, Dec 8). The component (overview/VibeSeo.tsx) and saved summaries are kept. */}
           <section className="flex flex-col gap-2 rounded-3xl bg-vv-lavender-100 p-5 text-sm leading-normal text-vv-body">
             <h2 className="m-0 text-base font-bold text-vv-purple-ink">Good to know</h2>
             <ul className="m-0 flex flex-col gap-1.5 pl-5">

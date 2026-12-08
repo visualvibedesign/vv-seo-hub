@@ -18,13 +18,19 @@ type Row = ReportsOverview['rows'][number]
 type State = { label: string; pill: string; group: Group; order: number; action: string; to: string }
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'All reports' },
   { value: 'todo', label: 'To do' },
   { value: 'sent', label: 'Sent' },
   { value: 'later', label: 'Can’t start yet' },
 ]
 
-const monthName = (m: string) => new Date(`${m}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const TILES: { group: Group; label: string; hint: string; tone: string }[] = [
+  { group: 'todo', label: 'To do', hint: 'Create, review or send', tone: 'bg-vv-orange-100 text-vv-orange-ink' },
+  { group: 'sent', label: 'Sent', hint: 'Done for this month', tone: 'bg-vv-green-100 text-vv-green-ink' },
+  { group: 'later', label: 'Can’t start yet', hint: 'No baseline or starts later', tone: 'bg-vv-lavender-100 text-vv-muted' },
+]
+
+const monthName =(m: string) => new Date(`${m}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 function stateOf(r: Row, month: string): State {
   const base = `/clients/${r.siteId}`
@@ -83,9 +89,9 @@ export default function ReportsPage() {
 
       {q.data && !failed && (
         <div className="grid grid-cols-3 gap-3 phone:grid-cols-1">
-          <Tile label="To do" value={count('todo')} dot="bg-vv-orange" />
-          <Tile label="Sent" value={count('sent')} dot="bg-vv-green" />
-          <Tile label="Can’t start yet" value={count('later')} dot="bg-vv-muted" />
+          {TILES.map((t) => (
+            <Tile key={t.group} {...t} value={count(t.group)} active={filter === t.group} onClick={() => setFilter(filter === t.group ? 'all' : t.group)} />
+          ))}
         </div>
       )}
 
@@ -98,22 +104,15 @@ export default function ReportsPage() {
           </svg>
           <input type="search" className={`${FIELD} min-h-11 rounded-full pl-11`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or site" />
         </label>
-        <div role="radiogroup" aria-label="Show" className="flex flex-none items-center gap-1 rounded-full bg-vv-lavender-50 p-1 phone:basis-full">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              role="radio"
-              aria-checked={filter === f.value}
-              onClick={() => setFilter(f.value)}
-              className={`min-h-9 cursor-pointer whitespace-nowrap rounded-full border-0 px-4 font-body text-[14px] font-semibold phone:flex-1 phone:px-2 ${
-                filter === f.value ? 'bg-vv-lavender text-vv-ink shadow-[0_4px_10px_-6px_rgba(91,63,208,0.6)]' : 'bg-transparent text-vv-body hover:bg-vv-lavender-100'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        {/* Show = dropdown like Month (Angel, Dec 8: was All / To do / Sent / Can't start yet pills). */}
+        <Select<Filter>
+          label="Show"
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS}
+          className={`${FIELD} min-h-11 rounded-full`}
+          wrapClassName="w-[190px] flex-none phone:w-auto phone:flex-1"
+        />
         {q.data && (
           <Select
             label="Month"
@@ -219,12 +218,25 @@ function Name({ c }: { c: ClientSummary }) {
   )
 }
 
-function Tile({ label, value, dot }: { label: string; value: number; dot: string }) {
+/** A count that is also a filter: click to show only that group, click again for All. */
+function Tile({ label, hint, value, tone, active, onClick }: { label: string; hint: string; value: number; tone: string; active: boolean; onClick: () => void }) {
   return (
-    <div className="box-border flex items-center gap-3 rounded-[22px] border border-solid border-vv-line bg-vv-surface px-5 py-4">
-      <span className={`h-2.5 w-2.5 flex-none rounded-full ${dot}`} aria-hidden="true" />
-      <span className="text-[15px] font-semibold text-vv-body">{label}</span>
-      <span className="ml-auto font-display text-[30px] font-semibold leading-none tabular-nums">{value}</span>
-    </div>
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`box-border flex min-h-[84px] cursor-pointer items-center gap-3.5 rounded-[22px] border border-solid px-5 py-4 text-left font-body shadow-[0_14px_30px_-24px_rgba(91,63,208,0.45)] transition-colors dark:shadow-[0_18px_40px_-28px_rgba(0,0,0,.7)] ${
+        active ? 'border-vv-purple bg-vv-lavender-50' : 'border-vv-line bg-vv-surface hover:bg-vv-lavender-50'
+      }`}
+    >
+      <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ${tone}`} aria-hidden="true">
+        <span className="h-2.5 w-2.5 rounded-full bg-current" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[15px] font-bold text-vv-ink">{label}</span>
+        <span className="text-[13px] leading-snug text-vv-muted">{hint}</span>
+      </span>
+      <span className="ml-auto pl-2 font-display text-[34px] font-semibold leading-none tabular-nums text-vv-ink">{value}</span>
+    </button>
   )
 }

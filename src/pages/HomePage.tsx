@@ -6,10 +6,10 @@ import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
 import { useClientTemplateLabel } from '../hooks/useIndustries'
 import { GUIDE, GUIDE_STEPS, stepLabel } from '../lib/guide'
-import { agencyDateTime } from '../lib/agencyTime'
 import { needsYouItems, type NeedsYouItem } from '../lib/needsYou'
-import { whyNot } from '../lib/siteConnection'
+import { agencyDateTime } from '../lib/agencyTime'
 import { scoreTone } from '../lib/siteData'
+import { whyNot } from '../lib/siteConnection'
 import { BTN_LIME, CARD, CARD_TITLE, PILL, siteLabel } from '../lib/ui'
 import type { ClientSummary, SiteOverviewRow } from '../types/seo'
 
@@ -100,15 +100,7 @@ export default function HomePage() {
         <div className="flex min-w-0 flex-col gap-4">
           <h2 className="m-0 font-display text-[30px] font-semibold leading-tight phone:text-[24px]">Needs you</h2>
           <NeedsYou items={needs} pending={q.isPending || sites.isPending} />
-          <div className="flex flex-col items-start gap-2 rounded-[22px] border border-solid border-vv-line bg-vv-green-100 px-6 py-5">
-            <h3 className="m-0 text-[17px] font-bold text-vv-green-ink">Templates you reuse</h3>
-            <p className="m-0 text-[15px] leading-normal text-vv-green-ink">
-              Keyword research, clusters, SEO hotspots, GBP posts, review email and citation waves, set up once and applied to every new client.
-            </p>
-            <Link to="/templates" className="text-[15px] font-semibold text-vv-purple-deep underline">
-              Open templates ›
-            </Link>
-          </div>
+          {/* "Templates you reuse" card removed (Angel, Dec 8). Templates stays in the sidebar. */}
         </div>
       </div>
     </>
@@ -118,7 +110,6 @@ export default function HomePage() {
 /** Site numbers from each site's daily Vibe SEO check-in. Not connected: the last ones it sent, greyed, or "—". */
 function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: boolean }) {
   const q = useSiteOverview()
-  const cols = ['SEO score', 'Pages', 'No meta', 'No keyphrase', 'No alt', 'Visitors · week']
   return (
     <section className={CARD} aria-labelledby="seo-ov">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -136,13 +127,14 @@ function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: 
         <Bone className="h-24 w-full rounded-xl" />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left text-[15px]">
+          {/* No meta / No keyphrase / No alt removed (Angel, Dec 8): they live on each client's Baseline. */}
+          <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
             <thead>
               <tr className="bg-vv-lavender-50 text-xs font-bold uppercase tracking-[0.1em] text-vv-body">
                 <th scope="col" className="rounded-l-xl px-4 py-3">
                   Client
                 </th>
-                {cols.map((h) => (
+                {['SEO score', 'Pages', 'Visitors · week'].map((h) => (
                   <th key={h} scope="col" className="whitespace-nowrap px-4 py-3">
                     {h}
                   </th>
@@ -178,9 +170,6 @@ function SeoRow({ client: c, site: s, failed }: { client: ClientSummary; site: S
       </td>
       <td className="px-4 py-3">{s && s.score !== null ? <span className={`${PILL} ${on ? scoreTone(s.score) : 'bg-vv-st-todo text-vv-st-todo-ink'}`}>{s.score}</span> : n(null)}</td>
       <td className="px-4 py-3 tabular-nums">{n(s?.pages)}</td>
-      <td className="px-4 py-3 tabular-nums">{n(s?.noMeta)}</td>
-      <td className="px-4 py-3 tabular-nums">{n(s?.noKeyphrase)}</td>
-      <td className="px-4 py-3 tabular-nums">{n(s?.noAlt)}</td>
       <td className="whitespace-nowrap px-4 py-3 tabular-nums">
         {n(v?.now)}
         {v && v.before !== null && <span className="block text-[12px] text-vv-body">{v.before.toLocaleString('en-US')} the week before</span>}

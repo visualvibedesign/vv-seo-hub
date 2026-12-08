@@ -5,8 +5,6 @@ import { Bone } from '../components/ui/Loading'
 import Select from '../components/ui/Select'
 import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
-import { useClientTemplateLabel } from '../hooks/useIndustries'
-import { GUIDE, stepDay } from '../lib/guide'
 import { needsYouItems } from '../lib/needsYou'
 import { scoreTone } from '../lib/siteData'
 import { BTN_LIME, CARD, FIELD, PILL, PILL_DONE, PILL_TODO, PILL_WAITING, siteLabel } from '../lib/ui'
@@ -14,7 +12,7 @@ import type { ClientStatus, ClientSummary, SiteOverviewRow } from '../types/seo'
 
 // All clients (/clients), design docs/design/Clients.png: search, status pills, step filter, sort,
 // 25 per page. Clients live here (and in the client switcher), never in the sidebar, so it stays tidy with 50+.
-// Sam step = the client's current guide step. Not faked: "SEO score" is what the site's Vibe SEO check-in sent ("—" = none).
+// Template + Sam step columns removed (Angel, Dec 8). Not faked: "SEO score" is what the site's Vibe SEO check-in sent ("—" = none).
 
 /** Grey when the site isn't connected now (the last score it sent). */
 function Score({ site: s }: { site: SiteOverviewRow | undefined }) {
@@ -26,11 +24,9 @@ const PER_PAGE = 25
 type StatusFilter = 'all' | ClientStatus
 type Sort = 'recent' | 'name' | 'keywords'
 
-/** One row (wraps on small screens): search · status pills · step · sort (design: Clients.png). */
+/** One row (wraps on small screens): search · status dropdown · sort (design: Clients.png). */
 const TOOLBAR =
   'box-border flex flex-wrap items-center gap-3 rounded-[22px] border border-solid border-vv-line bg-vv-surface p-3.5 shadow-[0_14px_30px_-24px_rgba(91,63,208,0.45)] dark:shadow-[0_18px_40px_-28px_rgba(0,0,0,.7)] phone:gap-2.5 phone:p-3'
-
-const STEP_PILL = `${PILL} bg-vv-lavender-100 text-vv-purple-ink no-underline hover:text-vv-purple-ink`
 
 const STATUS_PILL: Record<ClientStatus, string> = { active: PILL_DONE, paused: PILL_WAITING, archived: PILL_TODO }
 const STATUS_LABEL: Record<ClientStatus, string> = { active: 'Active', paused: 'Paused', archived: 'Archived' }
@@ -39,7 +35,6 @@ const STATUS_LABEL: Record<ClientStatus, string> = { active: 'Active', paused: '
 const needsYou = (c: ClientSummary, site: SiteOverviewRow | undefined): string | null => needsYouItems(c, site)[0]?.title ?? null
 
 export default function ClientsPage() {
-  const templateLabel = useClientTemplateLabel()
   const q = useClients()
   const sites = useSiteOverview()
   const navigate = useNavigate()
@@ -111,25 +106,18 @@ export default function ClientsPage() {
             placeholder="Search by name, site or city"
           />
         </label>
-        <div role="radiogroup" aria-label="Status" className="flex flex-none items-center gap-1 rounded-full bg-vv-lavender-50 p-1 phone:basis-full">
-          {(['all', 'active', 'paused', 'archived'] as StatusFilter[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="radio"
-              aria-checked={status === s}
-              onClick={() => {
-                setStatus(s)
-                reset()
-              }}
-              className={`min-h-9 cursor-pointer rounded-full border-0 px-4 font-body text-[14px] font-semibold phone:flex-1 phone:px-2 ${
-                status === s ? 'bg-vv-lavender text-vv-ink shadow-[0_4px_10px_-6px_rgba(91,63,208,0.6)]' : 'bg-transparent text-vv-body hover:bg-vv-lavender-100'
-              }`}
-            >
-              {s === 'all' ? 'All' : STATUS_LABEL[s]}
-            </button>
-          ))}
-        </div>
+        {/* Status = dropdown like Sort (Angel, Dec 8: was All / Active / Paused / Archived pills). */}
+        <Select<StatusFilter>
+          label="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v)
+            reset()
+          }}
+          options={[{ value: 'all', label: 'All statuses' }, ...(['active', 'paused', 'archived'] as ClientStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
+          className={`${FIELD} min-h-11 rounded-full`}
+          wrapClassName="w-[170px] flex-none phone:w-auto phone:flex-1"
+        />
         <Select<Sort>
           label="Sort"
           value={sort}
@@ -184,8 +172,8 @@ export default function ClientsPage() {
                 <table className="w-full border-collapse text-left text-[15px]">
                   <thead>
                     <tr className="bg-vv-lavender-50 text-xs font-bold uppercase tracking-[0.1em] text-vv-body">
-                      {['Client', 'City', 'Template', 'Sam step', 'SEO score', 'Keywords', 'Needs you', 'Status'].map((h, i) => (
-                        <th key={h} scope="col" className={`whitespace-nowrap px-4 py-3.5 font-bold ${i === 0 ? 'rounded-l-xl' : ''} ${i === 7 ? 'rounded-r-xl' : ''}`}>
+                      {['Client', 'City', 'SEO score', 'Keywords', 'Needs you', 'Status'].map((h, i, a) => (
+                        <th key={h} scope="col" className={`whitespace-nowrap px-4 py-3.5 font-bold ${i === 0 ? 'rounded-l-xl' : ''} ${i === a.length - 1 ? 'rounded-r-xl' : ''}`}>
                           {h}
                         </th>
                       ))}
@@ -206,12 +194,6 @@ export default function ClientsPage() {
                           {c.counts.services === 0 && <span className={`${PILL_WAITING} mt-1`}>Needs services</span>}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">{c.city ? `${c.city}${c.state ? `, ${c.state}` : ''}` : <Dash />}</td>
-                        <td className="px-4 py-3 text-vv-body">{templateLabel(c.industry)}</td>
-                        <td className="px-4 py-3">
-                          <Link to={`/clients/${c.siteId}/strategy/guide`} className={STEP_PILL} title={GUIDE[c.guide.current]?.title ?? 'All steps done'}>
-                            {stepDay(c.guide.current)}
-                          </Link>
-                        </td>
                         <td className="px-4 py-3">
                           <Score site={sites.data?.get(c.siteId)} />
                         </td>
@@ -242,8 +224,6 @@ export default function ClientsPage() {
                         <span className={STATUS_PILL[c.status]}>{STATUS_LABEL[c.status]}</span>
                       </span>
                       <span className="flex flex-wrap gap-1.5 text-sm">
-                        <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`}>{templateLabel(c.industry)}</span>
-                        <span className={STEP_PILL}>{stepDay(c.guide.current)}</span>
                         <span className={PILL_TODO}>{c.counts.keywords.toLocaleString('en-US')} keywords</span>
                         {c.counts.services === 0 && <span className={PILL_WAITING}>Needs services</span>}
                       </span>
