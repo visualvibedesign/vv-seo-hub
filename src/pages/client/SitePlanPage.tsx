@@ -1,17 +1,21 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import AddPageDialog from '../../components/pages/AddPageDialog'
+import SitePlanMap from '../../components/pages/SitePlanMap'
+import FigmaLink from '../../components/pages/FigmaLink'
+import SitePlanList from '../../components/pages/SitePlanList'
+import { usePlanMoves } from '../../components/pages/usePlanMoves'
 import { Bone, Spinner } from '../../components/ui/Loading'
-import { usePageParent, usePages, useRedirectStatus } from '../../hooks/usePages'
+import { usePages, useRedirectStatus } from '../../hooks/usePages'
 import { ApiError } from '../../lib/api'
-import { ACTION_TONE, ACTION_LABEL, NEXT_REDIRECT, REDIRECT_LABEL, REDIRECT_TONE, STRUCTURE_LABEL } from '../../lib/pages'
+import { NEXT_REDIRECT, REDIRECT_LABEL, REDIRECT_TONE } from '../../lib/pages'
 import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../../lib/ui'
-import type { PagesState, PageType, SitePage, SiteRedirect } from '../../types/seo'
-import Select from '../../components/ui/Select'
+import type { PagesState, PageType, SiteRedirect } from '../../types/seo'
 
-// Strategy Builder › Day 5 · Site plan (/clients/{site id}/strategy/plan). Design: docs/design/SitePlan.png.
+// Strategy Builder › Day 5 · Site plan (/clients/{site id}/strategy/plan). Design: docs/design/SitePlan.png (the List
+// view); the Map view (default on desktop, Dec 15) follows the Vibe SEO plugin's site plan: src/components/pages/SitePlanMap.tsx.
+// The redirects queue sits under the plan at full width.
 // How the pages connect: the tree for the client's structure (Home → service / location pages → children → supporting),
 // each page can be put under another ("Move under"), and the redirects queue that fills itself when a live page's URL
 // changes on Sitemap + hotspots. Statuses Queued → Sent to site → Live are moved by hand: sending to the site needs
@@ -30,6 +34,15 @@ export default function SitePlanPage() {
   const c = useClientContext()
   const q = usePages(c.siteId)
   const [adding, setAdding] = useState(false)
+  const [view, setViewState] = useState<View>(readView)
+  const setView = (v: View) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      /* private mode: just not remembered */
+    }
+  }
   const s = q.data
   return (
     <>
@@ -41,6 +54,7 @@ export default function SitePlanPage() {
           <p className="m-0 text-[17px] leading-normal text-vv-body">How the pages connect · URL changes go to the redirects queue</p>
         </div>
         <HeaderTools>
+          <FigmaLink siteId={c.siteId} />
           <span className={`${BTN_GHOST} pointer-events-none opacity-60`} title="Reading an existing website's pages comes later">
             Start from a website <span className={`${PILL} !py-0 !text-[11px] bg-vv-st-todo text-vv-st-todo-ink`}>Later</span>
           </span>
@@ -54,10 +68,10 @@ export default function SitePlanPage() {
       {q.isError && <p role="alert" className="m-0 text-[15px] font-semibold text-vv-red">{errText(q.error, 'Couldn’t load the pages. Try again in a moment.')}</p>}
 
       {s && (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start gap-5 [@media(max-width:1100px)]:grid-cols-1">
-          <Tree siteId={c.siteId} s={s} />
+        <>
+          <Plan siteId={c.siteId} s={s} view={view} setView={setView} />
           <Redirects siteId={c.siteId} s={s} />
-        </div>
+        </>
       )}
 
       {adding && s && <AddPageDialog siteId={c.siteId} state={s} onClose={() => setAdding(false)} onAdded={() => setAdding(false)} />}
@@ -65,112 +79,70 @@ export default function SitePlanPage() {
   )
 }
 
-function Tree({ siteId, s }: { siteId: string; s: PagesState }) {
-  const parent = usePageParent(siteId)
-  const [moving, setMoving] = useState<string | null>(null)
-  const ids = new Set(s.pages.map((p) => p.id))
-  const childrenOf = (id: string) => s.pages.filter((p) => p.parentId === id)
-  const top = s.pages.filter((p) => !p.parentId || !ids.has(p.parentId))
-  const home = top.filter((p) => p.type === 'home')
-  const used = new Set<string>(home.map((p) => p.id))
-  const sections = groups(s).map((g) => {
-    const list = top.filter((p) => !used.has(p.id) && p.type && g.types.includes(p.type))
-    list.forEach((p) => used.add(p.id))
-    return { ...g, list }
-  })
-  const unsorted = top.filter((p) => !used.has(p.id))
+const TOOL = 'min-h-9 cursor-pointer rounded-full border border-solid border-vv-line bg-vv-surface px-3.5 font-body text-[13px] font-semibold text-vv-ink hover:border-vv-field-line disabled:cursor-default disabled:opacity-45'
 
-  /** Pages this one may move under: any other page that isn't inside it. */
-  const optionsFor = (p: SitePage) => {
-    const inside = new Set<string>([p.id])
-    let grew = true
-    while (grew) {
-      grew = false
-      for (const x of s.pages) {
-        if (x.parentId && inside.has(x.parentId) && !inside.has(x.id)) {
-          inside.add(x.id)
-          grew = true
-        }
-      }
-    }
-    return s.pages.filter((x) => !inside.has(x.id))
-  }
-
-  const node = (p: SitePage, depth: number): React.ReactNode => (
-    <li key={p.id} className="flex flex-col gap-1.5">
-      <div className={`flex flex-wrap items-center gap-2 rounded-[16px] border border-solid px-4 py-2.5 text-[15px] ${p.type === 'home' ? 'border-vv-purple bg-vv-surface' : p.action === 'new' ? 'border-dashed border-vv-line bg-vv-surface' : 'border-vv-line bg-vv-surface'}`}>
-        <strong className="text-vv-ink">{p.code ?? '·'}</strong>
-        <span className="text-vv-ink">· {p.name}</span>
-        {p.type === 'home' && p.keywords.find((k) => k.role === 'primary') && <span className="text-vv-body">· {p.keywords.find((k) => k.role === 'primary')!.keyword}</span>}
-        {p.action === 'new' && <span className={`${PILL} !py-0.5 ${ACTION_TONE.new}`}>{ACTION_LABEL.new}</span>}
-        <span className="ml-auto flex items-center gap-1.5">
-          {moving === p.id ? (
-            <>
-              <Select
-                label={`Move ${p.name} under`}
-                autoFocus
-                className="rounded-full border border-solid border-vv-field-line bg-vv-surface px-3 py-1 font-body text-[13px] font-bold text-vv-ink"
-                wrapClassName="max-w-[220px]"
-                value={p.parentId ?? ''}
-                disabled={parent.isPending}
-                onChange={(v) => parent.mutate({ pageId: p.id, parentId: v || null }, { onSuccess: () => setMoving(null) })}
-                options={[{ value: '', label: 'Top level' }, ...optionsFor(p).map((x) => ({ value: x.id, label: `Under ${x.code ?? ''} ${x.name}` }))]}
-              />
-              {parent.isPending ? <Spinner /> : <button type="button" className="border-0 bg-transparent p-0 font-body text-[12px] text-vv-body" onClick={() => setMoving(null)}>Cancel</button>}
-            </>
-          ) : (
-            p.type !== 'home' && (
-              <button type="button" className="border-0 bg-transparent p-0 font-body text-[12px] font-semibold text-vv-purple-deep" onClick={() => setMoving(p.id)}>
-                Move under…
-              </button>
-            )
-          )}
-        </span>
-      </div>
-      {childrenOf(p.id).length > 0 && (
-        <ul className={`m-0 flex list-none flex-col gap-1.5 border-0 border-l-2 border-solid border-vv-lavender py-0 pl-4 pr-0 ${depth > 3 ? '' : 'ml-3'}`}>{childrenOf(p.id).map((x) => node(x, depth + 1))}</ul>
-      )}
-    </li>
-  )
-
+/** The view switch, Undo / Redo (one history for Map and List), then the Map or the List. */
+function Plan({ siteId, s, view, setView }: { siteId: string; s: PagesState; view: View; setView: (v: View) => void }) {
+  const moves = usePlanMoves(siteId, s)
   return (
-    <section className={`${CARD} !gap-4`} aria-labelledby="sitemap-title">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="sitemap-title" className="m-0 font-display text-[24px] font-semibold">
-          Sitemap
-        </h2>
-        <Link to={`/clients/${siteId}/strategy/pages`} className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink no-underline`} title="Change it on Sitemap + hotspots">
-          {STRUCTURE_LABEL[s.structure]}
-        </Link>
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <ViewSwitch view={view} setView={setView} />
+        <button type="button" onClick={moves.undo} disabled={!moves.undoTitle || moves.pending} className={TOOL} title={moves.undoTitle ?? 'Nothing to undo'}>
+          ↶ Undo
+        </button>
+        <button type="button" onClick={moves.redo} disabled={!moves.redoTitle || moves.pending} className={TOOL} title={moves.redoTitle ?? 'Nothing to redo'}>
+          ↷ Redo
+        </button>
+        {moves.pending ? (
+          <span className="flex items-center gap-1.5 text-[12px] text-vv-muted">
+            <Spinner /> Moving…
+          </span>
+        ) : (
+          moves.lastMoved && <span className="text-[12px] text-vv-muted">Last move: {moves.lastMoved}</span>
+        )}
       </div>
-      {s.pages.length === 0 ? (
-        <p className="m-0 text-[14px] text-vv-body">No pages yet. Pages come from the keyword clusters or “+ Add page”.</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {home.map((p) => node(p, 0))}
-          <li>
-            <ul className="m-0 ml-3 flex list-none flex-col gap-3 border-0 border-l-2 border-solid border-vv-lavender py-1 pl-4 pr-0">
-              {sections
-                .filter((g) => g.list.length)
-                .map((g) => (
-                  <li key={g.label} className="flex flex-col gap-1.5">
-                    <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-vv-body">{g.label}</span>
-                    <ul className="m-0 flex list-none flex-col gap-1.5 p-0">{g.list.map((p) => node(p, 1))}</ul>
-                  </li>
-                ))}
-              {unsorted.length > 0 && (
-                <li className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-vv-orange-ink">No type yet (set it on Sitemap + hotspots)</span>
-                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0">{unsorted.map((p) => node(p, 1))}</ul>
-                </li>
-              )}
-            </ul>
-          </li>
-        </ul>
+      {/* Map on desktop (Angel, Dec 15: boxes like the Vibe SEO plugin). Phones always get the List, which drags by
+          touch too (a sideways canvas doesn't work well on a phone). */}
+      {view === 'map' && (
+        <div className="phone:hidden">
+          <SitePlanMap siteId={siteId} s={s} moves={moves} />
+        </div>
       )}
-      {parent.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(parent.error, 'Couldn’t move the page.')}</p>}
-      <p className="m-0 text-[13px] text-vv-body">Body copy links: each service page links to its child and supporting pages (FAQ, first-timer), children link back to their parent, and every page has a route to contact. Don’t over-mention other areas on a page (cannibalization).</p>
-    </section>
+      <div className={view === 'map' ? 'hidden phone:block' : ''}>
+        <SitePlanList siteId={siteId} s={s} moves={moves} groups={groups(s)} />
+      </div>
+    </>
+  )
+}
+
+type View = 'map' | 'list'
+const VIEW_KEY = 'seo-hub:site-plan-view'
+
+function readView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'map'
+  } catch {
+    return 'map'
+  }
+}
+
+/** Map | List, the house segmented pill. Hidden on phones (always the list there). */
+function ViewSwitch({ view, setView }: { view: View; setView: (v: View) => void }) {
+  return (
+    <div role="group" aria-label="Site plan view" className="flex w-fit gap-1 rounded-full border border-solid border-vv-line bg-vv-surface p-1 phone:hidden">
+      {(['map', 'list'] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={view === v}
+          onClick={() => setView(v)}
+          className={`min-h-9 cursor-pointer rounded-full border-0 px-4 font-body text-[14px] font-semibold ${view === v ? 'bg-vv-lavender text-vv-ink' : 'bg-transparent text-vv-body hover:text-vv-ink'}`}
+        >
+          {v === 'map' ? 'Map' : 'List'}
+        </button>
+      ))}
+    </div>
   )
 }
 
