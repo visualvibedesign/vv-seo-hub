@@ -4,6 +4,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import { Spinner } from '../../components/ui/Loading'
 import { PageHead, Panel } from '../../components/overview/OverviewParts'
 import { LeadsSummary } from '../../components/overview/LeadsByPage'
+import { OVERVIEW_TAB_KEY, saveOverviewTab } from '../../lib/overviewTab'
 import SiteKitSearch from '../../components/overview/SiteKitSearch'
 import BaselineCompare from '../../components/overview/BaselineCompare'
 import ThisWeekCard, { NextMovesCard } from '../../components/overview/SiteWeekParts'
@@ -110,11 +111,11 @@ const TABS = [
   { key: 'progress', label: 'Progress' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
-const TAB_KEY = 'seo-hub:overview-tab'
 
+/** Remembered in this browser (src/lib/overviewTab.ts); Needs you saves one there before opening the Overview. */
 function readTab(): Tab {
   try {
-    const v = localStorage.getItem(TAB_KEY)
+    const v = localStorage.getItem(OVERVIEW_TAB_KEY)
     return TABS.some((t) => t.key === v) ? (v as Tab) : 'search'
   } catch {
     return 'search'
@@ -124,11 +125,7 @@ function readTab(): Tab {
 function OverviewTabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   const pick = (t: Tab) => {
     setTab(t)
-    try {
-      localStorage.setItem(TAB_KEY, t)
-    } catch {
-      /* private mode: just not remembered */
-    }
+    saveOverviewTab(t)
   }
   // Arrow keys move between tabs, like any tab list.
   const onKey = (e: React.KeyboardEvent, i: number) => {

@@ -43,6 +43,7 @@ const router = createBrowserRouter([
             children: [
               // Overview area
               { index: true, lazy: page(() => import('./pages/client/OverviewPage')) },
+              { path: 'needs-you', lazy: page(() => import('./pages/client/NeedsYouPage')) },
               { path: 'vibe-seo', lazy: page(() => import('./pages/client/VibeSeoPage')) },
               { path: 'baseline', lazy: page(() => import('./pages/client/BaselinePage')) },
               { path: 'results', lazy: page(() => import('./pages/client/ResultsPage')) },

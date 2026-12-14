@@ -95,6 +95,8 @@ export const strategyPath = (siteId: string, path = '') => clientPath(siteId, pa
 /** Overview area: results + quick access. Overview on top, then foldable groups like Strategy Builder's (Angel, Dec 4). */
 export const OVERVIEW_TOP: ClientSection[] = [
   { key: 'overview', label: 'Overview', path: '', live: true, tag: '', area: 'overview' },
+  // Everything this client needs from the team, by urgency (Angel, Dec 15: its own page, "a different type of overview")
+  { key: 'needs-you', label: 'Needs you', path: 'needs-you', live: true, tag: '', area: 'overview' },
   // Claude's summary of the whole client (was an Overview tab; Angel, Dec 4: own page in the sidebar)
   { key: 'vibe-seo', label: 'Vibe SEO', path: 'vibe-seo', live: true, tag: '', area: 'overview' },
 ]

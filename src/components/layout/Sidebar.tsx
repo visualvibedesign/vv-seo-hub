@@ -96,6 +96,7 @@ const ICON: Record<string, NavIconName> = {
   site: 'plug',
   notes: 'notes',
   conversions: 'target',
+  'needs-you': 'review',
   'client-settings': 'settings',
 }
 
