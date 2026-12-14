@@ -49,7 +49,7 @@ const router = createBrowserRouter([
               { path: 'site-check', lazy: page(() => import('./pages/client/SiteCheckPage')) },
               { path: 'notes', lazy: page(() => import('./pages/client/NotesPage')) },
               { path: 'site', lazy: page(() => import('./pages/client/ConnectionPage')) },
-              { path: 'conversions', lazy: page(() => import('./pages/client/ComingSoonPage')) },
+              { path: 'conversions', lazy: page(() => import('./pages/client/ConversionsPage')) },
               { path: 'settings', lazy: page(() => import('./pages/client/ClientSettingsPage')) },
               // Strategy Builder
               { path: 'strategy', lazy: page(() => import('./pages/client/StrategyHomePage')) },

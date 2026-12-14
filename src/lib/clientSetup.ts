@@ -106,7 +106,7 @@ export const OVERVIEW_GROUPS: ClientGroup[] = [
     items: [
       { key: 'baseline', label: 'Baseline', path: 'baseline', live: true, tag: 'P2', area: 'overview' },
       { key: 'results', label: 'Results', path: 'results', live: true, tag: 'P2', area: 'overview' },
-      { key: 'conversions', label: 'Conversions', path: 'conversions', live: false, tag: 'Later', area: 'overview' },
+      { key: 'conversions', label: 'Conversions', path: 'conversions', live: true, tag: 'P3', area: 'overview' },
     ],
   },
   {
@@ -213,7 +213,7 @@ export const TAB_COMING: Record<string, string> = {
   links: 'Citations in 3 waves (BrightLocal), Backlink Gap, local + premier links, and Sam’s opportunity list.',
   site: 'The per-site SEO Hub key, the last check-in and the check-in log (Vibe SEO plugin).',
   notes: 'Quick links to the client’s tools and the rules and decisions the team needs to remember.',
-  conversions: 'Conversion insights (calls, forms, Clarity). Moves over from the agency hub later.',
+  conversions: 'Form leads by page, what to fix, Clarity, GBP calls and clicks, GA4 key events.',
   templates: 'One template per step of Sam’s 10 days (keyword research, 3×3 matrix, clusters, SEO hotspots, GBP posts, review email, citation waves). Set up once, applied to every new client.',
   strategy: 'Sam’s days for this client: progress, services and areas.',
   setup: 'Services, areas, scope and brand words.',
