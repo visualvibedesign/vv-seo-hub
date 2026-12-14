@@ -31,8 +31,15 @@ async function client(siteId: string) {
   return c
 }
 
-type ExtraRow = { id: string; page_code: string | null; page_type: PageType | null; parent_id: string | null; page_action: PageAction | null; seo_title: string | null; meta_description: string | null; h1: string | null; url_target: string | null; hotspots_at: string | null }
-const EXTRA_COLS = 'id, page_code, page_type, parent_id, page_action, seo_title, meta_description, h1, url_target, hotspots_at'
+type ExtraRow = { id: string; page_code: string | null; page_type: PageType | null; parent_id: string | null; page_action: PageAction | null; seo_title: string | null; meta_description: string | null; h1: string | null; url_target: string | null; hotspots_at: string | null; sort: number }
+const EXTRA_COLS = 'id, page_code, page_type, parent_id, page_action, seo_title, meta_description, h1, url_target, hotspots_at, sort'
+
+/**
+ * Site plan order set by hand (drag up / down, Dec 15): seo_pages.sort from 1000 up (no migration: the column is from
+ * 0001). Below 1000 = the old automatic numbers (and pages added later), which keep the automatic order after the
+ * hand-placed ones. A client with no sort ≥ 1000 shows exactly the old order.
+ */
+export const MANUAL_SORT = 1000
 
 /** The path of a URL ("https://x.com/web-design/" → "/web-design"), for comparing pages and redirects. */
 export function pathOf(url: string | null | undefined): string | null {
@@ -81,6 +88,12 @@ export async function pagesState(siteId: string): Promise<PagesState> {
   // Page order on the sitemap: by code (P1, P2…) when set, else the Clusters order.
   const num = (p: SitePage) => (p.code ? Number(p.code.slice(1)) : Number.MAX_SAFE_INTEGER)
   out.sort((a, b) => num(a) - num(b))
+  // Then the order set by hand, if any (stable: pages without a hand-set place keep the order above, after them).
+  const hand = (p: SitePage) => {
+    const s = extra.get(p.id)?.sort ?? 0
+    return s >= MANUAL_SORT ? s : Number.MAX_SAFE_INTEGER
+  }
+  if (out.some((p) => hand(p) !== Number.MAX_SAFE_INTEGER)) out.sort((a, b) => hand(a) - hand(b))
   const cs = c as unknown as { site_structure?: SiteStructure }
   return {
     structure: cs.site_structure ?? 'service_first',
@@ -241,14 +254,28 @@ export async function setStructure(siteId: string, raw: unknown): Promise<PagesS
 
 const UUID = /^[0-9a-f-]{36}$/i
 
-/** Puts a page under another one (or back on top with parentId null). Never under itself or its own child. */
+/**
+ * Puts a page under another one (or back on top with parentId null). Never under itself or its own child.
+ * `order` (optional, drag up / down): every page id of this client in the new Site plan order; saved as sort 1000, 1001…
+ * (only the rows that change). It must be exactly this client's pages, so a page added in another tab meanwhile
+ * makes it ask for a reload instead of guessing.
+ */
 export async function setParent(siteId: string, raw: unknown): Promise<PagesState> {
   const c = await client(siteId)
-  const b = (raw ?? {}) as { pageId?: unknown; parentId?: unknown }
+  const b = (raw ?? {}) as { pageId?: unknown; parentId?: unknown; order?: unknown }
   if (typeof b.pageId !== 'string' || !UUID.test(b.pageId)) throw new PagesInputError('That page doesn’t exist.')
   const parentId = b.parentId === null || b.parentId === undefined || b.parentId === '' ? null : String(b.parentId)
   if (parentId && !UUID.test(parentId)) throw new PagesInputError('That parent page doesn’t exist.')
-  const rows = must(await db().from('seo_pages').select('id, parent_id').eq('client_id', c.id), 'Loading pages') as { id: string; parent_id: string | null }[]
+  const rows = must(await db().from('seo_pages').select('id, parent_id, sort').eq('client_id', c.id), 'Loading pages') as { id: string; parent_id: string | null; sort: number }[]
+  let order: string[] | null = null
+  if (b.order !== undefined && b.order !== null) {
+    const ids = new Set(rows.map((r) => r.id))
+    const o = b.order
+    if (!Array.isArray(o) || o.length !== ids.size || new Set(o).size !== o.length || !o.every((x) => typeof x === 'string' && ids.has(x)))
+      throw new PagesInputError('The pages changed since this page loaded. Reload and try again.')
+    if (MANUAL_SORT + o.length > 32767) throw new PagesInputError('Too many pages to order by hand.')
+    order = o as string[]
+  }
   const byId = new Map(rows.map((r) => [r.id, r]))
   if (!byId.has(b.pageId)) throw new PagesInputError('That page doesn’t exist.')
   if (parentId) {
@@ -259,7 +286,13 @@ export async function setParent(siteId: string, raw: unknown): Promise<PagesStat
       if (at === b.pageId) throw new PagesInputError('That would put the page under one of its own children.')
     }
   }
-  must(await db().from('seo_pages').update({ parent_id: parentId }).eq('id', b.pageId).eq('client_id', c.id), 'Saving the page')
+  if ((byId.get(b.pageId)?.parent_id ?? null) !== parentId) must(await db().from('seo_pages').update({ parent_id: parentId }).eq('id', b.pageId).eq('client_id', c.id), 'Saving the page')
+  if (order) {
+    const sortOf = new Map(rows.map((r) => [r.id, r.sort]))
+    const changes = order.map((id, i) => ({ id, sort: MANUAL_SORT + i })).filter((x) => sortOf.get(x.id) !== x.sort)
+    const results = await Promise.all(changes.map((x) => db().from('seo_pages').update({ sort: x.sort }).eq('id', x.id).eq('client_id', c.id)))
+    results.forEach((r) => must(r, 'Saving the page order'))
+  }
   return pagesState(siteId)
 }
 

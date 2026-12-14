@@ -21,7 +21,7 @@ function usePagesMutation<T>(siteId: string, fn: (v: T) => Promise<PagesState>) 
 export const useSaveHotspots = (siteId: string) => usePagesMutation(siteId, (v: HotspotsInput) => saveHotspots(siteId, v))
 export const useAddPage = (siteId: string) => usePagesMutation(siteId, (v: { name: string; category: CategoryCode; type?: PageType; keywordId?: string }) => addPage(siteId, v))
 export const useSiteStructure = (siteId: string) => usePagesMutation(siteId, (s: SiteStructure) => setSiteStructure(siteId, s))
-export const usePageParent = (siteId: string) => usePagesMutation(siteId, (v: { pageId: string; parentId: string | null }) => setPageParent(siteId, v.pageId, v.parentId))
+export const usePageParent = (siteId: string) => usePagesMutation(siteId, (v: { pageId: string; parentId: string | null; order?: string[] }) => setPageParent(siteId, v.pageId, v.parentId, v.order))
 export const useRedirectStatus = (siteId: string) => usePagesMutation(siteId, (v: { id: string; status: RedirectStatus }) => setRedirectStatus(siteId, v.id, v.status))
 
 /** Dry run (apply = false) or apply; applying reloads the pages. */

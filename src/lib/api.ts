@@ -578,9 +578,9 @@ export function setSiteStructure(siteId: string, structure: SiteStructure): Prom
   return call('/api/clusters/structure', json({ siteId, structure }))
 }
 
-/** Site plan: a page under another one (parentId null = top level). */
-export function setPageParent(siteId: string, pageId: string, parentId: string | null): Promise<PagesState> {
-  return call('/api/clusters/page-parent', json({ siteId, pageId, parentId }))
+/** Site plan: a page under another one (parentId null = top level). `order` = every page id in the new order (drag up / down). */
+export function setPageParent(siteId: string, pageId: string, parentId: string | null, order?: string[]): Promise<PagesState> {
+  return call('/api/clusters/page-parent', json({ siteId, pageId, parentId, ...(order ? { order } : {}) }))
 }
 
 /** Site plan: Queued → Sent to site → Live. */

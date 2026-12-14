@@ -7,8 +7,11 @@ import type { PagesState } from '../../types/seo'
 // exactly the parent it had; a new move clears Redo. Ctrl/⌘+Z = undo, Ctrl/⌘+Shift+Z or Ctrl+Y = redo, not while
 // typing in a field. The server refuses loops too (pagesService.setParent).
 
-/** One move: the page went from one parent to another (null = top level). */
-type Step = { pageId: string; from: string | null; to: string | null }
+/** One move: the page went from one parent to another (null = top level), and maybe a new page order (drag up / down). */
+type Step = { pageId: string; from: string | null; to: string | null; fromOrder?: string[]; toOrder?: string[] }
+
+/** Where among the pages: right before or right after another page (drag onto a row's top / bottom edge). */
+export type PlanPlace = { beforeId: string } | { afterId: string }
 
 export type PlanMoves = ReturnType<typeof usePlanMoves>
 
@@ -35,16 +38,32 @@ export function usePlanMoves(siteId: string, s: PagesState) {
     return out
   }
 
-  /** Move `pageId` under `parentId` (null = top level). Nothing happens if it's already there. */
-  const move = (pageId: string, parentId: string | null, onDone?: () => void) => {
+  /**
+   * Move `pageId` under `parentId` (null = top level). With `place`, also put it right before / after another page:
+   * the whole new order is sent and saved (server: sort 1000, 1001…). Nothing happens if nothing would change.
+   */
+  const move = (pageId: string, parentId: string | null, onDone?: () => void, place?: PlanPlace) => {
     const p = s.pages.find((x) => x.id === pageId)
     if (!p || parentId === pageId || (parentId && inside(pageId).has(parentId))) return
+    const now = s.pages.map((x) => x.id)
+    let order: string[] | undefined
+    if (place) {
+      const target = 'beforeId' in place ? place.beforeId : place.afterId
+      if (target !== pageId) {
+        const rest = now.filter((id) => id !== pageId)
+        const at = rest.indexOf(target)
+        if (at >= 0) {
+          rest.splice('beforeId' in place ? at : at + 1, 0, pageId)
+          if (rest.join() !== now.join()) order = rest
+        }
+      }
+    }
     // Directly under Home and the top level look the same on the Map: moving between them saves nothing there.
     const same = (p.parentId ?? null) === parentId || (parentId === null && p.parentId === home?.id)
-    if (same) return
-    const step: Step = { pageId, from: p.parentId ?? null, to: parentId }
+    if (same && !order) return
+    const step: Step = { pageId, from: p.parentId ?? null, to: same ? (p.parentId ?? null) : parentId, ...(order ? { fromOrder: now, toOrder: order } : {}) }
     parent.mutate(
-      { pageId, parentId },
+      { pageId, parentId: step.to, order },
       {
         onSuccess: () => {
           onDone?.()
@@ -59,7 +78,7 @@ export function usePlanMoves(siteId: string, s: PagesState) {
     const step = past[past.length - 1]
     if (!step || parent.isPending) return
     parent.mutate(
-      { pageId: step.pageId, parentId: step.from },
+      { pageId: step.pageId, parentId: step.from, order: step.fromOrder },
       {
         onSuccess: () => {
           setPast((x) => x.slice(0, -1))
@@ -72,7 +91,7 @@ export function usePlanMoves(siteId: string, s: PagesState) {
     const step = future[future.length - 1]
     if (!step || parent.isPending) return
     parent.mutate(
-      { pageId: step.pageId, parentId: step.to },
+      { pageId: step.pageId, parentId: step.to, order: step.toOrder },
       {
         onSuccess: () => {
           setFuture((x) => x.slice(0, -1))

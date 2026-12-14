@@ -5,7 +5,7 @@
 //   POST /api/clusters/hotspots-save {siteId, pageId, ...}  -> PagesState
 //   POST /api/clusters/page-add {siteId, name, category, type?, keywordId?} -> PagesState
 //   POST /api/clusters/structure {siteId, structure}        -> PagesState
-//   POST /api/clusters/page-parent {siteId, pageId, parentId|null} -> PagesState (Site plan)
+//   POST /api/clusters/page-parent {siteId, pageId, parentId|null, order?} -> PagesState (Site plan; order = all page ids, drag up / down)
 //   POST /api/clusters/redirect-status {siteId, id, status}  -> PagesState (Queued / Sent to site / Live)
 //   POST /api/clusters/hotspots-skip {siteId, pageId}       -> PagesState (drops Claude's draft for one page)
 //   GET  /api/clusters/brandscript?site=<site id>           -> BrandScript (A–P + Claude's open draft)

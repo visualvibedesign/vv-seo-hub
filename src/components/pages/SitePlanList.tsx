@@ -11,8 +11,8 @@ import type { PlanMoves } from './usePlanMoves'
 // (Angel, Dec 15: "draggable, not just clickable, on mobile too"). Pointer events, not the browser's drag and drop,
 // because that one doesn't work on touch. Where it lands:
 // - the middle of a row = under that page
-// - the top or bottom edge of a row = the same level as that page (how a page comes out of a nest)
-// No order is stored yet, so a page doesn't keep its place among its siblings, only its level.
+// - the top or bottom edge of a row = right above / below that page, on its level (also how a page comes out of a
+//   nest). The new order is saved (seo_pages.sort from 1000 up; see pagesService.MANUAL_SORT).
 // "⋯" keeps the Move under… menu for the keyboard.
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError && e.detail ? e.detail : fallback)
@@ -49,7 +49,7 @@ export default function SitePlanList({ siteId, s, moves, groups }: { siteId: str
   const what = (t: Target | null) => {
     if (!t) return 'Drop on a page'
     const name = byId.get(t.id)?.name ?? 'the page'
-    return t.zone === 'into' ? `Under ${name}` : `Same level as ${name}`
+    return t.zone === 'into' ? `Under ${name}` : t.zone === 'above' ? `Above ${name}` : `Below ${name}`
   }
 
   // While dragging: follow the pointer, find the row under it (top / middle / bottom), scroll near the screen edges.
@@ -78,7 +78,7 @@ export default function SitePlanList({ siteId, s, moves, groups }: { siteId: str
       const t = targetRef.current
       set(null)
       setDrag(null)
-      if (drop && t) moves.move(dragId, parentFor(t))
+      if (drop && t) moves.move(dragId, parentFor(t), undefined, t.zone === 'above' ? { beforeId: t.id } : t.zone === 'below' ? { afterId: t.id } : undefined)
     }
     const onUp = () => end(true)
     const onCancel = () => end(false)
@@ -114,7 +114,7 @@ export default function SitePlanList({ siteId, s, moves, groups }: { siteId: str
             <button
               type="button"
               aria-label={`Drag ${p.name}`}
-              title="Drag: onto a page = under it · onto its top or bottom edge = same level"
+              title="Drag: onto a page = under it · onto its top or bottom edge = right above or below it"
               onPointerDown={(e) => {
                 if (moves.pending || (e.pointerType === 'mouse' && e.button !== 0)) return
                 e.preventDefault()
@@ -198,7 +198,7 @@ export default function SitePlanList({ siteId, s, moves, groups }: { siteId: str
           </li>
         </ul>
       )}
-      <p className="m-0 text-[12px] text-vv-body">Drag ⋮⋮ onto a page to put it under that page, or onto a page’s top or bottom edge to put it on the same level. Works with a finger too.</p>
+      <p className="m-0 text-[12px] text-vv-body">Drag ⋮⋮ onto a page to put it under that page, or onto a page’s top or bottom edge to put it right above or below it. Works with a finger too.</p>
       {moves.error && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(moves.error, 'Couldn’t move the page.')}</p>}
       <p className="m-0 text-[13px] text-vv-body">Body copy links: each service page links to its child and supporting pages (FAQ, first-timer), children link back to their parent, and every page has a route to contact. Don’t over-mention other areas on a page (cannibalization).</p>
 
