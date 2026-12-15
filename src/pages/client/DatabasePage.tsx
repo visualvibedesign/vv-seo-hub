@@ -157,7 +157,6 @@ export default function DatabasePage() {
         setConfirmKp({ value: changes.kpVolume ?? null, clash: res.needsConfirm })
         return false
       }
-      if (ids.length > 1) setMessage({ ok: true, text: `Saved ${ids.length} keywords.` })
       return true
     } catch (e) {
       setMessage({ ok: false, text: e instanceof ApiError && e.detail ? e.detail : 'Couldn’t save. Check your connection and try again.' })
@@ -166,8 +165,12 @@ export default function DatabasePage() {
   }
   // A bulk save clears the selection: saved rows can drop out of the filtered view, and a selection you can't see
   // would ride along into the next bulk action.
+  // Every bulk save confirms, even for one row (the bar closes, so something has to say it worked). A row's own
+  // inline edit shows nothing: the row itself changes.
   const bulkRun = async (ids: string[], changes: KeywordChanges, overwriteKp = false) => {
-    if (await run(ids, changes, overwriteKp)) setSelected(new Set())
+    if (!(await run(ids, changes, overwriteKp))) return
+    setSelected(new Set())
+    setMessage({ ok: true, text: `Saved ${ids.length.toLocaleString('en-US')} keyword${ids.length === 1 ? '' : 's'}.` })
   }
   const bulk = (changes: KeywordChanges) => void bulkRun([...selected], changes)
   // Success toast hides itself; an error stays until closed.
@@ -350,21 +353,31 @@ export default function DatabasePage() {
         </div>
       )}
 
-      {/* Bulk bar */}
-      {selected.size > 0 && (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-solid border-vv-line bg-vv-lavender-50 px-3 py-2.5 text-sm">
-          <strong>{selected.size} selected</strong>
-          {selected.size < rows.length && <button type="button" className={BTN_LINK} onClick={() => setSelected(new Set(rows.map((k) => k.id)))}>Select all {rows.length} filtered</button>}
-          <button type="button" className={BTN_LINK} onClick={() => setSelected(new Set())}>Clear</button>
+      {/* Bulk bar: always in place (actions greyed out until a row is ticked), so ticking the first row or finishing a
+          bulk save never moves the table under the pointer. Sticky only while something is selected. */}
+      {(() => {
+        const none = selected.size === 0
+        const off = none || save.isPending
+        return (
+        <div className={`${none ? '' : 'sticky top-2 z-10'} flex flex-wrap items-center gap-2 rounded-2xl border border-solid border-vv-line bg-vv-lavender-50 px-3 py-2.5 text-sm`}>
+          {none ? (
+            <span className="text-vv-muted">Tick keywords to change several at once</span>
+          ) : (
+            <>
+              <strong>{selected.size} selected</strong>
+              {selected.size < rows.length && <button type="button" className={BTN_LINK} onClick={() => setSelected(new Set(rows.map((k) => k.id)))}>Select all {rows.length} filtered</button>}
+              <button type="button" className={BTN_LINK} onClick={() => setSelected(new Set())}>Clear</button>
+            </>
+          )}
           <span className="flex-1" />
           {save.isPending && <Spinner />}
-          <BulkKp onSet={(v) => bulk({ kpVolume: v })} disabled={save.isPending} />
+          <BulkKp onSet={(v) => bulk({ kpVolume: v })} disabled={off} />
           {/* Bulk actions: nothing is picked (placeholder shows); picking one applies it to the selected rows. */}
           <Select
             label="Set role"
             value=""
             placeholder="Role…"
-            disabled={save.isPending}
+            disabled={off}
             onChange={(v) => bulk({ role: v === 'none' ? null : (v as KeywordRole) })}
             options={[...ROLES.map((r) => ({ value: r as string, label: ROLE_LABEL[r] })), { value: 'none', label: 'Needs role' }]}
             className={`${DD} !min-h-9`}
@@ -374,7 +387,7 @@ export default function DatabasePage() {
             label="Set service"
             value=""
             placeholder="Service…"
-            disabled={save.isPending}
+            disabled={off}
             onChange={(v) => bulk({ serviceId: v === 'none' ? null : v })}
             options={[...serviceOptions(svc), { value: 'none', label: 'No service' }]}
             className={`${DD} !min-h-9`}
@@ -384,14 +397,15 @@ export default function DatabasePage() {
             label="Set status"
             value=""
             placeholder="Status…"
-            disabled={save.isPending}
+            disabled={off}
             onChange={(v) => bulk({ status: v as KeywordStatus })}
             options={(Object.keys(STATUS_LABEL) as KeywordStatus[]).map((st) => ({ value: st as string, label: STATUS_LABEL[st] }))}
             className={`${DD} !min-h-9`}
             wrapClassName="w-[130px]"
           />
         </div>
-      )}
+        )
+      })()}
 
       {rows.length === 0 ? (
         <p className="m-0 text-[15px] text-vv-muted">
