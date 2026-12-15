@@ -97,7 +97,7 @@ export interface ClientCounts {
   lastImportAt: string | null
   /** Keywords with Track on (Semrush Position Tracking). */
   tracked: number
-  /** Keywords with no role yet ("Needs role"). */
+  /** Keep + Later keywords with no role yet ("Needs role"). Rejected ones never count. */
   needsRole: number
   /** Account checklist rows still Pending. */
   accountsPending: number

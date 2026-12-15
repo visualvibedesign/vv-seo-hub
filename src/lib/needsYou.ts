@@ -46,7 +46,8 @@ function countItems(c: ClientSummary): NeedsYouItem[] {
   const out: NeedsYouItem[] = []
   if (n.keywords === 0) out.push({ rank: 40, tone: 'orange', title: 'Import keywords', where: 'Strategy › Import', path: 'strategy/keywords/import', fixIn: 'hub' })
   if (n.needsRole > 0)
-    out.push({ rank: 41, tone: 'orange', title: `${plural(n.needsRole, 'keyword needs', 'keywords need')} a role`, where: 'Strategy › Database', path: 'strategy/keywords/database', fixIn: 'hub' })
+    // Opens the Database already filtered the way the number is counted (Needs role, Rejected left out), so they match.
+    out.push({ rank: 41, tone: 'orange', title: `${plural(n.needsRole, 'keyword needs', 'keywords need')} a role`, where: 'Strategy › Database', path: 'strategy/keywords/database?role=none&status=keep,later', fixIn: 'hub' })
   if (n.keywords > 0 && n.tracked === 0) out.push({ rank: 70, tone: 'purple', title: 'Pick keywords to track', where: 'Strategy › Database', path: 'strategy/keywords/database', fixIn: 'hub' })
   if (n.accountsPending > 0) out.push({ rank: 80, tone: 'purple', title: `${plural(n.accountsPending, 'account', 'accounts')} pending`, where: 'Settings › Accounts', path: 'settings', fixIn: 'hub' })
   return out

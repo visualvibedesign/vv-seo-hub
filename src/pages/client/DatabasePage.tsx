@@ -40,6 +40,22 @@ interface Filters {
 }
 const NO_FILTERS: Filters = { q: '', role: '', service: '', intent: '', source: '', missing: '', status: 'active' }
 
+/**
+ * Filters from the link: ?q=<keyword> (Overview › Opportunities: Status = all so nothing hides it),
+ * ?role=none|primary|… and ?status=keep,later|keep|later|rejected|all (Needs you: opens on the number it counted).
+ */
+function filtersFromUrl(p: URLSearchParams): Filters {
+  const f = { ...NO_FILTERS }
+  const q = p.get('q')
+  if (q) Object.assign(f, { q: q.slice(0, 200), status: 'all' })
+  const role = p.get('role')
+  if (role === 'none' || (ROLES as readonly string[]).includes(role ?? '')) f.role = role as Filters['role']
+  const status = p.get('status')?.split(',').sort().join(',')
+  if (status === 'keep,later' || status === 'active') f.status = 'active'
+  else if (status === 'keep' || status === 'later' || status === 'rejected' || status === 'all') f.status = status
+  return f
+}
+
 function services(c: ClientDetail) {
   return c.categories.flatMap((cat) => cat.services.map((s) => ({ id: s.id, label: s.name, group: `${cat.code} · ${cat.name}` })))
 }
@@ -49,8 +65,7 @@ export default function DatabasePage() {
   const q = useKeywords(c.siteId)
   const save = useUpdateKeywords(c.siteId)
   const [params] = useSearchParams()
-  // ?q=<keyword> (e.g. from Overview › Opportunities) starts with that search; Status = all so nothing hides it.
-  const [f, setF] = useState<Filters>(() => (params.get('q') ? { ...NO_FILTERS, q: params.get('q')!.slice(0, 200), status: 'all' } : NO_FILTERS))
+  const [f, setF] = useState<Filters>(() => filtersFromUrl(params))
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'keyword', dir: 1 })
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -106,20 +121,34 @@ export default function DatabasePage() {
     setPage(0)
   }
 
-  const run = async (ids: string[], changes: KeywordChanges, overwriteKp = false) => {
+  /** Saves; true when it went through (false: failed, or waiting on the KP "replace?" confirm). */
+  const run = async (ids: string[], changes: KeywordChanges, overwriteKp = false): Promise<boolean> => {
     setMessage(null)
     try {
       const res = await save.mutateAsync({ ids, changes, overwriteKp })
       if ('needsConfirm' in res) {
         setConfirmKp({ value: changes.kpVolume ?? null, clash: res.needsConfirm })
-        return
+        return false
       }
       if (ids.length > 1) setMessage({ ok: true, text: `Saved ${ids.length} keywords.` })
+      return true
     } catch (e) {
       setMessage({ ok: false, text: e instanceof ApiError && e.detail ? e.detail : 'Couldn’t save. Check your connection and try again.' })
+      return false
     }
   }
-  const bulk = (changes: KeywordChanges) => void run([...selected], changes)
+  // A bulk save clears the selection: saved rows can drop out of the filtered view, and a selection you can't see
+  // would ride along into the next bulk action.
+  const bulkRun = async (ids: string[], changes: KeywordChanges, overwriteKp = false) => {
+    if (await run(ids, changes, overwriteKp)) setSelected(new Set())
+  }
+  const bulk = (changes: KeywordChanges) => void bulkRun([...selected], changes)
+  // Success toast hides itself; an error stays until closed.
+  useEffect(() => {
+    if (!message?.ok) return
+    const t = setTimeout(() => setMessage(null), 4000)
+    return () => clearTimeout(t)
+  }, [message])
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const sortBy = (key: SortKey) => { setPage(0); setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'keyword' ? 1 : -1 })) }
 
@@ -270,10 +299,17 @@ export default function DatabasePage() {
       </div>
       )}
 
+      {/* Floating toast, not an inline banner: showing / hiding it never moves the table under the pointer. */}
       {message && (
-        <p role="status" className={`m-0 rounded-2xl px-4 py-3 text-sm font-semibold ${message.ok ? 'bg-vv-green-100 text-vv-green-ink' : 'bg-vv-red-100 text-vv-red'}`}>
-          {message.text}
-        </p>
+        <div
+          role={message.ok ? 'status' : 'alert'}
+          className={`fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-solid px-4 py-3 text-sm font-semibold shadow-lg ${message.ok ? 'border-vv-green-100 bg-vv-green-100 text-vv-green-ink' : 'border-vv-red-100 bg-vv-red-100 text-vv-red'}`}
+        >
+          <span>{message.text}</span>
+          <button type="button" aria-label="Close" className="cursor-pointer border-0 bg-transparent p-0 text-[18px] leading-none text-inherit" onClick={() => setMessage(null)}>
+            ×
+          </button>
+        </div>
       )}
 
       {/* Bulk bar */}
@@ -433,7 +469,7 @@ export default function DatabasePage() {
         onConfirm={() => {
           const v = confirmKp?.value ?? null
           setConfirmKp(null)
-          void run([...selected], { kpVolume: v }, true)
+          void bulkRun([...selected], { kpVolume: v }, true)
         }}
       />
     </section>

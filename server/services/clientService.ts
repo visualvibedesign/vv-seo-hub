@@ -76,7 +76,8 @@ async function countsFor(clients: Pick<ClientRow, 'id' | 'updated_at'>[]): Promi
         db().from('seo_client_services').select('id', head).eq('client_id', id),
         kws(),
         kws().eq('track', true),
-        kws().is('role', null),
+        // Rejected keywords never need a role (their role is beside the point), same as the Database's "Keep + Later".
+        kws().is('role', null).neq('status', 'rejected'),
         db().from('seo_pages').select('id', head).eq('client_id', id),
         db().from('seo_imports').select('created_at', { count: 'exact' }).eq('client_id', id).order('created_at', { ascending: false }).limit(1),
         // Only the 6 core accounts count as "pending" (clientSetup CORE_ACCOUNT_KINDS).
