@@ -221,6 +221,7 @@ export default function DatabasePage() {
 
   // Role pill counts follow the status filter (Rejected stays out of "Keep + Later").
   const inStatus = all.filter((k) => (f.status === 'all' ? true : f.status === 'active' ? k.status !== 'rejected' : k.status === f.status))
+  const needsRole = all.filter((k) => !k.role && k.status !== 'rejected').length
   const roleCount = (r: Filters['role']) => (r === '' ? inStatus.length : inStatus.filter((k) => (r === 'none' ? !k.role : k.role === r)).length)
 
   return (
@@ -230,6 +231,12 @@ export default function DatabasePage() {
     <section className={CARD} aria-labelledby="db-h">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="db-h" className={CARD_TITLE}>Database</h2>
+        {/* Keywords needing a role (same count as Needs you): the rules can suggest most of them. */}
+        {needsRole > 0 && (
+          <Link to={`/clients/${c.siteId}/strategy/uploads`} className={`${BTN_LINK} text-[14px]`}>
+            {needsRole.toLocaleString('en-US')} need{needsRole === 1 ? 's' : ''} a role · Suggest roles in auto-fill ›
+          </Link>
+        )}
       </div>
 
       {/* Filters: search + Role + Status always shown; the rest behind "More filters" (Angel, Dec 4: too crowded). */}

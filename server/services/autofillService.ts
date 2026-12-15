@@ -105,8 +105,13 @@ export async function retireStale(siteId: string, apply: boolean): Promise<{ lis
 
 /** The client's scope words + active area names (scope words are [] until migration 0008 runs). */
 export async function scopeWordsOf(c: ClientRow): Promise<ScopeWords> {
-  const areas = must(await db().from('seo_client_areas').select('name').eq('client_id', c.id).eq('status', 'active'), 'Loading areas') as { name: string | null }[]
-  return { outOfScope: c.out_of_scope_words ?? [], neighbourhoods: c.neighbourhood_words ?? [], activeAreas: areas.map((a) => a.name ?? '').filter(Boolean) }
+  const areas = must(await db().from('seo_client_areas').select('name, state').eq('client_id', c.id).eq('status', 'active'), 'Loading areas') as { name: string | null; state: string | null }[]
+  return {
+    outOfScope: c.out_of_scope_words ?? [],
+    neighbourhoods: c.neighbourhood_words ?? [],
+    activeAreas: areas.map((a) => a.name ?? '').filter(Boolean),
+    activeStates: [...new Set(areas.map((a) => a.state ?? '').filter(Boolean))],
+  }
 }
 
 /** Keywords that hit a scope word: no role / service / intent suggestions for them (they go to the scope list). */
@@ -170,7 +175,8 @@ export async function runDay2Rules(siteId: string): Promise<AutofillRow[]> {
   const [keywords, svc, words, scope] = await Promise.all([keywordsOf(c.id), servicesOf(c), templateWords(c), scopeWordsOf(c)])
   const skip = scopedIds(keywords, scope)
   const inScope = keywords.filter((k) => !skip.has(k.id))
-  const roles = suggestRoles(inScope, words)
+  // "[service] [area]" with that Primary already taken → Secondary (needs every keyword, to see the Primaries).
+  const roles = suggestRoles(inScope, words, { all: keywords, ctx: { services: svc, places: scope.activeAreas, states: scope.activeStates ?? [] } })
   const services2 = suggestServices(inScope, svc, words)
   const runs: { kind: AutofillKind; items: AutofillItem[]; unmatched: { keywordId: string; keyword: string }[]; noun: string; summary?: string }[] = [
     { kind: 'roles', items: roles.items as AutofillItem[], unmatched: roles.unmatched, noun: 'rule' },

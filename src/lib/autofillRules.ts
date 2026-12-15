@@ -190,7 +190,7 @@ export function isOwnBrand(keyword: string, b: { brandWords: string[]; name: str
 // role / service / intent suggestion. Instead: out of scope → suggest Rejected; neighbourhood → suggest Later
 // (unless that neighbourhood is one of the client's active areas). Angel confirms each one.
 
-export type ScopeWords = { outOfScope: string[]; neighbourhoods: string[]; activeAreas: string[] }
+export type ScopeWords = { outOfScope: string[]; neighbourhoods: string[]; activeAreas: string[]; activeStates?: string[] }
 export type ScopeStatus = 'rejected' | 'later'
 export type ScopeHit = { category: 'out of scope' | 'neighbourhood'; word: string; status: ScopeStatus }
 
@@ -216,12 +216,43 @@ export function suggestScope(keywords: KeywordLite[], s: ScopeWords): { items: (
   return { items, unmatched: [] }
 }
 
-export function suggestRoles(keywords: KeywordLite[], w: Words): RulesPayload<RuleRole> {
+/** What the "service + place" rule needs: the client's services and its active areas (names + state codes). */
+export type PlaceContext = { services: ServiceRef[]; places: string[]; states: string[] }
+
+/**
+ * "[service] [area]" (nothing else but filler / the state) when another keyword already holds the Primary for that
+ * same service + area → Secondary. A Primary is never suggested: with no Primary there, no suggestion (the matrix
+ * decides). Same service = the Primary's own service, or its text names that service.
+ */
+export function servicePlaceOption(k: KeywordLite, all: KeywordLite[], ctx: PlaceContext): Option<RuleRole> | null {
+  const svc = serviceMatches(k.keyword, ctx.services, { money: [], faq: [], service: [] })
+  if (svc.length !== 1) return null
+  const service = ctx.services.find((s) => s.id === svc[0]!.value)!
+  const place = [...ctx.places].sort((a, b) => b.length - a.length).find((p) => has(k.keyword, p))
+  if (!place) return null
+  // Only the service name + the place (+ filler / state) may be in the keyword.
+  const used = new Set([...similarKey(service.name).split(' '), ...similarKey(place).split(' ')])
+  if (similarKey(k.keyword, ctx.states).split(' ').some((w) => w && !used.has(w))) return null
+  const primary = all.find(
+    (o) =>
+      o.id !== k.id &&
+      o.role === 'primary' &&
+      o.status !== 'rejected' &&
+      has(o.keyword, place) &&
+      (o.serviceId === service.id || serviceMatches(o.keyword, ctx.services, { money: [], faq: [], service: [] }).some((x) => x.value === service.id)),
+  )
+  return primary ? { value: 'secondary', rule: `“${service.name}” + “${place}”: “${primary.keyword}” is already its Primary` } : null
+}
+
+/** `all` + `place`: also run the "service + place" rule (needs every keyword, to find the Primaries). */
+export function suggestRoles(keywords: KeywordLite[], w: Words, place?: { all: KeywordLite[]; ctx: PlaceContext }): RulesPayload<RuleRole> {
   const items: SuggestItem<RuleRole>[] = []
   const unmatched: RulesPayload<RuleRole>['unmatched'] = []
   for (const k of keywords) {
     if (k.role || k.status === 'rejected') continue
     const options = roleOptions(k.keyword, w)
+    const sp = place ? servicePlaceOption(k, place.all, place.ctx) : null
+    if (sp && !options.some((o) => o.value === sp.value)) options.push(sp)
     if (options.length) items.push({ keywordId: k.id, keyword: k.keyword, options, decision: null })
     else unmatched.push({ keywordId: k.id, keyword: k.keyword })
   }
