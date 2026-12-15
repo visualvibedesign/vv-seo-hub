@@ -56,6 +56,10 @@ export function looksLikeJunk(keyword: string, hasNumbers: boolean): string | nu
   if (hasNumbers) return null
   if (/^[A-Z][A-Z0-9 &,/-]{2,}$/.test(k) && /[A-Z]{2}/.test(k)) return 'a label (all capitals, no numbers)'
   if (/^[A-Z]/.test(k) && (/[,&/]/.test(k) || k.split(' ').length <= 2)) return 'a category row (capitalised, no numbers)'
+  // "at-home kits, laser, sugaring, other cities": exported searches don't carry comma lists.
+  if (k.split(',').filter((p) => p.trim()).length >= 3) return 'a list (3+ items, no numbers)'
+  // "Nail salon searches", "brand keywords": a label for a group of searches, not a search.
+  if (/\s(searches|keywords|terms|queries)$/i.test(k)) return 'a group label (ends with “searches” / “keywords” / “terms”)'
   return null
 }
 
