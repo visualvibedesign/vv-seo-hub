@@ -105,21 +105,45 @@ function serviceMatches(keyword: string, services: ServiceRef[], w: Words): Opti
     if (!out.some((o) => o.value === value)) out.push({ value, rule })
   }
   const kw = ` ${singular(keyword)} `
-  // 1. exact service name in the keyword (plurals ignored): longest names first, so "full service" beats "service"
+  const kwWords = new Set(kw.trim().split(' '))
+  const wordsOf = (s: string) => singular(s).split(' ').filter(Boolean)
+  /** Every word of the name is in the keyword, in any order ("brazilian bikini wax" names "brazilian wax" too). */
+  const allIn = (s: string) => wordsOf(s).length > 0 && wordsOf(s).every((x) => kwWords.has(x))
+  // Words already explained by a matched service: a service word made only of these adds nothing new.
+  const covered = new Set<string>()
+  const cover = (s: string) => wordsOf(s).forEach((x) => covered.add(x))
+
+  // 1. Service names: side by side first ("<service> <city>"), then all words in any order. Longest names first;
+  //    a shorter side-by-side name inside a longer one is dropped ("service" inside "full service").
   const byLength = [...services].sort((a, b) => b.name.length - a.name.length)
   const exact = byLength.filter((s) => kw.includes(` ${singular(s.name)} `))
-  // drop a shorter exact match that sits inside a longer one ("service" inside "full service")
-  const kept = exact.filter((s) => !exact.some((o) => o !== s && singular(o.name).includes(singular(s.name)) && kw.includes(` ${singular(o.name)} `)))
-  for (const s of kept) add(s.id, `service name “${s.name}”`)
-  if (out.length) return out
-  // 2. a template service word that points to exactly one service
-  for (const word of [...w.service].sort((a, b) => b.length - a.length)) {
-    if (!kw.includes(` ${singular(word)} `)) continue
-    const targets = services.filter((s) => singular(s.name).includes(singular(word)) || singular(word).includes(singular(s.name)))
-    if (targets.length === 1) add(targets[0].id, `service word “${word}”`)
-    else if (targets.length > 1) for (const t of targets) add(t.id, `service word “${word}” (fits ${targets.length} services)`)
-    if (targets.length) break // the longest matching word decides
+  const kept = exact.filter((s) => !exact.some((o) => o !== s && singular(o.name).includes(singular(s.name))))
+  for (const s of kept) {
+    add(s.id, `service name “${s.name}”`)
+    cover(s.name)
   }
+  for (const s of byLength) {
+    if (exact.includes(s) || !allIn(s.name)) continue
+    // skip a name whose words are all inside a matched longer name ("wax" inside "brazilian wax")
+    if (wordsOf(s.name).every((x) => covered.has(x))) continue
+    add(s.id, `service name words “${s.name}”`)
+    cover(s.name)
+  }
+
+  // 2. Template service words with something new in them ("brow tint" when "brow lamination" already matched).
+  //    One that fits one service adds it; one that fits several only counts when nothing else matched.
+  for (const word of [...w.service].sort((a, b) => b.length - a.length)) {
+    if (!allIn(word) || wordsOf(word).every((x) => covered.has(x))) continue
+    const targets = services.filter((s) => singular(s.name).includes(singular(word)) || singular(word).includes(singular(s.name)))
+    if (targets.length === 1) {
+      add(targets[0].id, `service word “${word}”`)
+      cover(word)
+    } else if (targets.length > 1 && !out.length) {
+      for (const t of targets) add(t.id, `service word “${word}” (fits ${targets.length} services)`)
+      break
+    }
+  }
+  // Two or more services → the keyword is shown as "needs a look" with all of them, never a pick.
   return out
 }
 
