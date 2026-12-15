@@ -8,7 +8,7 @@ import Select from '../../components/ui/Select'
 import { useKeywords, useUpdateKeywords } from '../../hooks/useKeywords'
 import { ApiError } from '../../lib/api'
 import { similarKey } from '../../lib/autofillRules'
-import { SOURCE_LABEL } from '../../lib/importRules'
+import { looksLikeJunk, SOURCE_LABEL } from '../../lib/importRules'
 import { intentParts, KP_PICKS, num, ROLE_LABEL, ROLE_PILL, ROLES, STATUS_LABEL } from '../../lib/keywordUi'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE } from '../../lib/ui'
 import type { ClientDetail, ImportSource, KeywordChanges, KeywordItem, KeywordRole, KeywordStatus } from '../../types/seo'
@@ -28,7 +28,10 @@ const FILTER ='box-border min-h-10 rounded-full border-[1.5px] border-solid bord
 /** Row select that reads like plain text until hovered. */
 const INLINE_SELECT = 'box-border min-h-8 cursor-pointer rounded-lg border border-solid border-transparent bg-transparent px-1.5 py-1 font-body text-[14px] text-vv-ink hover:border-vv-field-line focus:border-vv-field-line'
 
-type Missing = '' | 'kp' | 'semrush' | 'kd'
+type Missing = '' | 'kp' | 'semrush' | 'kd' | 'junk'
+
+/** Same check the importer uses: a header / section / category row that got in as a keyword (null = looks fine). */
+const junkWhy = (k: KeywordItem) => looksLikeJunk(k.keyword, k.semrushVolume !== null || k.kd !== null || k.cpc !== null || !!k.kpVolume || !!k.kpStandIn)
 type SortKey = 'keyword' | 'semrush' | 'kd' | 'cpc' | 'kp'
 interface Filters {
   q: string
@@ -108,6 +111,7 @@ export default function DatabasePage() {
       if (f.missing === 'kp' && k.kpVolume) return false
       if (f.missing === 'semrush' && k.semrushVolume !== null) return false
       if (f.missing === 'kd' && k.kd !== null) return false
+      if (f.missing === 'junk' && !junkWhy(k)) return false
       if (f.status === 'active' && k.status === 'rejected') return false
       if (f.status !== 'active' && f.status !== 'all' && k.status !== f.status) return false
       if (f.similar && !similar.others.has(k.id)) return false
@@ -329,6 +333,8 @@ export default function DatabasePage() {
             { value: 'kp', label: 'No KP range' },
             { value: 'semrush', label: 'No Semrush volume' },
             { value: 'kd', label: 'No KD' },
+            // Header / section rows from older imports: tick them all and Set status → Rejected (nothing is deleted).
+            { value: 'junk', label: `Looks like junk (${all.filter((k) => k.status !== 'rejected' && junkWhy(k)).length})` },
           ]}
           wrapClassName={`w-[196px] ${DD_WRAP}`}
           className={DD}

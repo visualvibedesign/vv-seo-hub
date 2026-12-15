@@ -205,6 +205,8 @@ export interface ImportPayload {
   useNew?: string[]
   /** Address-like keyword keys Angel OKd to import anyway (everything else that looks like an address is held back). */
   allowAddresses?: string[]
+  /** Junk-looking keyword keys (header / section / category rows) Angel OKd to import anyway. */
+  allowJunk?: string[]
 }
 
 export type NumberField = 'semrush_volume' | 'kd' | 'cpc'
@@ -236,6 +238,8 @@ export interface ImportPreview {
   sampleNew: string[]
   /** Keywords that look like a street address: held back, not imported unless allowed. */
   addresses: string[]
+  /** Rows that look like a header, section or category row, with why: held back, not imported unless allowed. */
+  junk: { keyword: string; why: string }[]
 }
 
 export interface ImportRecord {

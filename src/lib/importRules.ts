@@ -27,6 +27,38 @@ export function looksLikeAddress(k: string): boolean {
   return ADDRESS.test(cleanKeyword(k))
 }
 
+// ---- Junk rows (header / section / category rows that came in as keywords) -----------------------
+
+/** Column labels and table words that are never a search on their own (whole keyword only). */
+const LABELS = new Set(
+  (
+    'high|medium|low|very high|very low|priority|keyword|keywords|primary keyword|secondary keywords|volume|search volume|' +
+    'avg monthly searches|kd|kd %|keyword difficulty|cpc|intent|role|service|services|category|categories|page|pages|url|' +
+    'status|notes|note|total|totals|subtotal|n/a|na|none|tbd|yes|no|competitor|competitors|source|position|rank|trend|' +
+    'opportunities|action plan|summary|overview'
+  ).split('|'),
+)
+
+/**
+ * Why a keyword row looks like a header, section or category row instead of a search ("High", "4 · Opportunities &
+ * action plan", "Products, DIY"), or null. `hasNumbers` = the row brings a volume, KD, CPC or KP range. Exports
+ * from Keyword Planner and Semrush are lowercase searches, so a capitalised row with no numbers is a sheet label.
+ * Only flags: the row is held back on import (tick to import anyway) or listed in the Database to reject.
+ */
+export function looksLikeJunk(keyword: string, hasNumbers: boolean): string | null {
+  const k = cleanKeyword(keyword)
+  const low = k.toLowerCase().replace(/[:.]+$/, '')
+  if (LABELS.has(low)) return 'a column label'
+  // "4 · Opportunities", "4. Plan", "IV) Notes", "4 - Plan"; never "24-hour waxing" or "1.5 hours"
+  if (/^(\d{1,2}|[ivx]{1,4})\s*[·.)]\s+\S/i.test(k) || /^(\d{1,2}|[ivx]{1,4})\s+[-–—]\s+\S/i.test(k) || /^(section|part|step|tab)\s+\d/i.test(k))
+    return 'a numbered section title'
+  if (/:$/.test(k)) return 'ends with a colon (a heading)'
+  if (hasNumbers) return null
+  if (/^[A-Z][A-Z0-9 &,/-]{2,}$/.test(k) && /[A-Z]{2}/.test(k)) return 'all capitals, no numbers'
+  if (/^[A-Z]/.test(k) && (/[,&/]/.test(k) || k.split(' ').length <= 2)) return 'capitalised, no numbers (a category row)'
+  return null
+}
+
 // ---- Numbers (Semrush + Sheet). Blank / "n/a" = null ("no data"), never 0. ----------------
 
 /** "74,000" → 74000, "110" → 110, "0" → 0, "" / "n/a" / "-" → null. Ranges or decimals → null (not a Semrush volume). */

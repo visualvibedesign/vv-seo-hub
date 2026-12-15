@@ -40,6 +40,8 @@ export default function ImportPage() {
   const [useNew, setUseNew] = useState<Set<string>>(new Set())
   /** Address-like keywords Angel ticked "Import anyway" (keys). Empty = all held back. */
   const [allowAddr, setAllowAddr] = useState<Set<string>>(new Set())
+  /** Junk-looking rows ticked "import anyway" (keys). Empty = all held back. */
+  const [allowJunk, setAllowJunk] = useState<Set<string>>(new Set())
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const previewQ = usePreviewImport()
@@ -107,6 +109,7 @@ export default function ImportPage() {
     rows,
     useNew: [...useNew],
     allowAddresses: [...allowAddr],
+    allowJunk: [...allowJunk],
   })
 
   const runPreview = async () => {
@@ -123,6 +126,7 @@ export default function ImportPage() {
       setPreview(p)
       setUseNew(new Set())
       setAllowAddr(new Set())
+      setAllowJunk(new Set())
       setStep('preview')
     } catch (e) {
       setError(e instanceof ApiError && e.detail ? e.detail : 'Couldn’t check the import. Try again.')
@@ -185,6 +189,8 @@ export default function ImportPage() {
           setUseNew={setUseNew}
           allowAddr={allowAddr}
           setAllowAddr={setAllowAddr}
+          allowJunk={allowJunk}
+          setAllowJunk={setAllowJunk}
           onBack={() => setStep('match')}
           onImport={runImport}
           busy={commitQ.isPending}
@@ -501,6 +507,8 @@ function PreviewStep({
   setUseNew,
   allowAddr,
   setAllowAddr,
+  allowJunk,
+  setAllowJunk,
   onBack,
   onImport,
   busy,
@@ -511,6 +519,8 @@ function PreviewStep({
   setUseNew: (s: Set<string>) => void
   allowAddr: Set<string>
   setAllowAddr: (s: Set<string>) => void
+  allowJunk: Set<string>
+  setAllowJunk: (s: Set<string>) => void
   onBack: () => void
   onImport: () => void
   busy: boolean
@@ -563,6 +573,36 @@ function PreviewStep({
                       }}
                     />
                     {k} <span className="font-normal">· import anyway</span>
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
+      {p.junk.length > 0 && (
+        <div role="status" className="flex flex-col gap-2 rounded-2xl bg-vv-orange-100 px-4 py-3 text-sm text-vv-orange-ink">
+          <strong>Looks like a header or section row: {p.junk.length} held back</strong>
+          <span>These look like column labels, section titles or category rows from the file, not searches, so they’re left out. Tick one only if it really is a keyword.</span>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {p.junk.map((j) => {
+              const key = keywordKey(j.keyword)
+              return (
+                <li key={key}>
+                  <label className="flex min-h-9 items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-vv-purple"
+                      checked={allowJunk.has(key)}
+                      onChange={() => {
+                        const next = new Set(allowJunk)
+                        if (next.has(key)) next.delete(key)
+                        else next.add(key)
+                        setAllowJunk(next)
+                      }}
+                    />
+                    {j.keyword} <span className="font-normal">· {j.why} · import anyway</span>
                   </label>
                 </li>
               )

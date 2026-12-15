@@ -207,6 +207,8 @@ function TabView({ tab: t, client: c, replace, setReplace, approve, setApprove }
               [`${t.masterDb.kpKept} KP ranges kept as they are`, PILL_TODO],
               [`${t.masterDb.skippedDuplicates} duplicates`, PILL_TODO],
               [`${t.masterDb.addresses.length} address-like held back`, PILL_TODO],
+              // Header / section / category rows (left out; the Sheet import has no "import anyway").
+              ...(t.masterDb.junk?.length ? [[`${t.masterDb.junk.length} header or section rows left out`, PILL_TODO]] : []),
             ].map(([text, cls]) => (
               <span key={text} className={cls}>
                 {text}

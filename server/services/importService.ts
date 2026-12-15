@@ -10,7 +10,7 @@
 //     EMPTY one (kp_volume_by = 'sheet'). Typed ranges are never overwritten.
 //   - KP CSV numbers are stand-ins (50, 500): stored in history only, never as a volume.
 import { z } from 'zod'
-import { keywordKey, looksLikeAddress, parseCpc, parseKd, parseRole, parseVolume, sourceOf } from '../../src/lib/importRules.js'
+import { keywordKey, looksLikeAddress, looksLikeJunk, parseCpc, parseKd, parseRole, parseVolume, sourceOf } from '../../src/lib/importRules.js'
 import type { DeleteImportCheck, ImportDifference, ImportPayload, ImportPreview, ImportRecord, ImportRow, NumberField } from '../../src/types/seo.js'
 import { db, DatabaseError, must, pagedRows } from '../clients/supabase.js'
 import { retireStale } from './autofillService.js'
@@ -47,6 +47,7 @@ const PayloadSchema = z.object({
   rows: z.array(RowSchema).max(MAX_ROWS),
   useNew: z.array(z.string().max(300)).max(MAX_ROWS).optional(),
   allowAddresses: z.array(z.string().max(300)).max(200).optional(),
+  allowJunk: z.array(z.string().max(300)).max(500).optional(),
 })
 
 function validate(raw: unknown): ImportPayload {
@@ -130,10 +131,20 @@ async function plan(p: ImportPayload): Promise<Plan> {
   //    import history) unless Angel ticks them. A client's private address must never be stored.
   const allowed = new Set(p.allowAddresses ?? [])
   const addresses = new Map<string, string>()
+  // Header / section / category rows ("High", "4 · Opportunities …", "Products, DIY") are held back too, unless
+  // ticked "import anyway". They're not searches, so nothing is lost by leaving them out.
+  const allowedJunk = new Set(p.allowJunk ?? [])
+  const junk = new Map<string, { keyword: string; why: string }>()
   for (const row of p.rows) {
     const key = keywordKey(row.keyword)
     if (looksLikeAddress(row.keyword) && !allowed.has(key)) {
       addresses.set(key, row.keyword)
+      continue
+    }
+    const hasNumbers = parseVolume(row.volume) !== null || parseKd(row.kd) !== null || parseCpc(row.cpc) !== null || !!row.kp?.trim()
+    const why = allowedJunk.has(key) ? null : looksLikeJunk(row.keyword, hasNumbers)
+    if (why) {
+      if (!junk.has(key)) junk.set(key, { keyword: row.keyword, why })
       continue
     }
     const dupKey = `${key}\u0000${(row.segment ?? '').toLowerCase()}`
@@ -259,6 +270,7 @@ async function plan(p: ImportPayload): Promise<Plan> {
       newWithoutVolume: p.source === 'kp' ? 0 : newWithoutVolume,
       sampleNew: creates.slice(0, 10).map((c) => String(c.keyword)),
       addresses: [...addresses.values()],
+      junk: [...junk.values()],
     },
   }
 }
