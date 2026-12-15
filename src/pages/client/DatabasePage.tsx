@@ -334,7 +334,8 @@ export default function DatabasePage() {
             { value: 'semrush', label: 'No Semrush volume' },
             { value: 'kd', label: 'No KD' },
             // Header / section rows from older imports: tick them all and Set status → Rejected (nothing is deleted).
-            { value: 'junk', label: `Looks like junk (${all.filter((k) => k.status !== 'rejected' && junkWhy(k)).length})` },
+            // Count follows the Status filter, like the Role counts (All statuses → Rejected junk counts too).
+            { value: 'junk', label: `Looks like junk (${inStatus.filter((k) => junkWhy(k)).length})` },
           ]}
           wrapClassName={`w-[196px] ${DD_WRAP}`}
           className={DD}
@@ -453,6 +454,7 @@ export default function DatabasePage() {
                       <span className="block font-semibold">{k.keyword}</span>
                       <span className="block text-[12px] text-vv-muted">{k.sources.map((s) => SOURCE_LABEL[s]).join(' · ')}</span>
                       <SimilarHint others={similar.others.get(k.id)} />
+                      {f.missing === 'junk' && <span className="block text-[12px] font-semibold text-vv-orange-ink">Looks like {junkWhy(k)}</span>}
                     </td>
                     <td className="px-2 py-1.5"><RoleSelect k={k} onSave={(role) => void run([k.id], { role })} /></td>
                     <td className="px-2 py-1.5">
@@ -486,6 +488,7 @@ export default function DatabasePage() {
                   <span className="min-w-0 break-words">{k.keyword}</span>
                 </label>
                 <SimilarHint others={similar.others.get(k.id)} />
+                {f.missing === 'junk' && <span className="text-[12px] font-semibold text-vv-orange-ink">Looks like {junkWhy(k)}</span>}
                 <div className="flex flex-wrap items-center gap-2">
                   <RoleSelect k={k} onSave={(role) => void run([k.id], { role })} />
                   <Intent k={k} />

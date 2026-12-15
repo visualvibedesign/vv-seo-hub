@@ -52,10 +52,10 @@ export function looksLikeJunk(keyword: string, hasNumbers: boolean): string | nu
   // "4 · Opportunities", "4. Plan", "IV) Notes", "4 - Plan"; never "24-hour waxing" or "1.5 hours"
   if (/^(\d{1,2}|[ivx]{1,4})\s*[·.)]\s+\S/i.test(k) || /^(\d{1,2}|[ivx]{1,4})\s+[-–—]\s+\S/i.test(k) || /^(section|part|step|tab)\s+\d/i.test(k))
     return 'a numbered section title'
-  if (/:$/.test(k)) return 'ends with a colon (a heading)'
+  if (/:$/.test(k)) return 'a heading (ends with a colon)'
   if (hasNumbers) return null
-  if (/^[A-Z][A-Z0-9 &,/-]{2,}$/.test(k) && /[A-Z]{2}/.test(k)) return 'all capitals, no numbers'
-  if (/^[A-Z]/.test(k) && (/[,&/]/.test(k) || k.split(' ').length <= 2)) return 'capitalised, no numbers (a category row)'
+  if (/^[A-Z][A-Z0-9 &,/-]{2,}$/.test(k) && /[A-Z]{2}/.test(k)) return 'a label (all capitals, no numbers)'
+  if (/^[A-Z]/.test(k) && (/[,&/]/.test(k) || k.split(' ').length <= 2)) return 'a category row (capitalised, no numbers)'
   return null
 }
 
