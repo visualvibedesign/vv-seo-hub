@@ -7,6 +7,7 @@ import { Bone, Spinner } from '../../components/ui/Loading'
 import Select from '../../components/ui/Select'
 import { useKeywords, useUpdateKeywords } from '../../hooks/useKeywords'
 import { ApiError } from '../../lib/api'
+import { similarKey } from '../../lib/autofillRules'
 import { SOURCE_LABEL } from '../../lib/importRules'
 import { intentParts, KP_PICKS, num, ROLE_LABEL, ROLE_PILL, ROLES, STATUS_LABEL } from '../../lib/keywordUi'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE } from '../../lib/ui'
@@ -37,8 +38,10 @@ interface Filters {
   source: '' | ImportSource
   missing: Missing
   status: 'active' | KeywordStatus | 'all'
+  /** Only keywords that have a near-duplicate, each group's rows together. */
+  similar: boolean
 }
-const NO_FILTERS: Filters = { q: '', role: '', service: '', intent: '', source: '', missing: '', status: 'active' }
+const NO_FILTERS: Filters = { q: '', role: '', service: '', intent: '', source: '', missing: '', status: 'active', similar: false }
 
 /**
  * Filters from the link: ?q=<keyword> (Overview › Opportunities: Status = all so nothing hides it),
@@ -76,6 +79,23 @@ export default function DatabasePage() {
   const svcName = useMemo(() => new Map(svc.map((s) => [s.id, s.label])), [svc])
   const all = useMemo(() => q.data ?? [], [q.data])
   const intents = useMemo(() => [...new Set(all.flatMap((k) => intentParts(k.intent).map((p) => p.label)))].sort(), [all])
+  // Near-duplicates ("brazilian wax …" / "brazilian waxing …"): same similarKey, Rejected left out (already decided).
+  // The client's area states count as filler ("<service> <city> <state>" = "<service> <city>"). Flag only, never merged.
+  const similar = useMemo(() => {
+    const states = c.areas.map((a) => a.state ?? '').filter(Boolean)
+    const key = new Map<string, string>()
+    const byKey = new Map<string, KeywordItem[]>()
+    for (const k of all) {
+      if (k.status === 'rejected') continue
+      const sk = similarKey(k.keyword, states)
+      key.set(k.id, sk)
+      byKey.set(sk, [...(byKey.get(sk) ?? []), k])
+    }
+    /** Keyword id → the other keywords in its group (groups of 2+ only). */
+    const others = new Map<string, string[]>()
+    for (const g of byKey.values()) if (g.length > 1) for (const k of g) others.set(k.id, g.filter((x) => x !== k).map((x) => x.keyword))
+    return { key, others }
+  }, [all, c.areas])
 
   const rows = useMemo(() => {
     const text = f.q.trim().toLowerCase()
@@ -90,11 +110,18 @@ export default function DatabasePage() {
       if (f.missing === 'kd' && k.kd !== null) return false
       if (f.status === 'active' && k.status === 'rejected') return false
       if (f.status !== 'active' && f.status !== 'all' && k.status !== f.status) return false
+      if (f.similar && !similar.others.has(k.id)) return false
       return true
     })
     const val = (k: KeywordItem): number | string | null =>
       sort.key === 'keyword' ? k.keyword.toLowerCase() : sort.key === 'semrush' ? k.semrushVolume : sort.key === 'kd' ? k.kd : sort.key === 'cpc' ? k.cpc : k.kpStandIn === null ? null : Number(k.kpStandIn)
     return out.sort((a, b) => {
+      // Similar view: each group's rows together (the chosen sort applies inside a group).
+      if (f.similar) {
+        const ga = similar.key.get(a.id) ?? ''
+        const gb = similar.key.get(b.id) ?? ''
+        if (ga !== gb) return ga < gb ? -1 : 1
+      }
       const x = val(a)
       const y = val(b)
       if (x === y) return 0
@@ -102,14 +129,14 @@ export default function DatabasePage() {
       if (y === null) return -1
       return (x < y ? -1 : 1) * sort.dir
     })
-  }, [all, f, sort])
+  }, [all, f, sort, similar])
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const cur = Math.min(page, pages - 1)
   const shown = rows.slice(cur * PAGE_SIZE, (cur + 1) * PAGE_SIZE)
   const filtered = JSON.stringify(f) !== JSON.stringify(NO_FILTERS)
   // Filters behind "More filters": how many are in use (count on the button, so a folded row still shows it).
-  const moreCount = [f.service, f.intent, f.source, f.missing].filter(Boolean).length
+  const moreCount = [f.service, f.intent, f.source, f.missing, f.similar].filter(Boolean).length
   const [moreOpen, setMoreOpen] = useState(false)
   // Any filter or sort change goes back to page 1.
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => {
@@ -296,6 +323,17 @@ export default function DatabasePage() {
           wrapClassName={`w-[196px] ${DD_WRAP}`}
           className={DD}
         />
+        <Select<'' | 'only'>
+          label="Similar keywords"
+          value={f.similar ? 'only' : ''}
+          onChange={(v) => set('similar', v === 'only')}
+          options={[
+            { value: '', label: 'Similar: any' },
+            { value: 'only', label: `Only similar (${similar.others.size.toLocaleString('en-US')})` },
+          ]}
+          wrapClassName={`w-[190px] ${DD_WRAP}`}
+          className={DD}
+        />
       </div>
       )}
 
@@ -387,6 +425,7 @@ export default function DatabasePage() {
                     <td className="min-w-[200px] max-w-[300px] px-2 py-1.5" title={k.notes ?? undefined}>
                       <span className="block font-semibold">{k.keyword}</span>
                       <span className="block text-[12px] text-vv-muted">{k.sources.map((s) => SOURCE_LABEL[s]).join(' · ')}</span>
+                      <SimilarHint others={similar.others.get(k.id)} />
                     </td>
                     <td className="px-2 py-1.5"><RoleSelect k={k} onSave={(role) => void run([k.id], { role })} /></td>
                     <td className="px-2 py-1.5">
@@ -419,6 +458,7 @@ export default function DatabasePage() {
                   <input type="checkbox" className="mt-1" checked={selected.has(k.id)} onChange={() => toggle(k.id)} />
                   <span className="min-w-0 break-words">{k.keyword}</span>
                 </label>
+                <SimilarHint others={similar.others.get(k.id)} />
                 <div className="flex flex-wrap items-center gap-2">
                   <RoleSelect k={k} onSave={(role) => void run([k.id], { role })} />
                   <Intent k={k} />
@@ -524,6 +564,17 @@ function StatusSelect({ k, onSave, plain }: { k: KeywordItem; onSave: (s: Keywor
       onChange={onSave}
       options={(Object.keys(STATUS_LABEL) as KeywordStatus[]).map((st) => ({ value: st, label: STATUS_LABEL[st] }))}
     />
+  )
+}
+
+/** "≈ deck repairs <city>": a near-duplicate, so the two don't end up with separate roles and pages. */
+function SimilarHint({ others }: { others?: string[] }) {
+  if (!others?.length) return null
+  const text = others.slice(0, 2).join(', ') + (others.length > 2 ? ` +${others.length - 2}` : '')
+  return (
+    <span className="block text-[12px] font-semibold text-vv-orange-ink" title={`Similar: ${others.join(', ')}`}>
+      ≈ {text}
+    </span>
   )
 }
 

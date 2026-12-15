@@ -33,13 +33,42 @@ export type Words = { money: string[]; faq: string[]; service: string[] }
 const QUESTION_STARTS = ['how', 'what', 'why', 'does', 'do', 'can', 'is', 'are', 'should', 'when', 'where', 'which', 'will']
 
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
-/** "full legs" → "full leg" (simple plural; words over 3 letters). */
+/**
+ * One word reduced to its root, so plural / "-ing" / final-e forms meet: "legs" → "leg", "waxing" → "wax",
+ * "shaping" + "shape" → "shap", "mapping" → "map", "lashes" + "lash" → "lash". Both sides of every comparison go
+ * through this, so the root only has to be the same, not a real word. Short words are left alone ("ring", "bus").
+ */
+export function stemWord(w: string): string {
+  let s = w
+  if (s.length > 3 && s.endsWith('s') && !s.endsWith('ss')) s = s.slice(0, -1)
+  if (s.length >= 6 && s.endsWith('ing')) {
+    s = s.slice(0, -3)
+    // "mapping" → "mapp" → "map" (not "ll" / "ss": "selling" → "sell", "dressing" → "dress")
+    if (/([b-df-hj-km-np-rtv-z])\1$/.test(s) && !/(ll|ss|zz)$/.test(s)) s = s.slice(0, -1)
+  }
+  if (s.length > 4 && s.endsWith('e')) s = s.slice(0, -1)
+  return s
+}
+/** "Full Legs Waxing" → "full leg wax" (each word stemmed, see stemWord). */
 const singular = (s: string) =>
   norm(s)
     .trim()
     .split(' ')
-    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .map(stemWord)
     .join(' ')
+
+/** Little words that don't change what a search means ("<service> in <city>" = "<service> <city>"). */
+const FILLER = new Set(['a', 'an', 'the', 'in', 'on', 'at', 'for', 'of', 'to', 'and'])
+
+/**
+ * Near-duplicate key: stemmed words, filler dropped, word order ignored. "deck repair <city>",
+ * "deck repairs <city>" and "<city> deck repair" share one key. Flag only: never merges.
+ * `ignore`: the client's own extra filler, e.g. its areas' state codes ("<service> <city> <state>" = "<service> <city>").
+ */
+export function similarKey(keyword: string, ignore: string[] = []): string {
+  const skip = new Set([...FILLER, ...ignore.map((w) => stemWord(w.toLowerCase().trim())).filter(Boolean)])
+  return [...new Set(singular(keyword).split(' ').filter((w) => w && !skip.has(w)))].sort().join(' ')
+}
 const has = (keyword: string, phrase: string) => phrase.trim() !== '' && norm(keyword).includes(norm(phrase))
 
 /** Role options for one keyword (empty = no rule matched). Same role from two rules → one option. */
