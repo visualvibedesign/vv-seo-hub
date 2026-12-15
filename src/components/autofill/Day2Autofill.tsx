@@ -38,9 +38,13 @@ export default function Day2Autofill({ client: c }: { client: ClientDetail }) {
   const bulkRows = BULK.map(row)
   const allCount = bulkRows.reduce((n, r) => n + openSingles(r).length, 0)
   const approveAll = async () => {
-    for (const r of bulkRows) {
-      const list = openSingles(r)
-      if (r && list.length) await decide.mutateAsync({ autofillId: r.id, decisions: list.map((i) => ({ keywordId: i.keywordId, action: 'approve' })) })
+    try {
+      for (const r of bulkRows) {
+        const list = openSingles(r)
+        if (r && list.length) await decide.mutateAsync({ autofillId: r.id, decisions: list.map((i) => ({ keywordId: i.keywordId, action: 'approve' })) })
+      }
+    } catch {
+      // shown through decide.error
     }
   }
   const err = (e: unknown) => (e ? (e instanceof ApiError && e.detail ? e.detail : 'Couldn’t save. Try again.') : '')
@@ -65,6 +69,7 @@ export default function Day2Autofill({ client: c }: { client: ClientDetail }) {
             flagged={BULK.includes(k) ? flagged : undefined}
             onDecide={(d) => decide.mutate({ autofillId: r.id, decisions: d })}
             busy={decide.isPending}
+            saving={(id) => decide.isSaving(r.id, id)}
           />
         )}
       </>
@@ -166,10 +171,15 @@ type ReviewProps = {
   /** Keywords on the scope / triage list → no Approve here, just a tag. */
   flagged?: Map<string, string>
   onDecide: (d: AutofillDecision[]) => void
+  /** Something is saving: bulk select / Approve / Reject wait for it. */
   busy: boolean
+  /** That keyword's pick is queued or saving: only its own row waits ("Saving…"); others stay clickable. */
+  saving?: (keywordId: string) => boolean
 }
 
-export function Review({ row, label, pill, flagged, onDecide, busy }: ReviewProps) {
+export function Review({ row, label, pill, flagged, onDecide, busy, saving }: ReviewProps) {
+  // Without `saving`, every row waits for any save (the old way).
+  const rowBusy = (id: string) => (saving ? saving(id) : busy)
   const [only, setOnly] = useState<'open' | 'all'>('open')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const items = row.items.filter((i) => only === 'all' || !i.decision)
@@ -231,7 +241,7 @@ export function Review({ row, label, pill, flagged, onDecide, busy }: ReviewProp
       <ul className="m-0 flex max-h-[420px] list-none flex-col gap-1.5 overflow-y-auto p-0">
         {items.map((i) =>
           i.page ? (
-            <PageItemRow key={i.keywordId} item={i} busy={busy || closed} onDecide={onDecide} />
+            <PageItemRow key={i.keywordId} item={i} busy={rowBusy(i.keywordId) || closed} onDecide={onDecide} />
           ) : (
             <ItemRow
               key={i.keywordId}
@@ -239,7 +249,8 @@ export function Review({ row, label, pill, flagged, onDecide, busy }: ReviewProp
               label={label}
               pill={pill}
               flag={flagged?.get(i.keywordId)}
-              busy={busy || closed}
+              busy={rowBusy(i.keywordId) || closed}
+              saving={saving?.(i.keywordId)}
               onDecide={onDecide}
               checked={pickable(i) ? picked.has(i.keywordId) : undefined}
               onCheck={() => toggle(i.keywordId)}
@@ -269,6 +280,7 @@ function ItemRow({
   pill,
   flag,
   busy,
+  saving,
   onDecide,
   checked,
   onCheck,
@@ -278,6 +290,8 @@ function ItemRow({
   pill?: (v: string) => string
   flag?: string
   busy: boolean
+  /** This row's pick is queued or saving. */
+  saving?: boolean
   onDecide: (d: AutofillDecision[]) => void
   /** Undefined = no checkbox (decided, or the list is closed). */
   checked?: boolean
@@ -295,7 +309,11 @@ function ItemRow({
           {i.keyword}
           {i.category && <span className={`${PILL} bg-vv-orange-100 text-vv-orange-ink`}>{i.category}</span>}
         </span>
-        {!i.decision && flag ? (
+        {!i.decision && saving ? (
+          <span className={`${PILL} inline-flex items-center gap-1.5 bg-vv-lavender-100 text-vv-purple-ink`}>
+            <Spinner /> Saving…
+          </span>
+        ) : !i.decision && flag ? (
           <span className={`${PILL} bg-vv-orange-100 text-vv-orange-ink`}>On the {flag} list · approve there</span>
         ) : i.decision ? (
           <span className={`${PILL} ${i.decision === 'approved' ? 'bg-vv-green-100 text-vv-green-ink' : 'bg-vv-st-todo text-vv-st-todo-ink'}`}>

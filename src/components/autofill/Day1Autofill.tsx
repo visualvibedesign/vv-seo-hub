@@ -38,7 +38,7 @@ export default function Day1Autofill({ client: c }: { client: ClientDetail }) {
     return (
       <>
         <KindRow title={title} what={what} row={r} open={open === k} onToggle={() => setOpen(open === k ? null : k)} loading={q.isPending} />
-        {open === k && r && <Review row={r} label={label} onDecide={(d) => decide.mutate({ autofillId: r.id, decisions: d })} busy={decide.isPending} />}
+        {open === k && r && <Review row={r} label={label} onDecide={(d) => decide.mutate({ autofillId: r.id, decisions: d })} busy={decide.isPending} saving={(id) => decide.isSaving(r.id, id)} />}
       </>
     )
   }
