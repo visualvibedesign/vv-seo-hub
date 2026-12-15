@@ -199,7 +199,7 @@ export default function ImportPage() {
           </h2>
           <p className="m-0 text-[15px] text-vv-body">
             {preview.skippedDuplicates} exact duplicates skipped. Every row is saved in the history, and the raw file is kept as uploaded.
-            {source === 'kp' && ' KP ranges: type them in the Database (step 5). The KP stand-ins are only in the history.'}
+            {source === 'kp' && ' KP ranges: type them in on Keywords › Database. The KP stand-ins are only in the history.'}
           </p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className={BTN_LIME} onClick={reset}>

@@ -39,15 +39,13 @@ export const UPLOAD_DAYS: UploadDay[] = [
   },
   {
     key: 'day79',
-    label: 'GBP + links',
-    step: 6,
+    // GBP care left out: done right in Google Business Profile (Angel, Dec 16).
+    label: 'Links',
+    step: 7,
     live: false,
     elsewhere: {
-      text: 'GBP posts and products are drafted on GBP care. The Semrush Backlink Gap CSV goes on the Links page.',
-      links: [
-        { label: 'GBP care', path: 'strategy/gbp-care' },
-        { label: 'Links', path: 'strategy/links' },
-      ],
+      text: 'The Semrush Backlink Gap CSV goes on the Links page.',
+      links: [{ label: 'Links', path: 'strategy/links' }],
     },
   },
 ]

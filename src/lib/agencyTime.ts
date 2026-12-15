@@ -19,6 +19,16 @@ export function agencyDate(value: string): string {
   return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: AGENCY_TZ })
 }
 
+/** "just now", "12 min ago", "6h ago", "3d ago" (no time zone needed: it's a gap, not a day). */
+export function agoText(value: string, now = Date.now()): string {
+  const min = Math.max(0, Math.round((now - new Date(value).getTime()) / 60000))
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  const h = Math.round(min / 60)
+  if (h < 24) return `${h}h ago`
+  return `${Math.round(h / 24)}d ago`
+}
+
 /** "Nov 28, 11:10 AM" in the agency's time zone. */
 export function agencyDateTime(value: string): string {
   return new Date(value).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: AGENCY_TZ })

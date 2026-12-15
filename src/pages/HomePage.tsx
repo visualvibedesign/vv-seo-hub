@@ -1,13 +1,14 @@
-import { Link } from 'react-router'
+import type { MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
 import HeaderTools from '../components/layout/HeaderTools'
 import { Bone } from '../components/ui/Loading'
 import StatCard from '../components/ui/StatCard'
 import { useClients } from '../hooks/useClients'
 import { useSiteOverview } from '../hooks/useSiteData'
 import { useClientTemplateLabel } from '../hooks/useIndustries'
-import { GUIDE, GUIDE_STEPS, stepLabel } from '../lib/guide'
+import { stepLabel, VISIBLE_GUIDE } from '../lib/guide'
 import { needsYouItems, type NeedsYouItem } from '../lib/needsYou'
-import { agencyDateTime } from '../lib/agencyTime'
+import { agencyDateTime, agoText } from '../lib/agencyTime'
 import { scoreTone } from '../lib/siteData'
 import { whyNot } from '../lib/siteConnection'
 import { BTN_LIME, CARD, CARD_TITLE, PILL, siteLabel } from '../lib/ui'
@@ -36,6 +37,7 @@ export default function HomePage() {
     .flatMap((c) => needsYouItems(c, sites.data?.get(c.siteId)).map((item) => ({ item, client: c })))
     .sort((a, b) => a.item.rank - b.item.rank || b.client.counts.lastWorkedAt.localeCompare(a.client.counts.lastWorkedAt))
     .slice(0, 6)
+  const week = visitorsWeek(active, sites.data)
 
   return (
     <>
@@ -64,14 +66,15 @@ export default function HomePage() {
         </p>
       )}
 
-      <section aria-label="Key numbers" className="grid grid-cols-3 gap-4 [@media(max-width:1199px)]:grid-cols-2 phone:gap-2.5">
+      <section aria-label="Key numbers" className="grid grid-cols-4 gap-4 [@media(max-width:1199px)]:grid-cols-2 phone:gap-2.5">
         {q.isPending ? (
-          [0, 1, 2].map((i) => <Bone key={i} className="h-[150px] rounded-[22px]" />)
+          [0, 1, 2, 3].map((i) => <Bone key={i} className="h-[150px] rounded-[22px]" />)
         ) : (
           <>
             <StatCard label="Active clients" value={active.length} caption={active.length === 1 ? active[0].name : active.length ? 'with SEO work going' : 'Add the first one'} />
             <StatCard label="Keywords" value={keywords} caption="across all clients" bar="lime" />
-            <StatCard label="Tracked in Semrush" value={tracked} caption="US, national" />
+            <StatCard label="Tracked in Semrush" value={tracked} caption={keywords ? `of ${keywords.toLocaleString('en-US')} keywords` : 'No keywords yet'} />
+            <StatCard label="Visitors this week" value={week.sites ? week.now : null} caption={weekCaption(week, sites.isPending)} bar={week.pct !== null && week.pct < 0 ? 'red' : 'lime'} />
           </>
         )}
       </section>
@@ -107,9 +110,61 @@ export default function HomePage() {
   )
 }
 
+type Week = { now: number; pct: number | null; sites: number }
+
+/** Visitors this week, all connected sites added up. pct only counts sites that also sent the week before. */
+function visitorsWeek(clients: ClientSummary[], sites: Map<string, SiteOverviewRow> | undefined): Week {
+  let now = 0
+  let cmpNow = 0
+  let cmpBefore = 0
+  let n = 0
+  for (const c of clients) {
+    const s = sites?.get(c.siteId)
+    if (s?.state !== 'connected' || !s.visitors) continue
+    n++
+    now += s.visitors.now
+    if (s.visitors.before !== null) {
+      cmpNow += s.visitors.now
+      cmpBefore += s.visitors.before
+    }
+  }
+  return { now, sites: n, pct: cmpBefore > 0 ? Math.round(((cmpNow - cmpBefore) / cmpBefore) * 100) : null }
+}
+
+function weekCaption(w: Week, pending: boolean): string {
+  if (pending) return 'Loading…'
+  if (!w.sites) return 'No site sends visitors yet'
+  const from = `from ${w.sites} site${w.sites === 1 ? '' : 's'}`
+  if (w.pct === null) return from
+  return `${w.pct > 0 ? '▲' : w.pct < 0 ? '▼' : ''} ${Math.abs(w.pct)}% vs last week · ${from}`.trim()
+}
+
+/** % change chip: green up, red down, grey flat. null when there's no week before to compare. */
+function DeltaChip({ now, before }: { now: number; before: number | null }) {
+  if (before === null || before === 0) return null
+  const pct = Math.round(((now - before) / before) * 100)
+  const tone = pct > 0 ? 'bg-vv-st-done text-vv-st-done-ink' : pct < 0 ? 'bg-vv-red-100 text-vv-red' : 'bg-vv-st-todo text-vv-st-todo-ink'
+  return (
+    <span className={`${PILL} !px-2 !py-0.5 tabular-nums ${tone}`} title={`${before.toLocaleString('en-US')} the week before`}>
+      {pct > 0 ? '▲' : pct < 0 ? '▼' : ''} {Math.abs(pct)}%
+    </span>
+  )
+}
+
+/** Problems first: stopped, then not connected, then connected; lowest score first inside each. */
+function attentionRank(s: SiteOverviewRow | undefined): number {
+  if (s?.state === 'connected') return s.stopped ? 0 : 2
+  return 1
+}
+
 /** Site numbers from each site's daily Vibe SEO check-in. Not connected: the last ones it sent, greyed, or "—". */
 function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: boolean }) {
   const q = useSiteOverview()
+  const rows = [...clients].sort((a, b) => {
+    const sa = q.data?.get(a.siteId)
+    const sb = q.data?.get(b.siteId)
+    return attentionRank(sa) - attentionRank(sb) || (sa?.score ?? 101) - (sb?.score ?? 101) || a.name.localeCompare(b.name)
+  })
   return (
     <section className={CARD} aria-labelledby="seo-ov">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -134,25 +189,30 @@ function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: 
                 <th scope="col" className="rounded-l-xl px-4 py-3">
                   Client
                 </th>
-                {['SEO score', 'Pages', 'Visitors · week'].map((h) => (
-                  <th key={h} scope="col" className="whitespace-nowrap px-4 py-3">
-                    {h}
-                  </th>
-                ))}
+                <th scope="col" className="whitespace-nowrap px-4 py-3">
+                  <span className="cursor-help underline decoration-dotted underline-offset-4" title="75 and up green, 50–74 orange, under 50 red. Grey = the last score a site sent before it was disconnected.">
+                    SEO score
+                  </span>
+                </th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                  Pages
+                </th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                  Visitors · week
+                </th>
                 <th scope="col" className="whitespace-nowrap rounded-r-xl px-4 py-3">
                   Last check-in
                 </th>
               </tr>
             </thead>
             <tbody>
-              {clients.map((c) => (
+              {rows.map((c) => (
                 <SeoRow key={c.siteId} client={c} site={q.data?.get(c.siteId)} failed={q.isError} />
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="m-0 text-[14px] text-vv-body">Score: 75 and up green, 50–74 orange, under 50 red. “—” = the site didn’t send it. Connect a site on its Site connection page.</p>
     </section>
   )
 }
@@ -161,26 +221,44 @@ function SeoRow({ client: c, site: s, failed }: { client: ClientSummary; site: S
   const on = s?.state === 'connected'
   const n = (v: number | null | undefined) => (v === null || v === undefined ? <span className="text-vv-muted">—</span> : <span className={on ? '' : 'text-vv-muted'}>{v.toLocaleString('en-US')}</span>)
   const v = s?.visitors
+  const navigate = useNavigate()
+  const stop = (e: MouseEvent) => e.stopPropagation()
+  const at = s?.lastCheckinAt
   return (
-    <tr className="border-0 border-b border-solid border-vv-line">
+    // Whole row opens the client; the name stays a real link for keyboard and screen readers.
+    <tr onClick={() => navigate(`/clients/${c.siteId}`)} className="cursor-pointer border-0 border-b border-solid border-vv-line transition-colors last:border-b-0 hover:bg-vv-lavender-50 motion-reduce:transition-none">
       <td className="px-4 py-3">
-        <Link to={`/clients/${c.siteId}`} className="whitespace-nowrap font-semibold text-vv-ink underline">
+        <Link to={`/clients/${c.siteId}`} onClick={stop} className="whitespace-nowrap font-semibold text-vv-ink no-underline hover:underline">
           {c.name}
         </Link>
       </td>
       <td className="px-4 py-3">{s && s.score !== null ? <span className={`${PILL} ${on ? scoreTone(s.score) : 'bg-vv-st-todo text-vv-st-todo-ink'}`}>{s.score}</span> : n(null)}</td>
-      <td className="px-4 py-3 tabular-nums">{n(s?.pages)}</td>
-      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-        {n(v?.now)}
-        {v && v.before !== null && <span className="block text-[12px] text-vv-body">{v.before.toLocaleString('en-US')} the week before</span>}
+      <td className="px-4 py-3 text-right tabular-nums">{n(s?.pages)}</td>
+      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+        <span className="inline-flex items-center justify-end gap-2">
+          {n(v?.now)}
+          {on && v && <DeltaChip now={v.now} before={v.before} />}
+        </span>
       </td>
-      <td className="px-4 py-3">
+      <td className="whitespace-nowrap px-4 py-3">
         {failed ? (
           n(null)
         ) : (
-          <Link to={`/clients/${c.siteId}/site`} className="flex flex-col items-start gap-1 no-underline" title={s && !on ? whyNot(s.state) : undefined}>
-            <span className={`${PILL} ${on ? 'bg-vv-st-done text-vv-st-done-ink' : 'bg-vv-st-waiting text-vv-st-waiting-ink'}`}>{on ? 'Connected' : 'Not connected'}</span>
-            {s?.lastCheckinAt && <span className="whitespace-nowrap text-[12px] text-vv-body">{agencyDateTime(s.lastCheckinAt)}</span>}
+          <Link
+            to={`/clients/${c.siteId}/site`}
+            onClick={stop}
+            className="text-[14px] text-vv-body no-underline hover:underline"
+            title={!s ? undefined : !on ? whyNot(s.state) : at ? `Last check-in ${agencyDateTime(at)}` : undefined}
+          >
+            {!on ? (
+              <span className={`${PILL} bg-vv-st-waiting text-vv-st-waiting-ink`}>Not connected</span>
+            ) : s?.stopped ? (
+              <span className={`${PILL} bg-vv-orange-100 text-vv-orange-ink`}>Stopped{at ? ` · ${agoText(at)}` : ''}</span>
+            ) : at ? (
+              agoText(at)
+            ) : (
+              'No check-in yet'
+            )}
           </Link>
         )}
       </td>
@@ -219,13 +297,14 @@ function RecentCard({ client: c }: { client: ClientSummary }) {
 function GuideRing({ done, current, doneCount }: { done: Set<number>; current: number; doneCount: number }) {
   const R = 40
   const C = 2 * Math.PI * R
-  const seg = C / GUIDE_STEPS
+  const total = VISIBLE_GUIDE.length // hidden steps (GBP care) aren't on the ring
+  const seg = C / total
   const gap = 4
-  const pct = Math.round((doneCount / GUIDE_STEPS) * 100)
+  const pct = Math.round((doneCount / total) * 100)
   return (
-    <div className="relative h-[96px] w-[96px] flex-none phone:h-[80px] phone:w-[80px]" role="img" aria-label={`${doneCount} of ${GUIDE_STEPS} guide steps done`}>
+    <div className="relative h-[96px] w-[96px] flex-none phone:h-[80px] phone:w-[80px]" role="img" aria-label={`${doneCount} of ${total} guide steps done`}>
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-        {GUIDE.map((s, i) => (
+        {VISIBLE_GUIDE.map((s, i) => (
           <circle
             key={s.n}
             cx="50"
@@ -245,7 +324,7 @@ function GuideRing({ done, current, doneCount }: { done: Set<number>; current: n
       <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         <strong className="font-display text-[22px] font-semibold text-vv-ink phone:text-[18px]">{pct}%</strong>
         <span className="mt-1 text-[11px] text-vv-body">
-          {doneCount}/{GUIDE_STEPS} steps
+          {doneCount}/{total} steps
         </span>
       </span>
     </div>

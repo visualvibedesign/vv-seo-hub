@@ -69,9 +69,6 @@ export default function SitemapPage() {
         </div>
         <HeaderTools>
           {c.staging && <SiteSwitch kind={kind} onChange={setKind} />}
-          <span className={`${BTN_GHOST} pointer-events-none opacity-60`} title="Sending hotspots to ClickUp Web Page tasks comes later">
-            Send to ClickUp <span className={`${PILL} !py-0 !text-[11px] bg-vv-st-todo text-vv-st-todo-ink`}>Later</span>
-          </span>
           <button type="button" className={BTN_GHOST} onClick={() => s && setDrafting(s.pages.filter((x) => !x.hotspotsAt && !s.drafts.some((d) => d.pageId === x.id)).map((x) => x.id))} disabled={!s || !s.pages.length}>
             Draft with Claude
           </button>

@@ -212,7 +212,8 @@ function PagesTable({ rows }: { rows: Row[] }) {
       <table className="w-full min-w-[760px] border-collapse text-[13px]">
         <thead>
           <tr className="bg-vv-lavender-50 text-left text-[11px] uppercase tracking-[0.05em] text-vv-purple-ink">
-            {['Page', 'Title', 'Meta', 'Keyphrase', 'No alt', 'Views 30d', 'Noindex'].map((h) => (
+            {/* "No alt" column removed (Angel, Dec 16); missing alt still counts in the issues and the QA scan. */}
+            {['Page', 'Title', 'Meta', 'Keyphrase', 'Views 30d', 'Noindex'].map((h) => (
               <th key={h} scope="col" className="px-2 py-2.5 font-bold first:pl-5 last:pr-5">
                 {h}
               </th>
@@ -258,7 +259,6 @@ function PagesTable({ rows }: { rows: Row[] }) {
                     </span>
                   )}
                 </td>
-                <td className="px-2 py-2.5 tabular-nums">{l && l.missingAlt !== null ? l.missingAlt > 0 ? <Chip cls={WARN}>{l.missingAlt}</Chip> : 0 : <Dash />}</td>
                 <td className="px-2 py-2.5 tabular-nums">{l && l.views30 !== null ? <Views l={l} /> : <Dash />}</td>
                 <td className="py-2.5 pl-2 pr-5">{l && l.indexed !== null ? l.indexed ? <span className="text-vv-muted">No</span> : <Chip cls={BAD}>Yes</Chip> : <Dash />}</td>
               </tr>

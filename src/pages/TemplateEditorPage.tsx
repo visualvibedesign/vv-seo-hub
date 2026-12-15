@@ -6,7 +6,7 @@ import { useClient, useClients } from '../hooks/useClients'
 import { useSaveTemplate, useTemplates } from '../hooks/useTemplates'
 import { ApiError } from '../lib/api'
 import { IndustrySelect } from '../components/client/IndustryPicker'
-import { GUIDE } from '../lib/guide'
+import { GUIDE, isHiddenStep } from '../lib/guide'
 import { fill, fillSearch, stateName, TEMPLATE_KINDS, VARIABLES, varsFromClient, WORD_GROUP_LABEL } from '../lib/templates'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientIndustry, Template, TemplateInput, TemplateItem, TemplateKind, WordGroup } from '../types/seo'
@@ -142,7 +142,7 @@ function Editor({ existing }: { existing?: Template }) {
             </label>
             <label className={LABEL}>
               Sam day
-              <Select label="Step" value={String(samStep)} onChange={(v) => setSamStep(Number(v))} options={GUIDE.map((g) => ({ value: String(g.n), label: g.short }))} className={FIELD} wrapClassName="w-full" />
+              <Select label="Step" value={String(samStep)} onChange={(v) => setSamStep(Number(v))} options={GUIDE.filter((g) => !isHiddenStep(g.n) || g.n === samStep).map((g) => ({ value: String(g.n), label: g.short }))} className={FIELD} wrapClassName="w-full" />
             </label>
             <label className={LABEL}>
               Industry

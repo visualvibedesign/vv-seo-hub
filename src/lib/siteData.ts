@@ -61,18 +61,55 @@ export function pathOfUrl(url: string): string {
   }
 }
 
-/** Each planned page with its live page (its current URL first, then the URL it's moving to), and what's left over. */
+/** "Full Brow Bundle" → "full-brow-bundle", the way WordPress makes a slug from a title. */
+const slugOf = (s: string) =>
+  plainText(s)
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+/** Last part of a live page's path: "/services/full-brow-bundle/" → "full-brow-bundle" ("" for the home page). */
+const lastSegment = (url: string) => {
+  try {
+    const parts = decodeURIComponent(new URL(url).pathname).split('/').filter(Boolean)
+    return (parts[parts.length - 1] ?? '').toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Each planned page with its live page, and what's left over. By URL first (its current URL, then the URL it's moving
+ * to). A planned page with no URL at all is then matched by name (Angel, Dec 16: planned pages without a URL showed
+ * twice): its name as a slug = the live page's last path part, else its name = the live page's title. Only when exactly
+ * one live page fits, and never one already matched.
+ */
 export function matchPages(plan: SitePage[], live: LivePage[], siteUrl: string, liveUrl = siteUrl): { byPlan: Map<string, LivePage>; byLive: Map<number, SitePage>; unplanned: LivePage[] } {
   const byKey = new Map(live.map((l) => [l.urlKey, l]))
   const byPlan = new Map<string, LivePage>()
   const byLive = new Map<number, SitePage>()
-  for (const p of plan) {
-    const hit = [p.url, p.urlTarget].map((u) => planKey(u, siteUrl, liveUrl)).map((k) => (k ? byKey.get(k) : undefined)).find(Boolean)
-    if (!hit) continue
+  const link = (p: SitePage, hit: LivePage) => {
     byPlan.set(p.id, hit)
     if (!byLive.has(hit.id)) byLive.set(hit.id, p)
   }
-  return { byPlan, byLive, unplanned: live.filter((l) => !byLive.has(l.id)) }
+  for (const p of plan) {
+    const hit = [p.url, p.urlTarget].map((u) => planKey(u, siteUrl, liveUrl)).map((k) => (k ? byKey.get(k) : undefined)).find(Boolean)
+    if (hit) link(p, hit)
+  }
+  const free = () => live.filter((l) => !byLive.has(l.id))
+  const only = (list: LivePage[]) => (list.length === 1 ? list[0] : undefined)
+  for (const p of plan) {
+    if (byPlan.has(p.id) || p.url?.trim() || p.urlTarget?.trim() || !p.name?.trim()) continue
+    const slug = slugOf(p.name)
+    const name = norm(p.name).toLowerCase()
+    const left = free()
+    const hit = (slug ? only(left.filter((l) => lastSegment(l.url) === slug)) : undefined) ?? only(left.filter((l) => l.title != null && norm(l.title).toLowerCase() === name))
+    if (hit) link(p, hit)
+  }
+  return { byPlan, byLive, unplanned: free() }
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' }

@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { ACCOUNTS, ACCOUNT_KINDS, accountLinkProblem, AREA_CODES, CATEGORY_CODES, CORE_ACCOUNT_KINDS, DEFAULT_FAQ_NAME } from '../../src/lib/clientSetup.js'
 import { checkIndustry, IndustryInputError } from './industryService.js'
-import { GUIDE_STEPS } from '../../src/lib/guide.js'
+import { GUIDE_STEPS, isHiddenStep } from '../../src/lib/guide.js'
 import { stripStateSuffix } from '../../src/lib/templates.js'
 import type {
   AccountKind,
@@ -117,8 +117,9 @@ export async function guideSummaries(clientIds: string[]): Promise<Map<string, G
 export function guideSummaryOf(doneSteps: number[]): GuideSummary {
   const done = new Set(doneSteps)
   let current = 0
-  while (current < GUIDE_STEPS && done.has(current)) current++
-  return { current, doneCount: done.size, doneSteps: [...done].sort((a, b) => a - b) }
+  // Hidden steps (GBP care) are skipped for "what's next" and not counted.
+  while (current < GUIDE_STEPS && (done.has(current) || isHiddenStep(current))) current++
+  return { current, doneCount: [...done].filter((n) => !isHiddenStep(n)).length, doneSteps: [...done].sort((a, b) => a - b) }
 }
 
 export async function listClients(): Promise<ClientSummary[]> {

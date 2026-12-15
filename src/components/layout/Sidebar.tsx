@@ -10,12 +10,14 @@ import ThemeToggle from '../ui/ThemeToggle'
 
 // Strategy groups / items hidden from the sidebar for now (pages + routes still work). GBP check + GBP care groups and
 // the Strategy home + Sitemap + hotspots items (Site plan stays): Angel, Dec 4. Page briefs + Links groups too: Angel, Dec 5.
-const SIDEBAR_HIDDEN = new Set(['day4', 'day6', 'day7', 'day89'])
-const SIDEBAR_HIDDEN_ITEMS = new Set(['strategy', 'pages'])
+// GBP check (day4) back in the sidebar as "Maps › GBP check" (Angel, Dec 16).
+const SIDEBAR_HIDDEN = new Set(['day6', 'day7', 'day89'])
+const SIDEBAR_HIDDEN_ITEMS = new Set(['strategy', 'guide', 'pages'])
+// Hub items hidden from the sidebar for now (route still works). Reports: Angel, Dec 16.
+const HUB_HIDDEN = new Set(['reports-hub'])
 // Strategy Builder sidebar (Angel, Dec 8: fewer one-item headings): Day 1's Client setup sits under "Start" with
-// Uploads, and the Sitemap group is called "Plan" here.
+// Uploads (setup first: Dec 16, work order).
 const START_GROUP = 'day1'
-const SIDEBAR_GROUP_LABEL: Record<string, string> = { day5: 'Plan' }
 // Shown as "Under dev" and not clickable on the live site; clickable on localhost (Angel, Dec 4). Empty for now:
 // Vibe SEO left Dec 4 (chat page done); Page briefs + Links left Dec 5 (hidden instead).
 const UNDER_DEV = 'Under dev'
@@ -364,7 +366,7 @@ function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clie
     <>
       <div className="flex flex-col gap-[3px]">
         <GroupHeading label="Workspace" mini={mini} />
-        {HUB_SECTIONS.filter((s) => !HUB_BOTTOM.has(s.key)).map(item)}
+        {HUB_SECTIONS.filter((s) => !HUB_BOTTOM.has(s.key) && !HUB_HIDDEN.has(s.key)).map(item)}
       </div>
       {/* Recent clients (Angel, Dec 5): only the last 5 opened, never the whole list (50+ clients). */}
       {clients.length > 0 && (
@@ -425,7 +427,17 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
             <span className={mini ? 'sr-only' : 'truncate'}>Client overview</span>
           </Link>
         )}
-        {inStrategy && !mini && <span className="mt-2 px-3 font-display text-[20px] font-semibold leading-tight text-vv-ink">Strategy Builder</span>}
+        {/* Title links to Strategy home: the "start here" page, hidden as a sidebar item (Dec 16). */}
+        {inStrategy && !mini && (
+          <Link
+            to={strategyPath(siteId)}
+            onClick={onGo}
+            title="Strategy home: Sam's steps and what's next"
+            className="mt-2 px-3 font-display text-[20px] font-semibold leading-tight text-vv-ink no-underline hover:text-vv-purple-deep"
+          >
+            Strategy Builder
+          </Link>
+        )}
         {/* Strategy Builder: no client switcher, only "← Client overview" (Angel, Dec 4). */}
         {inStrategy ? null : mini ? (
           <Link to={base} onClick={onGo} title={current?.name ?? 'Client'} className="mx-auto no-underline">
@@ -438,11 +450,10 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
 
       {inStrategy ? (
         <>
-          {/* Fewer headings (Angel, Dec 8): Start = the top items + Client setup (Day 1); the Sitemap group shows as "Plan".
-              Sidebar only: the group labels elsewhere (breadcrumbs, guide) stay. */}
+          {/* Fewer headings (Angel, Dec 8): Start = Client setup (Day 1) + the top items. */}
           <div className="flex flex-col gap-[3px]">
             <GroupHeading label="Start" mini={mini} />
-            {[...STRATEGY_TOP, ...(STRATEGY_GROUPS.find((g) => g.key === START_GROUP)?.items ?? [])]
+            {[...(STRATEGY_GROUPS.find((g) => g.key === START_GROUP)?.items ?? []), ...STRATEGY_TOP]
               .filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key))
               .map((s) => (
                 <Item
@@ -458,7 +469,7 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
               ))}
           </div>
           {STRATEGY_GROUPS.filter((g) => g.key !== START_GROUP && !SIDEBAR_HIDDEN.has(g.key))
-            .map((g) => ({ ...g, label: SIDEBAR_GROUP_LABEL[g.key] ?? g.label, items: g.items.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)) }))
+            .map((g) => ({ ...g, items: g.items.filter((s) => !SIDEBAR_HIDDEN_ITEMS.has(s.key)) }))
             .filter((g) => g.items.length > 0)
             .map((g) => (
             <Group key={g.key} group={g} siteId={siteId} mini={mini} onGo={onGo} />

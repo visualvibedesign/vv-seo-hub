@@ -68,7 +68,7 @@ export const GUIDE: GuideStep[] = [
     ],
     tools: 'Keyword Planner · Semrush (US) · SEO Hub import',
     tip: 'Record volumes exactly as shown. KP ranges stay ranges, never the 50/500 stand-ins.',
-    open: { label: 'Open Keywords', path: 'strategy/keywords/database' },
+    open: { label: 'Keyword database', path: 'strategy/keywords/database' },
     videos: [{ label: 'Day 2', url: yt('P_5S33738yE') }],
   },
   {
@@ -102,10 +102,10 @@ export const GUIDE: GuideStep[] = [
       { key: 'maps', label: 'Maps search per service (S1–S3), ads skipped' },
       { key: 'categories', label: 'Competitors’ primary + additional categories (Pleper)' },
       { key: 'reviews', label: 'Competitor reviews: count and newest dates' },
-      { key: 'factors', label: 'Whitespark top map factors checklist' },
+      // 'factors' (Whitespark top map factors) taken out with its card (Angel, Dec 16). Saved ticks stay in the DB, unshown.
       { key: 'details', label: 'Business details: public facts match the website (private address hidden)' },
     ],
-    tools: 'Google Maps (guest profile) · Pleper · Whitespark factors',
+    tools: 'Google Maps (guest profile) · Pleper',
     tip: 'Check the last 3–5 review dates. If competitors get ~2 a quarter, a monthly ask of 2–3 beats them.',
     open: { label: 'GBP check', path: 'strategy/gbp' },
     videos: [{ label: 'Day 4', url: yt('oIAxdwHHYRY') }],
@@ -230,8 +230,14 @@ export function stepDay(current: number): string {
 /** Steps shown and ticked in the client Overview (Baseline, Results), not in the Strategy Builder's guide. */
 export const OVERVIEW_STEPS: readonly number[] = [2, 8]
 export const isOverviewStep = (n: number) => OVERVIEW_STEPS.includes(n)
-/** The Strategy Builder's days: Day 1, 2, 4, 5, 6, 7, 8–9. */
-export const STRATEGY_GUIDE = GUIDE.filter((s) => !isOverviewStep(s.n))
+/** Steps hidden in the SEO Hub (kept in GUIDE so step numbers and saved ticks never shift). GBP care (6): done right in
+ *  Google Business Profile, not here (Angel, Dec 16). Hidden steps are skipped for "what's next" and left out of counts. */
+export const HIDDEN_STEPS: readonly number[] = [6]
+export const isHiddenStep = (n: number) => HIDDEN_STEPS.includes(n)
+/** Every step the app shows (Overview + Strategy). */
+export const VISIBLE_GUIDE = GUIDE.filter((s) => !isHiddenStep(s.n))
+/** The Strategy Builder's days: Day 1, 2, 4, 5, 6, 8–9 (Day 7 hidden). */
+export const STRATEGY_GUIDE = VISIBLE_GUIDE.filter((s) => !isOverviewStep(s.n))
 
 /** First Strategy Builder step not done (GUIDE_STEPS when all of them are). */
 export function strategyCurrent(isDone: (n: number) => boolean): number {

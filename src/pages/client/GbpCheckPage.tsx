@@ -6,7 +6,7 @@ import MapShotDialog from '../../components/gbp/MapShotDialog'
 import MapShotReview from '../../components/gbp/MapShotReview'
 import ProfileDialog from '../../components/gbp/ProfileDialog'
 import { Bone, Spinner } from '../../components/ui/Loading'
-import { useGbpCheck, useSaveGbpFactor, useSaveGbpProfile, useSaveMapSearch } from '../../hooks/useGbpCheck'
+import { useGbpCheck, useSaveGbpFactor, useSaveGbpProfile, useSaveMapCompetitor } from '../../hooks/useGbpCheck'
 import { agencyDate, agencyDay } from '../../lib/agencyTime'
 import { ApiError } from '../../lib/api'
 import { GBP_FACTORS, MAP_SERVICES, MAX_COMPETITORS, mapPackStats, PROFILE_CHECKS } from '../../lib/gbpCheck'
@@ -23,6 +23,8 @@ const errText = (e: unknown, fallback: string) => (e instanceof ApiError && e.de
 const dash = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? '—' : String(v))
 const day = (d: string | null) => (d ? agencyDate(d) : '—')
 const todayHere = () => agencyDay(new Date().toISOString())
+/** Whitespark top map factors card: hidden for now (Angel, Dec 16). Saved rows are kept; true shows it again. */
+const SHOW_FACTORS = false as boolean
 
 const STATUS: Record<GbpFactorStatus, { label: string; cls: string }> = {
   to_check: { label: 'To check', cls: 'bg-vv-st-todo text-vv-st-todo-ink' },
@@ -47,7 +49,6 @@ export default function GbpCheckPage() {
   }
   const s = q.data
   const serviceLabel = (k: MapServiceCode) => `${k} ${s?.services[k] ?? ''}`.trim()
-  const compCount = s ? s.competitors.filter((x) => x.category === tab && !x.isClient).length : 0
   return (
     <>
       <header className="flex flex-wrap items-end justify-between gap-5">
@@ -60,9 +61,6 @@ export default function GbpCheckPage() {
         <HeaderTools>
           <button type="button" className={BTN_GHOST} disabled={!s} onClick={() => setShotOpen(true)} title="Claude reads a Google Maps / PlePer screenshot into rows you check first">
             Read a screenshot
-          </button>
-          <button type="button" className={BTN_LIME} disabled={!s || compCount >= MAX_COMPETITORS} onClick={() => setDraft({ category: tab, isClient: false, rank: nextRank(s!, tab) })} title={compCount >= MAX_COMPETITORS ? `${MAX_COMPETITORS} competitors already` : undefined}>
-            + Add competitor
           </button>
         </HeaderTools>
       </header>
@@ -92,10 +90,14 @@ export default function GbpCheckPage() {
       {s && (
         <>
           <Competitors s={s} siteId={c.siteId} tab={tab} setTab={setTab} label={serviceLabel} onEdit={setDraft} />
-          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-5 [@media(max-width:1100px)]:grid-cols-1">
-            <Factors s={s} siteId={c.siteId} />
+          {SHOW_FACTORS ? (
+            <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-5 [@media(max-width:1100px)]:grid-cols-1">
+              <Factors s={s} siteId={c.siteId} />
+              <Details s={s} onEdit={() => setEditingProfile(true)} />
+            </div>
+          ) : (
             <Details s={s} onEdit={() => setEditingProfile(true)} />
-          </div>
+          )}
           <ProfileCheck s={s} siteId={c.siteId} />
         </>
       )}
@@ -122,13 +124,99 @@ export default function GbpCheckPage() {
   )
 }
 
-function nextRank(s: GbpCheckState, tab: MapServiceCode): number | null {
-  const used = new Set(s.competitors.filter((x) => x.category === tab && !x.isClient).map((x) => x.rank))
-  for (let r = 1; r <= 20; r++) if (!used.has(r)) return r
-  return null
-}
-
 // ---- Competitors ---------------------------------------------------------------------------------------------------
+
+/** Quick add (Angel, Dec 16: "make adding a competitor simple"): a name + Enter is enough, # fills itself, reviews and
+ *  rating optional. Pasting several lines (names copied from Maps) adds them all. The rest goes in the Edit popup. */
+function QuickAdd({ s, siteId, tab }: { s: GbpCheckState; siteId: string; tab: MapServiceCode }) {
+  const save = useSaveMapCompetitor(siteId)
+  const [name, setName] = useState('')
+  const [reviews, setReviews] = useState('')
+  const [rating, setRating] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
+  const comps = s.competitors.filter((x) => x.category === tab && !x.isClient)
+  const left = MAX_COMPETITORS - comps.length
+
+  if (left <= 0)
+    return <p className="m-0 text-[13px] text-vv-body">{MAX_COMPETITORS} competitors already. Edit or remove one to add another.</p>
+
+  /** Adds names in order, each on the next free #. Skips names already on this list. */
+  const addAll = async (names: string[], numbers: { reviews: number | null; rating: number | null }) => {
+    const known = new Set(comps.map((x) => x.name.trim().toLowerCase()))
+    const fresh = [...new Set(names.map((n) => n.trim()).filter(Boolean))].filter((n) => !known.has(n.toLowerCase()))
+    const skipped = names.filter(Boolean).length - fresh.length
+    const batch = fresh.slice(0, left)
+    if (!batch.length) return setMsg({ text: skipped ? 'Already on this list.' : 'Type a business name.', bad: true })
+    const used = new Set(comps.map((x) => x.rank))
+    let r = 0
+    const next = () => {
+      do r++
+      while (used.has(r))
+      return r
+    }
+    setBusy(true)
+    setMsg(null)
+    try {
+      for (const n of batch) {
+        await save.mutateAsync({ id: null, category: tab, isClient: false, rank: next(), name: n, primaryCategory: null, additionalCategories: [], reviews: batch.length === 1 ? numbers.reviews : null, rating: batch.length === 1 ? numbers.rating : null, newestReviewOn: null, note: null })
+      }
+      setName('')
+      setReviews('')
+      setRating('')
+      const extra = [skipped && `${skipped} already on the list`, fresh.length > batch.length && `${fresh.length - batch.length} over the ${MAX_COMPETITORS} limit`].filter(Boolean).join(', ')
+      setMsg({ text: `Added ${batch.length === 1 ? batch[0] : `${batch.length} competitors`}${extra ? ` (${extra} skipped)` : ''}.`, bad: false })
+    } catch (e) {
+      setMsg({ text: errText(e, 'Couldn’t add it. Try again.'), bad: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void addAll([name], { reviews: reviews === '' ? null : Number(reviews), rating: rating === '' ? null : Number(rating) })
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <label className={`${LABEL} min-w-[220px] flex-[1_1_260px]`}>
+          Add a competitor
+          <input
+            className={FIELD}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onPaste={(e) => {
+              const lines = e.clipboardData.getData('text').split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
+              if (lines.length < 2) return
+              e.preventDefault()
+              void addAll(lines, { reviews: null, rating: null })
+            }}
+            maxLength={120}
+            placeholder="Business name, then Enter (or paste a list)"
+            disabled={busy}
+          />
+        </label>
+        <label className={`${LABEL} w-[110px]`}>
+          Reviews
+          <input className={FIELD} inputMode="numeric" value={reviews} onChange={(e) => setReviews(e.target.value.replace(/[^\d]/g, ''))} placeholder="—" disabled={busy} />
+        </label>
+        <label className={`${LABEL} w-[100px]`}>
+          Rating
+          <input className={FIELD} inputMode="decimal" value={rating} onChange={(e) => setRating(e.target.value.replace(/[^\d.]/g, ''))} placeholder="4.8" disabled={busy} />
+        </label>
+        <button type="submit" className={`${BTN_LIME} !min-h-[42px]`} disabled={busy || !name.trim()}>
+          {busy && <Spinner />}+ Add
+        </button>
+      </div>
+      <p className={`m-0 text-[13px] ${msg?.bad ? 'font-semibold text-vv-red' : 'text-vv-body'}`} role="status">
+        {msg?.text ?? `Unpaid results only (skip ads). # fills itself. Categories, newest review and notes: Edit on the row. ${left} of ${MAX_COMPETITORS} left.`}
+      </p>
+    </form>
+  )
+}
 
 function Competitors({ s, siteId, tab, setTab, label, onEdit }: { s: GbpCheckState; siteId: string; tab: MapServiceCode; setTab: (k: MapServiceCode) => void; label: (k: MapServiceCode) => string; onEdit: (d: CompetitorDraft) => void }) {
   const rows = s.competitors.filter((x) => x.category === tab)
@@ -154,11 +242,9 @@ function Competitors({ s, siteId, tab, setTab, label, onEdit }: { s: GbpCheckSta
         </div>
       </div>
 
-      <SearchLine key={tab} siteId={siteId} search={search} />
-
       {comps.length === 0 && !pinned ? (
         <p className="m-0 rounded-2xl border border-dashed border-vv-line px-4 py-6 text-center text-[14px] text-vv-body">
-          No competitors for {label(tab)} yet. Search Google Maps in a Chrome guest profile, skip the ads, and add up to {MAX_COMPETITORS} (+ Add competitor).
+          No competitors for {label(tab)} yet. Search Google Maps in a Chrome guest profile, skip the ads, and add up to {MAX_COMPETITORS} below.
         </p>
       ) : (
         <>
@@ -215,6 +301,8 @@ function Competitors({ s, siteId, tab, setTab, label, onEdit }: { s: GbpCheckSta
           </ul>
         </>
       )}
+
+      <QuickAdd key={tab} s={s} siteId={siteId} tab={tab} />
 
       <div className="flex flex-wrap gap-2">
         <span className={`${PILL} bg-vv-lavender-100 text-vv-purple-ink`} title="Total reviews ÷ competitors with a review count (top 10, your row left out)">
@@ -276,55 +364,6 @@ function MobileRow({ r, mine = false, fromGbp = null, onEdit }: { r: MapCompetit
       </span>
       {fromGbp && <span className="text-[12px] text-vv-body">From GBP numbers ({day(fromGbp)}) · not saved here yet</span>}
     </li>
-  )
-}
-
-function SearchLine({ siteId, search }: { siteId: string; search: GbpCheckState['searches'][number] }) {
-  const save = useSaveMapSearch(siteId)
-  const [open, setOpen] = useState(false)
-  const [f, setF] = useState({ search: search.search ?? '', checkedOn: search.checkedOn ?? todayHere(), resultsCounted: search.resultsCounted === null ? '' : String(search.resultsCounted) })
-  if (!open)
-    return (
-      <p className="m-0 text-[15px] text-vv-body">
-        Maps search: {search.search ? <strong className="text-vv-ink">{search.search}</strong> : <em>not set</em>} · Chrome guest profile · ads skipped
-        {search.checkedOn && ` · checked ${day(search.checkedOn)}`}
-        {search.resultsCounted !== null && ` · ${search.resultsCounted} results counted`}{' '}
-        <button type="button" className={`${BTN_LINK} ml-1`} onClick={() => setOpen(true)}>
-          {search.search ? 'Edit' : 'Set the search'}
-        </button>
-      </p>
-    )
-  return (
-    <form
-      className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3 rounded-2xl bg-vv-lavender-50 p-3 phone:grid-cols-1"
-      onSubmit={(e) => {
-        e.preventDefault()
-        save.mutate({ category: search.category, search: f.search || null, checkedOn: f.checkedOn || null, resultsCounted: f.resultsCounted === '' ? null : Number(f.resultsCounted) }, { onSuccess: () => setOpen(false) })
-      }}
-    >
-      <label className={LABEL}>
-        Maps search used
-        <input className={FIELD} value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} maxLength={200} placeholder="e.g. service + city" autoFocus />
-      </label>
-      <label className={LABEL}>
-        Date checked
-        <input className={FIELD} type="date" value={f.checkedOn} onChange={(e) => setF({ ...f, checkedOn: e.target.value })} />
-      </label>
-      <label className={LABEL}>
-        Results counted
-        <input className={FIELD} inputMode="numeric" value={f.resultsCounted} onChange={(e) => setF({ ...f, resultsCounted: e.target.value })} placeholder="up to 10" />
-      </label>
-      <div className="flex gap-2">
-        <button type="button" className={`${BTN_LINK} px-2`} onClick={() => setOpen(false)} disabled={save.isPending}>
-          Cancel
-        </button>
-        <button type="submit" className={`${BTN_LIME} !min-h-[42px]`} disabled={save.isPending}>
-          {save.isPending && <Spinner />}
-          Save
-        </button>
-      </div>
-      {save.error && <p className="col-span-full m-0 text-[13px] font-semibold text-vv-red">{errText(save.error, 'Couldn’t save the search.')}</p>}
-    </form>
   )
 }
 

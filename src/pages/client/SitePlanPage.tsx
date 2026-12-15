@@ -10,7 +10,7 @@ import { Bone, Spinner } from '../../components/ui/Loading'
 import { usePages, useRedirectStatus } from '../../hooks/usePages'
 import { ApiError } from '../../lib/api'
 import { NEXT_REDIRECT, REDIRECT_LABEL, REDIRECT_TONE } from '../../lib/pages'
-import { BTN_GHOST, BTN_LIME, CARD, PILL } from '../../lib/ui'
+import { BTN_LIME, CARD, PILL } from '../../lib/ui'
 import type { PagesState, PageType, SiteRedirect } from '../../types/seo'
 
 // Strategy Builder › Day 5 · Site plan (/clients/{site id}/strategy/plan). Design: docs/design/SitePlan.png (the List
@@ -55,9 +55,6 @@ export default function SitePlanPage() {
         </div>
         <HeaderTools>
           <FigmaLink siteId={c.siteId} />
-          <span className={`${BTN_GHOST} pointer-events-none opacity-60`} title="Reading an existing website's pages comes later">
-            Start from a website <span className={`${PILL} !py-0 !text-[11px] bg-vv-st-todo text-vv-st-todo-ink`}>Later</span>
-          </span>
           <button type="button" className={BTN_LIME} onClick={() => setAdding(true)} disabled={!s}>
             + Add page
           </button>

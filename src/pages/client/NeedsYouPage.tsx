@@ -23,6 +23,13 @@ const GROUPS: { tone: NeedsYouItem['tone']; title: string; sub: string; dot: str
   { tone: 'purple', title: 'When you can', sub: 'Reviews, reports and setup', dot: 'bg-vv-purple' },
 ]
 
+// Two sections: what you fix in SEO Hub, and what you fix on the site (Vibe SEO plugin / Yoast in WordPress), which
+// SEO Hub only sees through the site's check-ins (Angel, Dec 16: split them).
+const SECTIONS: { fixIn: NeedsYouItem['fixIn']; lead: string; accent: string; sub: string }[] = [
+  { fixIn: 'hub', lead: 'Needs you in', accent: 'SEO Hub', sub: 'Fixed here, in this app.' },
+  { fixIn: 'plugin', lead: 'Needs you in the', accent: 'Vibe SEO plugin', sub: 'Fixed on the site in WordPress. SEO Hub sees the change at the next check-in.' },
+]
+
 const ROW = 'flex w-full items-start gap-3 px-5 py-3.5 text-left text-vv-ink no-underline hover:bg-vv-lavender-50'
 
 export default function NeedsYouPage() {
@@ -49,15 +56,58 @@ export default function NeedsYouPage() {
   const refresh = () => queries.forEach((q) => void q.refetch())
   const checkin = site.data?.lastCheckinAt
 
-  const count = items.length ? `${items.length} thing${items.length === 1 ? '' : 's'} need${items.length === 1 ? 's' : ''} you, most urgent first. Each one opens where you fix it.` : 'Nothing needs you for this client right now.'
+  const hubN = items.filter((it) => it.fixIn === 'hub').length
+  const pluginN = items.length - hubN
+  const count = items.length
+    ? `${hubN} in SEO Hub · ${pluginN} in the Vibe SEO plugin, most urgent first. Each one opens where you see the details.`
+    : 'Nothing needs you for this client right now.'
   const sub = pending ? (
-    'Checking the site, Google numbers, drafts and reports…'
+    <span>Checking the site, Google numbers, drafts and reports…</span>
   ) : (
     <span className="flex flex-col gap-0.5">
       <span>{count}</span>
       <span className="text-[13px] text-vv-muted">{checkin ? `Last check-in from the site: ${agencyDateTime(checkin)}` : 'The site isn’t connected yet, so nothing comes from it.'}</span>
     </span>
   )
+
+  const groups = (list: NeedsYouItem[]) =>
+    GROUPS.map((g) => {
+      const inGroup = list.filter((it) => it.tone === g.tone)
+      if (!inGroup.length) return null
+      const title = (
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${g.dot}`} />
+          {g.title}
+        </span>
+      )
+      return (
+        <Panel key={g.tone} flush title={title} sub={g.sub}>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {inGroup.map((it) => {
+              const body = (
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">{it.title}</span>
+                  <span className="text-[13px] text-vv-body">{it.where}</span>
+                </span>
+              )
+              return (
+                <li key={`${it.rank}-${it.title}`} className="border-0 border-t border-solid border-vv-line">
+                  {it.tab ? (
+                    <button type="button" onClick={() => openTab(it.tab!)} className={`${ROW} cursor-pointer border-0 bg-transparent font-body`}>
+                      {body}
+                    </button>
+                  ) : (
+                    <Link to={clientPath(c.siteId, it.path)} className={ROW}>
+                      {body}
+                    </Link>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Panel>
+      )
+    })
 
   return (
     <>
@@ -74,41 +124,19 @@ export default function NeedsYouPage() {
           <p className="m-0 text-[14px] text-vv-body">No problems from the site, no numbers due, no drafts waiting. Sources that aren’t connected yet never add anything here.</p>
         </Panel>
       ) : (
-        GROUPS.map((g) => {
-          const list = items.filter((it) => it.tone === g.tone)
-          if (!list.length) return null
-          const title = (
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${g.dot}`} />
-              {g.title}
-            </span>
-          )
+        SECTIONS.map((sec) => {
+          const list = items.filter((it) => it.fixIn === sec.fixIn)
+          const empty = sec.fixIn === 'plugin' && !checkin ? 'The site isn’t connected yet, so nothing comes from the plugin.' : 'Nothing here right now.'
           return (
-            <Panel key={g.tone} flush title={title} sub={g.sub}>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {list.map((it) => {
-                  const body = (
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">{it.title}</span>
-                      <span className="text-[13px] text-vv-body">{it.where}</span>
-                    </span>
-                  )
-                  return (
-                    <li key={`${it.rank}-${it.title}`} className="border-0 border-t border-solid border-vv-line">
-                      {it.tab ? (
-                        <button type="button" onClick={() => openTab(it.tab!)} className={`${ROW} cursor-pointer border-0 bg-transparent font-body`}>
-                          {body}
-                        </button>
-                      ) : (
-                        <Link to={clientPath(c.siteId, it.path)} className={ROW}>
-                          {body}
-                        </Link>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </Panel>
+            <section key={sec.fixIn} aria-labelledby={`ny-${sec.fixIn}`} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-0.5">
+                <h2 id={`ny-${sec.fixIn}`} className="m-0 font-display text-[26px] font-semibold leading-tight">
+                  {sec.lead} <em className="font-medium text-vv-purple">{sec.accent}</em>
+                </h2>
+                <span className="text-[13px] text-vv-body">{list.length ? sec.sub : empty}</span>
+              </div>
+              {groups(list)}
+            </section>
           )
         })
       )}

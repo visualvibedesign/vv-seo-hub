@@ -7,7 +7,7 @@ import { Bone, Spinner } from '../../components/ui/Loading'
 import { useAddNote, useDeleteLink, useDeleteNote, useEditNote, useMoveEarlier, useNotes, useSaveLink } from '../../hooks/useNotes'
 import { ApiError } from '../../lib/api'
 import { ACCOUNT_ICON, ACCOUNTS, accountOpenUrl } from '../../lib/clientSetup'
-import { GUIDE, stepDay } from '../../lib/guide'
+import { GUIDE, isHiddenStep, stepDay } from '../../lib/guide'
 import { AUTHOR_MAX, LINK_LABEL_MAX, LINK_NOTE_MAX, NOTE_KIND_LABEL, NOTE_KINDS, NOTE_MAX, linkInitials, linkProblem, noteProblem, rememberAuthor, savedAuthor, shortLink } from '../../lib/notes'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE, FIELD, LABEL, PILL, siteLabel } from '../../lib/ui'
 import type { ClientDetail, ClientLink, ClientNote, NoteKind } from '../../types/seo'
@@ -206,7 +206,7 @@ const KIND_STYLE: Record<NoteKind, string> = {
 
 /** Guide step index → "Day 1" … "Days 8–9", 9 = "Monthly". */
 const dayLabel = (d: number | null) => (d === null ? '' : stepDay(d))
-const DAY_OPTIONS = [...GUIDE.map((_, i) => i), GUIDE.length]
+const DAY_OPTIONS = [...GUIDE.map((_, i) => i).filter((i) => !isHiddenStep(i)), GUIDE.length]
 
 const when = (iso: string) => {
   const d = new Date(iso)

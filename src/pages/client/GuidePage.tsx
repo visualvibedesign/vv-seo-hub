@@ -5,7 +5,7 @@ import { Bone, Spinner } from '../../components/ui/Loading'
 import { useGuide, useGuideChange } from '../../hooks/useGuide'
 import { ApiError } from '../../lib/api'
 import { clientPath } from '../../lib/clientSetup'
-import { GUIDE, GUIDE_STEPS, isOverviewStep, overviewLine, STRATEGY_GUIDE, strategyCurrent, type GuideStep } from '../../lib/guide'
+import { GUIDE, GUIDE_STEPS, isHiddenStep, isOverviewStep, VISIBLE_GUIDE, overviewLine, STRATEGY_GUIDE, strategyCurrent, type GuideStep } from '../../lib/guide'
 import { BTN_GHOST, BTN_LIME, CARD, PILL, PILL_DONE } from '../../lib/ui'
 import type { GuideState, GuideStepState } from '../../types/seo'
 
@@ -71,7 +71,7 @@ const strategyNow = (g: GuideState) => strategyCurrent((n) => g.steps[n]?.status
 /** ?step=N (a Strategy day), else the current Strategy day (the last one once all are done). */
 function pick(raw: string | null, g: GuideState): number {
   const n = raw === null ? NaN : Number(raw)
-  if (Number.isInteger(n) && n >= 0 && n < GUIDE_STEPS && !isOverviewStep(n)) return n
+  if (Number.isInteger(n) && n >= 0 && n < GUIDE_STEPS && !isOverviewStep(n) && !isHiddenStep(n)) return n
   const now = strategyNow(g)
   return now < GUIDE_STEPS ? now : STRATEGY_GUIDE[STRATEGY_GUIDE.length - 1].n
 }
@@ -104,7 +104,7 @@ function Guide({ guide: g, siteId, selected, onSelect }: { guide: GuideState; si
     <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-6 [@media(max-width:1100px)]:grid-cols-1">
       <nav aria-label="Guide steps" className={`${CARD} !gap-1 !p-3.5 [@media(max-width:1100px)]:order-last`}>
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {GUIDE.map((s) => {
+          {VISIBLE_GUIDE.map((s) => {
             // Day 3 / Day 10 live in the client Overview: a thin muted line in Sam's order, linking there.
             if (isOverviewStep(s.n))
               return (

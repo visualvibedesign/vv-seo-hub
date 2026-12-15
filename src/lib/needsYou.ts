@@ -19,6 +19,8 @@ export type NeedsYouItem = {
   path: string
   /** Client Overview tab to open (path '' only). Only clientNeedsYou() makes these; the Needs you page opens that tab. */
   tab?: 'search' | 'traffic' | 'local' | 'progress'
+  /** Where the fix is done: 'plugin' = on the site (WordPress › Vibe SEO / Yoast), seen through its check-ins; 'hub' = here. */
+  fixIn: 'hub' | 'plugin'
 }
 
 /** Semrush Position Tracking import older than this = stale. */
@@ -33,20 +35,20 @@ function siteCheckItem(noMeta: number | null, noKeyphrase: number | null): Needs
   if (!parts.length) return null
   // After "Import keywords" / "needs a role" (40/41): All clients shows only the first item, and a missing keyword
   // import matters more than missing meta.
-  return { rank: 45, tone: 'orange', title: parts.join(', '), where: 'Site check · from the last check-in', path: 'site-check' }
+  return { rank: 45, tone: 'orange', title: parts.join(', '), where: 'Site check · from the last check-in', path: 'site-check', fixIn: 'plugin' }
 }
 
-const stoppedItem = (at: string): NeedsYouItem => ({ rank: 0, tone: 'red', title: 'Site stopped checking in', where: `Site connection · last ${agencyDateTime(at)}`, path: 'site' })
+const stoppedItem = (at: string): NeedsYouItem => ({ rank: 0, tone: 'red', title: 'Site stopped checking in', where: `Site connection · last ${agencyDateTime(at)}`, path: 'site', fixIn: 'plugin' })
 
 /** From the client's own counts (keywords, roles, tracked, accounts). */
 function countItems(c: ClientSummary): NeedsYouItem[] {
   const n = c.counts
   const out: NeedsYouItem[] = []
-  if (n.keywords === 0) out.push({ rank: 40, tone: 'orange', title: 'Import keywords', where: 'Strategy › Import', path: 'strategy/keywords/import' })
+  if (n.keywords === 0) out.push({ rank: 40, tone: 'orange', title: 'Import keywords', where: 'Strategy › Import', path: 'strategy/keywords/import', fixIn: 'hub' })
   if (n.needsRole > 0)
-    out.push({ rank: 41, tone: 'orange', title: `${plural(n.needsRole, 'keyword needs', 'keywords need')} a role`, where: 'Strategy › Database', path: 'strategy/keywords/database' })
-  if (n.keywords > 0 && n.tracked === 0) out.push({ rank: 70, tone: 'purple', title: 'Pick keywords to track', where: 'Strategy › Database', path: 'strategy/keywords/database' })
-  if (n.accountsPending > 0) out.push({ rank: 80, tone: 'purple', title: `${plural(n.accountsPending, 'account', 'accounts')} pending`, where: 'Settings › Accounts', path: 'settings' })
+    out.push({ rank: 41, tone: 'orange', title: `${plural(n.needsRole, 'keyword needs', 'keywords need')} a role`, where: 'Strategy › Database', path: 'strategy/keywords/database', fixIn: 'hub' })
+  if (n.keywords > 0 && n.tracked === 0) out.push({ rank: 70, tone: 'purple', title: 'Pick keywords to track', where: 'Strategy › Database', path: 'strategy/keywords/database', fixIn: 'hub' })
+  if (n.accountsPending > 0) out.push({ rank: 80, tone: 'purple', title: `${plural(n.accountsPending, 'account', 'accounts')} pending`, where: 'Settings › Accounts', path: 'settings', fixIn: 'hub' })
   return out
 }
 
@@ -87,11 +89,11 @@ export function clientNeedsYou(c: ClientSummary, d: ClientNeedsYouData, now: Dat
   if (s && s.lastCheckinAt && stoppedCheckingIn(s, s.state, now.getTime())) out.push(stoppedItem(s.lastCheckinAt))
   if (s && s.state !== 'disconnected') {
     const bad = s.leads?.tips.filter((t) => t.level === 'bad') ?? []
-    if (bad.length) out.push({ rank: 10, tone: 'red', title: bad.length === 1 ? bad[0]!.title : `${bad[0]!.title} (+${bad.length - 1} more to fix)`, where: 'Conversions · the site’s own tips', path: 'conversions' })
+    if (bad.length) out.push({ rank: 10, tone: 'red', title: bad.length === 1 ? bad[0]!.title : `${bad[0]!.title} (+${bad.length - 1} more to fix)`, where: 'Conversions · the site’s own tips', path: 'conversions', fixIn: 'plugin' })
     const issues = s.clarity?.top ?? []
     if (issues.length) {
       const t = issues[0]!
-      out.push({ rank: 20, tone: 'orange', title: `${t.issue} on ${t.path}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`, where: 'Conversions · Clarity this week', path: 'conversions' })
+      out.push({ rank: 20, tone: 'orange', title: `${t.issue} on ${t.path}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`, where: 'Conversions · Clarity this week', path: 'conversions', fixIn: 'plugin' })
     }
     const meta = s.summary ? siteCheckItem(s.summary.noMeta, s.summary.noKeyphrase) : null
     if (meta) out.push(meta)
@@ -101,19 +103,19 @@ export function clientNeedsYou(c: ClientSummary, d: ClientNeedsYouData, now: Dat
   const gbp = d.local?.gbp[0]
   const lm = lastMonth(now)
   if (gbp && gbp.periodTo < lm.first) {
-    out.push({ rank: 50, tone: 'orange', title: `Type ${lm.name}’s GBP numbers`, where: `Overview › Local · last typed month ends ${agencyDate(gbp.periodTo)}`, path: '', tab: 'local' })
+    out.push({ rank: 50, tone: 'orange', title: `Type ${lm.name}’s GBP numbers`, where: `Overview › Local · last typed month ends ${agencyDate(gbp.periodTo)}`, path: '', tab: 'local', fixIn: 'hub' })
   }
 
   // Semrush: only once a CSV has been imported.
   const imp = d.rankings?.lastImport
   if (imp) {
     const days = Math.floor((now.getTime() - Date.parse(imp.at)) / DAY_MS)
-    if (days > SEMRUSH_STALE_DAYS) out.push({ rank: 55, tone: 'orange', title: `Semrush rankings are ${days} days old`, where: 'Overview › Search · import a new Position Tracking CSV', path: '', tab: 'search' })
+    if (days > SEMRUSH_STALE_DAYS) out.push({ rank: 55, tone: 'orange', title: `Semrush rankings are ${days} days old`, where: 'Overview › Search · import a new Position Tracking CSV', path: '', tab: 'search', fixIn: 'hub' })
   }
 
   // Claude / rules drafts waiting for a decision.
   const ready = d.autofill?.filter((r) => r.status === 'ready').length ?? 0
-  if (ready) out.push({ rank: 60, tone: 'purple', title: `${plural(ready, 'draft', 'drafts')} ready to review`, where: 'Strategy › Uploads + auto-fill', path: 'strategy/uploads' })
+  if (ready) out.push({ rank: 60, tone: 'purple', title: `${plural(ready, 'draft', 'drafts')} ready to review`, where: 'Strategy › Uploads + auto-fill', path: 'strategy/uploads', fixIn: 'hub' })
 
   // Last month's report: not created (from the baseline on), or created and not sent.
   const r = d.reports
@@ -121,8 +123,8 @@ export function clientNeedsYou(c: ClientSummary, d: ClientNeedsYouData, now: Dat
   const last = r?.months.find((m) => !m.current)
   if (r && last && r.hasBaseline && !last.beforeBaseline) {
     const made = r.reports.find((x) => x.month === last.month)
-    if (!made) out.push({ rank: 65, tone: 'purple', title: `Create the ${last.title}`, where: 'Results › Monthly reports', path: 'results' })
-    else if (made.status === 'draft') out.push({ rank: 65, tone: 'purple', title: `Send the ${made.title}`, where: 'Results › Monthly reports · still a draft', path: 'results' })
+    if (!made) out.push({ rank: 65, tone: 'purple', title: `Create the ${last.title}`, where: 'Results › Monthly reports', path: 'results', fixIn: 'hub' })
+    else if (made.status === 'draft') out.push({ rank: 65, tone: 'purple', title: `Send the ${made.title}`, where: 'Results › Monthly reports · still a draft', path: 'results', fixIn: 'hub' })
   }
 
   return out.sort((a, b) => a.rank - b.rank)

@@ -131,7 +131,8 @@ export const OVERVIEW_SECTIONS: ClientSection[] = [...OVERVIEW_TOP, ...OVERVIEW_
 /** Strategy Builder: the top items, then one group per Sam day. */
 export const STRATEGY_TOP: ClientSection[] = [
   { key: 'strategy', label: 'Strategy home', path: 'strategy', live: true, tag: '', area: 'strategy' },
-  // Step-by-step guide hidden from the sidebar for now (page + route still work at strategy/guide).
+  // Step-by-step guide: hidden from the sidebar (Sidebar SIDEBAR_HIDDEN_ITEMS) but listed here so its breadcrumb and own header work.
+  { key: 'guide', label: 'Step-by-step guide', path: 'strategy/guide', live: true, tag: '', area: 'strategy' },
   { key: 'uploads', label: 'Uploads + auto-fill', path: 'strategy/uploads', live: true, tag: '', area: 'strategy' },
 ]
 
@@ -142,16 +143,18 @@ export const STRATEGY_GROUPS: ClientGroup[] = [
     label: 'Keywords',
     step: 1,
     items: [
-      { key: 'matrix', label: 'Matrix', path: 'strategy/keywords', live: true, tag: '' },
-      { key: 'database', label: 'Database', path: 'strategy/keywords/database', live: true, tag: '' },
-      { key: 'clusters', label: 'Clusters', path: 'strategy/keywords/clusters', live: true, tag: '' },
+      // Work order (Dec 16): import first, the other three are empty until keywords are in.
       { key: 'import', label: 'Import', path: 'strategy/keywords/import', live: true, tag: '' },
+      { key: 'database', label: 'Database', path: 'strategy/keywords/database', live: true, tag: '' },
+      { key: 'matrix', label: 'Matrix', path: 'strategy/keywords', live: true, tag: '' },
+      { key: 'clusters', label: 'Clusters', path: 'strategy/keywords/clusters', live: true, tag: '' },
     ],
   },
-  { key: 'day4', label: 'GBP check', step: 3, items: [{ key: 'gbp', label: 'GBP check', path: 'strategy/gbp', live: true, tag: '' }] },
+  { key: 'day4', label: 'Maps', step: 3, items: [{ key: 'gbp', label: 'GBP check', path: 'strategy/gbp', live: true, tag: '' }] },
   {
     key: 'day5',
-    label: 'Sitemap',
+    // "Plan" everywhere (sidebar + breadcrumb), Dec 16: was "Sitemap" in the breadcrumb and "Plan" in the sidebar.
+    label: 'Plan',
     step: 4,
     items: [
       { key: 'pages', label: 'Sitemap + hotspots', path: 'strategy/pages', live: true, tag: '' },

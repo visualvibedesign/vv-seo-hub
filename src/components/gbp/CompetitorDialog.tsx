@@ -30,6 +30,8 @@ export default function CompetitorDialog({ siteId, draft, serviceLabel, clientNa
     note: draft.note ?? '',
   })
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  // Decided once on open, so typing doesn't fold it shut.
+  const [moreOpen] = useState(() => !!(draft.additionalCategories?.length || draft.newestReviewOn || draft.note))
   const editing = !!draft.id
   const who = draft.isClient ? 'your row' : 'a competitor'
   const busy = save.isPending || del.isPending
@@ -76,11 +78,7 @@ export default function CompetitorDialog({ siteId, draft, serviceLabel, clientNa
           Primary category
           <input className={FIELD} value={f.primaryCategory} onChange={set('primaryCategory')} maxLength={120} placeholder="e.g. Website designer" />
         </label>
-        <label className={LABEL}>
-          Additional categories (comma between)
-          <input className={FIELD} value={f.additional} onChange={set('additional')} placeholder="e.g. Graphic designer, Marketing agency" />
-        </label>
-        <div className="grid grid-cols-3 gap-3 phone-sm:grid-cols-1">
+        <div className="grid grid-cols-2 gap-3 phone-sm:grid-cols-1">
           <label className={LABEL}>
             Reviews
             <input className={FIELD} inputMode="numeric" value={f.reviews} onChange={set('reviews')} placeholder="—" />
@@ -89,15 +87,25 @@ export default function CompetitorDialog({ siteId, draft, serviceLabel, clientNa
             Rating
             <input className={FIELD} inputMode="decimal" value={f.rating} onChange={set('rating')} placeholder="e.g. 4.8" />
           </label>
-          <label className={LABEL}>
-            Newest review
-            <input className={FIELD} type="date" value={f.newestReviewOn} onChange={set('newestReviewOn')} />
-          </label>
         </div>
-        <label className={LABEL}>
-          Note
-          <input className={FIELD} value={f.note} onChange={set('note')} maxLength={300} placeholder="e.g. keyword-stuffed name, reviews stale" />
-        </label>
+        {/* Less used: folded (Angel, Dec 16: simpler). Open when one of them already has a value. */}
+        <details open={moreOpen} className="flex flex-col gap-3 rounded-2xl border border-solid border-vv-line px-4 py-3">
+          <summary className="cursor-pointer text-[14px] font-semibold text-vv-ink">More details: other categories, newest review, note</summary>
+          <div className="mt-3 flex flex-col gap-3">
+            <label className={LABEL}>
+              Additional categories (comma between)
+              <input className={FIELD} value={f.additional} onChange={set('additional')} placeholder="e.g. Graphic designer, Marketing agency" />
+            </label>
+            <label className={LABEL}>
+              Newest review
+              <input className={FIELD} type="date" value={f.newestReviewOn} onChange={set('newestReviewOn')} />
+            </label>
+            <label className={LABEL}>
+              Note
+              <input className={FIELD} value={f.note} onChange={set('note')} maxLength={300} placeholder="e.g. keyword-stuffed name, reviews stale" />
+            </label>
+          </div>
+        </details>
         {(save.error || del.error) && <p className="m-0 text-[13px] font-semibold text-vv-red">{errText(save.error ?? del.error, 'Couldn’t save the row.')}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {editing && (

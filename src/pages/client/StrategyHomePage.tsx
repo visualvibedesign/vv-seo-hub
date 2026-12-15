@@ -4,7 +4,7 @@ import HeaderTools from '../../components/layout/HeaderTools'
 import { Spinner } from '../../components/ui/Loading'
 import { useGuide } from '../../hooks/useGuide'
 import { clientPath, strategyPath } from '../../lib/clientSetup'
-import { GUIDE, GUIDE_STEPS, isOverviewStep, overviewLine, stepDay, strategyCurrent } from '../../lib/guide'
+import { GUIDE, GUIDE_STEPS, isOverviewStep, VISIBLE_GUIDE, overviewLine, stepDay, strategyCurrent } from '../../lib/guide'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, PILL, PILL_TODO, splitAccent } from '../../lib/ui'
 import type { ClientDetail, GuideStatus } from '../../types/seo'
 
@@ -78,7 +78,7 @@ function StepsCard({ client: c }: { client: ClientDetail }) {
       </div>
       {g.isError && <p className="m-0 text-[14px] font-semibold text-vv-red">Couldn’t load the guide progress.</p>}
       <ol className="m-0 flex list-none flex-col p-0">
-        {GUIDE.map((s) => {
+        {VISIBLE_GUIDE.map((s) => {
           if (isOverviewStep(s.n)) return <OverviewLine key={s.n} siteId={c.siteId} n={s.n} />
           const st = g.data?.steps[s.n]
           const status: GuideStatus = st?.status ?? 'not_started'

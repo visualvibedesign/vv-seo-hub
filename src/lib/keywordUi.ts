@@ -7,11 +7,19 @@ import type { KeywordRole, KeywordStatus } from '../types/seo'
 export const ROLE_LABEL: Record<KeywordRole, string> = { primary: 'Primary', secondary: 'Secondary', faq: 'FAQ', near_me: 'Near me' }
 export const ROLES: KeywordRole[] = ['primary', 'secondary', 'faq', 'near_me']
 
+/** Role colors only (no size): for keyword chips that wrap, like on Clusters. */
+export const ROLE_TONE: Record<KeywordRole, string> = {
+  primary: 'bg-[#d9f2ee] text-[#0b5e53] dark:bg-[#7fd6c6] dark:text-[#121010]',
+  secondary: 'bg-vv-st-hold text-vv-st-hold-ink',
+  faq: 'bg-vv-pill-orange text-vv-pill-orange-ink',
+  near_me: 'bg-vv-st-todo text-vv-st-todo-ink',
+}
+
 export const ROLE_PILL: Record<KeywordRole, string> = {
-  primary: `${PILL} bg-[#d9f2ee] text-[#0b5e53] dark:bg-[#7fd6c6] dark:text-[#121010]`,
-  secondary: `${PILL} bg-vv-st-hold text-vv-st-hold-ink`,
-  faq: `${PILL} bg-vv-pill-orange text-vv-pill-orange-ink`,
-  near_me: `${PILL} bg-vv-st-todo text-vv-st-todo-ink`,
+  primary: `${PILL} ${ROLE_TONE.primary}`,
+  secondary: `${PILL} ${ROLE_TONE.secondary}`,
+  faq: `${PILL} ${ROLE_TONE.faq}`,
+  near_me: `${PILL} ${ROLE_TONE.near_me}`,
 }
 
 export const STATUS_LABEL: Record<KeywordStatus, string> = { keep: 'Keep', later: 'Later', rejected: 'Rejected' }

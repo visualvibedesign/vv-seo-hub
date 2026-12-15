@@ -3,7 +3,7 @@ import { useClientContext } from '../../components/layout/ClientLayout'
 import HeaderTools from '../../components/layout/HeaderTools'
 import { Bone } from '../../components/ui/Loading'
 import { useClusters } from '../../hooks/useMatrix'
-import { num } from '../../lib/keywordUi'
+import { num, ROLE_TONE } from '../../lib/keywordUi'
 import { BTN_GHOST, CARD, CARD_TITLE, PILL } from '../../lib/ui'
 import type { CategoryCode, ClusterKeyword, ClusterPage, ClientDetail, PageStatus } from '../../types/seo'
 
@@ -61,9 +61,12 @@ export default function ClustersPage() {
         <section className={`${CARD} items-start`}>
           <h2 className={CARD_TITLE}>No clusters yet</h2>
           <p className="m-0 max-w-[680px] text-[15px] text-vv-body">
-            Group the keywords into pages: one page per cluster, a primary keyword each, then secondaries and FAQ ideas. Claude drafts this in Uploads + auto-fill (coming in phase 1); a Sheet’s
-            Clusters tab can be imported with <code>scripts/import-clusters.ts</code> for now.
+            A cluster is one page with its keywords: a primary keyword, then secondaries and FAQ ideas. No keyword sits on two pages. Clusters show up here once the client has pages on the
+            Site plan.
           </p>
+          <Link to={`/clients/${c.siteId}/strategy/plan`} className={BTN_GHOST}>
+            Open Site plan ›
+          </Link>
         </section>
       )}
 
@@ -121,7 +124,7 @@ function PageRow({ page: p, client: c }: { page: ClusterPage; client: ClientDeta
         <span className="text-[12px] font-bold uppercase tracking-[0.1em] text-vv-body">Primary</span>
         {primary ? (
           <>
-            <span className="text-[15px] font-semibold">{primary.keyword}</span>
+            <span className={`w-fit rounded-full px-2.5 py-0.5 text-[15px] font-semibold [overflow-wrap:anywhere] ${ROLE_TONE.primary}`}>{primary.keyword}</span>
             <span className="text-[13px] text-vv-body">{volKd(primary)}</span>
           </>
         ) : (
@@ -163,7 +166,7 @@ function KeywordList({ label, list }: { label: string; list: ClusterKeyword[] })
       <span className="text-[12px] font-bold uppercase tracking-[0.1em] text-vv-body">{label}</span>
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
         {list.map((k) => (
-          <li key={k.id} className="rounded-full bg-vv-lavender-100 px-2.5 py-0.5 text-[13px] text-vv-purple-ink" title={volKd(k)}>
+          <li key={k.id} className={`rounded-full px-2.5 py-0.5 text-[13px] [overflow-wrap:anywhere] ${k.role ? ROLE_TONE[k.role] : 'bg-vv-lavender-100 text-vv-purple-ink'}`} title={volKd(k)}>
             {k.keyword}
           </li>
         ))}

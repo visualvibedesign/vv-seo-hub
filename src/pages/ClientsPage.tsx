@@ -22,7 +22,7 @@ function Score({ site: s }: { site: SiteOverviewRow | undefined }) {
 
 const PER_PAGE = 25
 type StatusFilter = 'all' | ClientStatus
-type Sort = 'recent' | 'name' | 'keywords'
+type Sort = 'recent' | 'name'
 
 /** One row (wraps on small screens): search · status dropdown · sort (design: Clients.png). */
 const TOOLBAR =
@@ -54,9 +54,7 @@ export default function ClientsPage() {
     return list.sort((a, b) =>
       sort === 'name'
         ? a.name.localeCompare(b.name)
-        : sort === 'keywords'
-          ? b.counts.keywords - a.counts.keywords || a.name.localeCompare(b.name)
-          : b.counts.lastWorkedAt.localeCompare(a.counts.lastWorkedAt),
+        : b.counts.lastWorkedAt.localeCompare(a.counts.lastWorkedAt),
     )
   }, [all, search, status, sort])
 
@@ -128,7 +126,6 @@ export default function ClientsPage() {
           options={[
             { value: 'recent', label: 'Recently worked on' },
             { value: 'name', label: 'Name A–Z' },
-            { value: 'keywords', label: 'Most keywords' },
           ]}
           className={`${FIELD} min-h-11 rounded-full`}
           wrapClassName="w-[210px] flex-none phone:w-auto phone:flex-1"
@@ -172,7 +169,7 @@ export default function ClientsPage() {
                 <table className="w-full border-collapse text-left text-[15px]">
                   <thead>
                     <tr className="bg-vv-lavender-50 text-xs font-bold uppercase tracking-[0.1em] text-vv-body">
-                      {['Client', 'City', 'SEO score', 'Keywords', 'Needs you', 'Status'].map((h, i, a) => (
+                      {['Client', 'City', 'SEO score', 'Needs you', 'Status'].map((h, i, a) => (
                         <th key={h} scope="col" className={`whitespace-nowrap px-4 py-3.5 font-bold ${i === 0 ? 'rounded-l-xl' : ''} ${i === a.length - 1 ? 'rounded-r-xl' : ''}`}>
                           {h}
                         </th>
@@ -197,7 +194,6 @@ export default function ClientsPage() {
                         <td className="px-4 py-3">
                           <Score site={sites.data?.get(c.siteId)} />
                         </td>
-                        <td className="px-4 py-3 tabular-nums">{c.counts.keywords.toLocaleString('en-US')}</td>
                         <td className="px-4 py-3 text-vv-body">{needsYou(c, sites.data?.get(c.siteId)) ?? <Dash />}</td>
                         <td className="px-4 py-3">
                           <span className={STATUS_PILL[c.status]}>{STATUS_LABEL[c.status]}</span>
@@ -223,10 +219,11 @@ export default function ClientsPage() {
                         </span>
                         <span className={STATUS_PILL[c.status]}>{STATUS_LABEL[c.status]}</span>
                       </span>
-                      <span className="flex flex-wrap gap-1.5 text-sm">
-                        <span className={PILL_TODO}>{c.counts.keywords.toLocaleString('en-US')} keywords</span>
-                        {c.counts.services === 0 && <span className={PILL_WAITING}>Needs services</span>}
-                      </span>
+                      {c.counts.services === 0 && (
+                        <span className="flex flex-wrap gap-1.5 text-sm">
+                          <span className={PILL_WAITING}>Needs services</span>
+                        </span>
+                      )}
                       {needsYou(c, sites.data?.get(c.siteId)) && <span className="text-sm text-vv-body">Needs you: {needsYou(c, sites.data?.get(c.siteId))}</span>}
                     </Link>
                   </li>
