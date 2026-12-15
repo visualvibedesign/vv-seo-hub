@@ -110,7 +110,7 @@ export default function Day2Autofill({ client: c }: { client: ClientDetail }) {
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
-        {kind('scope', 'Out of scope & neighbourhoods', 'Keywords with a scope word from Edit client: out of scope → Rejected, neighbourhood → Later', statusLabel)}
+        {kind('scope', 'Out of scope & neighbourhoods', 'Scope words from Edit client and the competitor list: out of scope or a competitor’s name → Rejected, neighbourhood → Later', statusLabel)}
         {kind('roles', 'Roles', 'Secondary · FAQ · Near me, by plain rules (never Primary)', roleLabel, { pill: (v) => ROLE_PILL[v as KeywordRole] })}
         {kind('services', 'Services', 'Each keyword matched to one of the client’s services', svcLabel)}
         {kind('triage', 'No-rule keywords · Claude', 'Competitor brand or off-topic → Rejected, neighbourhood → Later. Keywords that fit are left as they are', statusLabel, {

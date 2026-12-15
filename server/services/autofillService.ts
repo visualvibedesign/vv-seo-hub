@@ -2,7 +2,7 @@
 // Rules only SUGGEST ("Ready to review"). Approving applies a suggestion to the keyword, but only if the keyword
 // still has no role / no service at that moment (never overwrites what Angel set). Rejecting changes nothing.
 import { z } from 'zod'
-import { scopeHit, suggestRoles, suggestScope, suggestServices, type KeywordLite, type ScopeWords, type ServiceRef, type Words } from '../../src/lib/autofillRules.js'
+import { competitorPhrases, scopeHit, suggestRoles, suggestScope, suggestServices, type KeywordLite, type ScopeWords, type ServiceRef, type Words } from '../../src/lib/autofillRules.js'
 import type { AutofillDecision, AutofillItem, AutofillKind, AutofillRow, AutofillStatus, KeywordRole, ReviewQueueItem } from '../../src/types/seo.js'
 import { db, must, pagedRows } from '../clients/supabase.js'
 import { clientRow, type ClientRow } from './clientService.js'
@@ -114,6 +114,12 @@ export async function scopeWordsOf(c: ClientRow): Promise<ScopeWords> {
   }
 }
 
+/** The client's competitors from the map list (its own row left out). */
+async function competitorNamesOf(clientId: string): Promise<string[]> {
+  const rows = must(await db().from('seo_map_competitors').select('name').eq('client_id', clientId).eq('is_client', false), 'Loading competitors') as { name: string | null }[]
+  return rows.map((r) => r.name ?? '').filter(Boolean)
+}
+
 /** Keywords that hit a scope word: no role / service / intent suggestions for them (they go to the scope list). */
 export const scopedIds = (keywords: KeywordLite[], s: ScopeWords) => new Set(keywords.filter((k) => scopeHit(k.keyword, s)).map((k) => k.id))
 
@@ -161,8 +167,9 @@ export async function keywordsOf(clientId: string): Promise<KeywordLite[]> {
 }
 
 const summaryOf = (items: AutofillItem[], unmatched: unknown[], noun: string) => {
+  // Total first, so it matches the review list's "N open" (needs-a-look rows are suggestions too).
   const look = items.filter((i) => i.options.length > 1).length
-  return `${items.length - look} suggestion${items.length - look === 1 ? '' : 's'} · ${look} need${look === 1 ? 's' : ''} a look · ${unmatched.length} with no ${noun}`
+  return `${items.length} suggestion${items.length === 1 ? '' : 's'} · ${look} need${look === 1 ? 's' : ''} a look · ${unmatched.length} with no ${noun}`
 }
 
 /**
@@ -172,7 +179,9 @@ const summaryOf = (items: AutofillItem[], unmatched: unknown[], noun: string) =>
  */
 export async function runDay2Rules(siteId: string): Promise<AutofillRow[]> {
   const c = await client(siteId)
-  const [keywords, svc, words, scope] = await Promise.all([keywordsOf(c.id), servicesOf(c), templateWords(c), scopeWordsOf(c)])
+  const [keywords, svc, words, scope, rivals] = await Promise.all([keywordsOf(c.id), servicesOf(c), templateWords(c), scopeWordsOf(c), competitorNamesOf(c.id)])
+  // Competitors from the map list: only names with a word of their own (never "<service> <city>"-like names).
+  scope.competitors = competitorPhrases(rivals, [...svc.map((s) => s.name), ...scope.activeAreas, ...(c.neighbourhood_words ?? []), ...words.service, ...words.money, c.city ?? '', c.state ?? ''])
   const skip = scopedIds(keywords, scope)
   const inScope = keywords.filter((k) => !skip.has(k.id))
   // "[service] [area]" with that Primary already taken → Secondary (needs every keyword, to see the Primaries).
@@ -186,7 +195,14 @@ export async function runDay2Rules(siteId: string): Promise<AutofillRow[]> {
   if (c.out_of_scope_words !== undefined) {
     const sc = suggestScope(keywords, scope)
     const out = sc.items.filter((i) => i.category === 'out of scope').length
-    runs.push({ kind: 'scope', items: sc.items, unmatched: [], noun: '', summary: `${out} out of scope → Rejected · ${sc.items.length - out} neighbourhood → Later` })
+    const rival = sc.items.filter((i) => i.category === 'competitor').length
+    runs.push({
+      kind: 'scope',
+      items: sc.items,
+      unmatched: [],
+      noun: '',
+      summary: `${out} out of scope → Rejected · ${rival} competitor → Rejected · ${sc.items.length - out - rival} neighbourhood → Later`,
+    })
   }
   for (const r of runs) {
     // Only one open suggestion per client + kind: the previous open one is marked superseded (kept, not deleted).

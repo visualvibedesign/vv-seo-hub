@@ -7,7 +7,7 @@ import { Bone, Spinner } from '../../components/ui/Loading'
 import Select from '../../components/ui/Select'
 import { useKeywords, useUpdateKeywords } from '../../hooks/useKeywords'
 import { ApiError } from '../../lib/api'
-import { similarKey } from '../../lib/autofillRules'
+import { isOwnBrand, similarKey } from '../../lib/autofillRules'
 import { looksLikeJunk, SOURCE_LABEL } from '../../lib/importRules'
 import { intentParts, KP_PICKS, num, ROLE_LABEL, ROLE_PILL, ROLES, STATUS_LABEL } from '../../lib/keywordUi'
 import { BTN_GHOST, BTN_LIME, BTN_LINK, CARD, CARD_TITLE } from '../../lib/ui'
@@ -81,6 +81,13 @@ export default function DatabasePage() {
   const svc = useMemo(() => services(c), [c])
   const svcName = useMemo(() => new Map(svc.map((s) => [s.id, s.label])), [svc])
   const all = useMemo(() => q.data ?? [], [q.data])
+  // The client's own brand searches need no role (the home page covers them): never "Needs role", same as Needs you.
+  const brandIds = useMemo(() => {
+    const b = { brandWords: c.brandWords, name: c.name, siteUrl: c.siteUrl }
+    return new Set(all.filter((k) => isOwnBrand(k.keyword, b)).map((k) => k.id))
+  }, [all, c.brandWords, c.name, c.siteUrl])
+  /** No role, and it needs one (not the client's own brand). */
+  const lacksRole = (k: KeywordItem) => !k.role && !brandIds.has(k.id)
   const intents = useMemo(() => [...new Set(all.flatMap((k) => intentParts(k.intent).map((p) => p.label)))].sort(), [all])
   // Near-duplicates ("brazilian wax …" / "brazilian waxing …"): same similarKey, Rejected left out (already decided).
   // The client's area states count as filler ("<service> <city> <state>" = "<service> <city>"). Flag only, never merged.
@@ -104,7 +111,7 @@ export default function DatabasePage() {
     const text = f.q.trim().toLowerCase()
     const out = all.filter((k) => {
       if (text && !k.keyword.toLowerCase().includes(text)) return false
-      if (f.role && (f.role === 'none' ? k.role !== null : k.role !== f.role)) return false
+      if (f.role && (f.role === 'none' ? k.role !== null || brandIds.has(k.id) : k.role !== f.role)) return false
       if (f.service && (f.service === 'none' ? k.serviceId !== null : k.serviceId !== f.service)) return false
       if (f.intent && !intentParts(k.intent).some((p) => p.label === f.intent)) return false
       if (f.source && !k.sources.includes(f.source)) return false
@@ -133,7 +140,7 @@ export default function DatabasePage() {
       if (y === null) return -1
       return (x < y ? -1 : 1) * sort.dir
     })
-  }, [all, f, sort, similar])
+  }, [all, f, sort, similar, brandIds])
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const cur = Math.min(page, pages - 1)
@@ -225,8 +232,8 @@ export default function DatabasePage() {
 
   // Role pill counts follow the status filter (Rejected stays out of "Keep + Later").
   const inStatus = all.filter((k) => (f.status === 'all' ? true : f.status === 'active' ? k.status !== 'rejected' : k.status === f.status))
-  const needsRole = all.filter((k) => !k.role && k.status !== 'rejected').length
-  const roleCount = (r: Filters['role']) => (r === '' ? inStatus.length : inStatus.filter((k) => (r === 'none' ? !k.role : k.role === r)).length)
+  const needsRole = all.filter((k) => lacksRole(k) && k.status !== 'rejected').length
+  const roleCount = (r: Filters['role']) => (r === '' ? inStatus.length : inStatus.filter((k) => (r === 'none' ? lacksRole(k) : k.role === r)).length)
 
   return (
     <>
@@ -454,6 +461,7 @@ export default function DatabasePage() {
                       <span className="block font-semibold">{k.keyword}</span>
                       <span className="block text-[12px] text-vv-muted">{k.sources.map((s) => SOURCE_LABEL[s]).join(' · ')}</span>
                       <SimilarHint others={similar.others.get(k.id)} />
+                      {!k.role && brandIds.has(k.id) && <span className="block text-[12px] text-vv-muted">Brand search · no role needed</span>}
                       {f.missing === 'junk' && <span className="block text-[12px] font-semibold text-vv-orange-ink">Looks like {junkWhy(k)}</span>}
                     </td>
                     <td className="px-2 py-1.5"><RoleSelect k={k} onSave={(role) => void run([k.id], { role })} /></td>
@@ -488,6 +496,7 @@ export default function DatabasePage() {
                   <span className="min-w-0 break-words">{k.keyword}</span>
                 </label>
                 <SimilarHint others={similar.others.get(k.id)} />
+                {!k.role && brandIds.has(k.id) && <span className="text-[12px] text-vv-muted">Brand search · no role needed</span>}
                 {f.missing === 'junk' && <span className="text-[12px] font-semibold text-vv-orange-ink">Looks like {junkWhy(k)}</span>}
                 <div className="flex flex-wrap items-center gap-2">
                   <RoleSelect k={k} onSave={(role) => void run([k.id], { role })} />

@@ -214,14 +214,43 @@ export function isOwnBrand(keyword: string, b: { brandWords: string[]; name: str
 // role / service / intent suggestion. Instead: out of scope → suggest Rejected; neighbourhood → suggest Later
 // (unless that neighbourhood is one of the client's active areas). Angel confirms each one.
 
-export type ScopeWords = { outOfScope: string[]; neighbourhoods: string[]; activeAreas: string[]; activeStates?: string[] }
+/** `competitors`: competitor names usable as phrases (see competitorPhrases); a keyword naming one → Rejected. */
+export type ScopeWords = { outOfScope: string[]; neighbourhoods: string[]; activeAreas: string[]; activeStates?: string[]; competitors?: string[] }
 export type ScopeStatus = 'rejected' | 'later'
-export type ScopeHit = { category: 'out of scope' | 'neighbourhood'; word: string; status: ScopeStatus }
+export type ScopeHit = { category: 'out of scope' | 'competitor' | 'neighbourhood'; word: string; status: ScopeStatus }
 
-/** Out of scope wins over neighbourhood. Whole words only ("pro" matches "pro's pick", not "product"). */
+/** Business-type words: a competitor name made only of these (+ services / places) is too generic to match on. */
+const BUSINESS_WORDS = ['salon', 'studio', 'spa', 'center', 'centre', 'bar', 'lounge', 'boutique', 'clinic', 'beauty', 'shop', 'co', 'company', 'group', 'services', 'service', 'pro', 'pros', 'the', 'and', 'of', 'llc', 'inc', 'best', 'local']
+
+/**
+ * Competitor names a keyword may be matched against: "(…)" notes and a " - <branch>" / " | <tagline>" tail dropped,
+ * "&" read as "and". A name is only kept when it has a word of its own, not one of `generic` (the client's service
+ * names, areas, template words) or a business-type word: "Acme Roofing Center" is kept ("acme"), "<City>
+ * Roofing" is not (it would reject real searches like "<city> roofing company").
+ */
+export function competitorPhrases(names: string[], generic: string[]): string[] {
+  const business = new Set(BUSINESS_WORDS.map(stemWord))
+  const plain = new Set([...generic.flatMap((g) => singular(g).split(' ')), ...business])
+  const out = new Set<string>()
+  for (const raw of names) {
+    const name = raw.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s/)[0]!.replace(/&/g, ' and ')
+    const words = norm(name).trim().split(' ').filter(Boolean)
+    // Searches drop the business-type ends: "Acme Hair & Beauty Studio" is searched as "acme hair" / "acme hair and beauty".
+    while (words.length && business.has(stemWord(words[0]!))) words.shift()
+    while (words.length && business.has(stemWord(words[words.length - 1]!))) words.pop()
+    if (words.some((w) => w.length > 2 && !plain.has(stemWord(w)))) out.add(words.join(' '))
+  }
+  return [...out]
+}
+
+/** Out of scope wins, then a competitor name, then neighbourhood. Whole words only ("pro" matches "pro's pick", not "product"). */
 export function scopeHit(keyword: string, s: ScopeWords): ScopeHit | null {
   const out = [...s.outOfScope].sort((a, b) => b.length - a.length).find((w) => has(keyword, w))
   if (out) return { category: 'out of scope', word: out, status: 'rejected' }
+  // Competitor phrase: plurals / -ing ignored on both sides ("acme roofs center" still names "acme roof center").
+  const kw = ` ${singular(keyword.replace(/&/g, ' and '))} `
+  const comp = (s.competitors ?? []).find((n) => kw.includes(` ${singular(n)} `))
+  if (comp) return { category: 'competitor', word: comp, status: 'rejected' }
   const hood = [...s.neighbourhoods]
     .sort((a, b) => b.length - a.length)
     .find((w) => has(keyword, w) && !s.activeAreas.some((a) => has(a, w) || has(w, a)))

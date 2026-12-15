@@ -28,6 +28,7 @@ import type { ClientDeleteCheck } from '../../src/types/seo.js'
 import { DatabaseError, db, must } from '../clients/supabase.js'
 import { normalizeSiteUrl, siteIdFor, SiteUrlError } from '../utils/siteId.js'
 import { looksLikeAddress } from '../../src/lib/importRules.js'
+import { isOwnBrand } from '../../src/lib/autofillRules.js'
 
 /** A problem the person can fix (shown on the form). */
 export class ClientInputError extends Error {}
@@ -66,11 +67,30 @@ const byCode = <T extends { code: string }>(order: readonly string[]) => (a: T, 
 // ---- Read ------------------------------------------------------------------------
 
 /** Counts per client (head-only counts, run in parallel). `lastWorkedAt` = latest edit, import or keyword change. */
-async function countsFor(clients: Pick<ClientRow, 'id' | 'updated_at'>[]): Promise<Map<string, ClientCounts>> {
+/**
+ * How many of the no-role keywords (Keep + Later) name the client itself: brand searches need no role (the home page
+ * covers them), so they're left out of "Needs role". Same check as the Database (isOwnBrand). Only read when some
+ * keyword has no role; usually a short list.
+ */
+async function ownBrandNoRole(c: Pick<ClientRow, 'id' | 'name' | 'site_url' | 'brand_words'>): Promise<number> {
+  const brand = { brandWords: c.brand_words ?? [], name: c.name, siteUrl: c.site_url }
+  let n = 0
+  for (let from = 0; ; from += 1000) {
+    const part = must(
+      await db().from('seo_keywords').select('keyword').eq('client_id', c.id).is('role', null).neq('status', 'rejected').order('id').range(from, from + 999),
+      'Counting brand keywords',
+    ) as { keyword: string }[]
+    n += part.filter((k) => isOwnBrand(k.keyword, brand)).length
+    if (part.length < 1000) return n
+  }
+}
+
+async function countsFor(clients: Pick<ClientRow, 'id' | 'updated_at' | 'name' | 'site_url' | 'brand_words'>[]): Promise<Map<string, ClientCounts>> {
   const out = new Map<string, ClientCounts>()
   const head = { count: 'exact', head: true } as const
   await Promise.all(
-    clients.map(async ({ id, updated_at }) => {
+    clients.map(async (client) => {
+      const { id, updated_at } = client
       const kws = () => db().from('seo_keywords').select('id', head).eq('client_id', id)
       const [svc, kw, tracked, noRole, pg, imp, pending, lastKw] = await Promise.all([
         db().from('seo_client_services').select('id', head).eq('client_id', id),
@@ -87,6 +107,7 @@ async function countsFor(clients: Pick<ClientRow, 'id' | 'updated_at'>[]): Promi
       for (const r of [svc, kw, tracked, noRole, pg, imp, pending, lastKw]) if (r.error) throw new DatabaseError(`Counting this client’s data: ${r.error.message}`)
       const lastImportAt = (imp.data as { created_at: string }[] | null)?.[0]?.created_at ?? null
       const lastKwAt = (lastKw.data as { updated_at: string }[] | null)?.[0]?.updated_at ?? null
+      const brandNoRole = (noRole.count ?? 0) > 0 ? await ownBrandNoRole(client) : 0
       out.set(id, {
         services: svc.count ?? 0,
         keywords: kw.count ?? 0,
@@ -94,7 +115,7 @@ async function countsFor(clients: Pick<ClientRow, 'id' | 'updated_at'>[]): Promi
         pages: pg.count ?? 0,
         lastImportAt,
         tracked: tracked.count ?? 0,
-        needsRole: noRole.count ?? 0,
+        needsRole: Math.max(0, (noRole.count ?? 0) - brandNoRole),
         accountsPending: pending.count ?? 0,
         lastWorkedAt: [updated_at, lastImportAt, lastKwAt].filter((d): d is string => !!d).sort().pop()!,
       })
