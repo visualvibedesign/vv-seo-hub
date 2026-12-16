@@ -13,30 +13,6 @@ import DeleteClient from '../components/client/DeleteClient'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientDetail, ClientStatus } from '../types/seo'
 import Select from '../components/ui/Select'
-import { autoColor, CLIENT_COLORS, setClientColor, useClientColors } from '../lib/clientColor'
-
-/** Client color (sidebar square), saved right away in this browser (no database). "Auto" = from the site id. */
-function ColorPicker({ siteId }: { siteId: string }) {
-  const value = useClientColors()[siteId] ?? null
-  const onChange = (hex: string | null) => setClientColor(siteId, hex)
-  const dot = 'inline-flex h-8 items-center justify-center rounded-lg border-2 transition-[border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-purple'
-  const ring = (on: boolean) => (on ? 'border-vv-ink' : 'border-transparent hover:border-vv-line')
-  return (
-    <fieldset className="col-span-2 m-0 flex flex-col gap-1.5 border-0 p-0 phone:col-span-1">
-      <legend className={`${LABEL} mb-1.5 p-0`}>Color</legend>
-      <div role="radiogroup" aria-label="Client color" className="flex flex-wrap items-center gap-2">
-        <button type="button" role="radio" aria-checked={value === null} title="Auto" onClick={() => onChange(null)} className={`${dot} ${ring(value === null)} px-2 text-[12px] font-bold text-white`} style={{ background: autoColor(siteId) }}>
-          Auto
-        </button>
-        {CLIENT_COLORS.map((c) => {
-          const on = value?.toUpperCase() === c.hex
-          return <button key={c.hex} type="button" role="radio" aria-checked={on} aria-label={c.label} title={c.label} onClick={() => onChange(c.hex)} className={`${dot} w-8 ${ring(on)}`} style={{ background: c.hex }} />
-        })}
-      </div>
-      <span className="text-[13px] text-vv-muted">The square next to this client in the sidebar. Saved right away, in this browser only.</span>
-    </fieldset>
-  )
-}
 
 // Client setup (/clients/:siteId/strategy/setup): everything on one page. Add client (/clients/new) only makes the
 // client (name + site) and lands here to fill in the rest. There is NO address field on purpose.
@@ -86,7 +62,8 @@ function EditForm({ existing }: { existing: ClientDetail }) {
       const brandWords = splitNames(brand)
       const words = {
         ...(scope.length || hood.length || existing.outOfScopeWords.length || existing.neighbourhoodWords.length ? { outOfScopeWords: scope, neighbourhoodWords: hood } : {}),
-        ...(brandWords.length || existing.brandWords.length ? { brandWords } : {}),      }
+        ...(brandWords.length || existing.brandWords.length ? { brandWords } : {}),
+      }
       const res = await save.mutateAsync({ client: { ...toInput(f), ...words }, siteId: existing.siteId })
       navigate(`/clients/${res.siteId}/strategy`, { replace: true })
     } catch (err) {
@@ -161,7 +138,6 @@ function EditForm({ existing }: { existing: ClientDetail }) {
               wrapClassName="w-full"
             />
           </label>
-          <ColorPicker siteId={existing.siteId} />
         </div>
         <NoAddressNote />
       </section>
