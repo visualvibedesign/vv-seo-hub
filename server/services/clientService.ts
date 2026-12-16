@@ -52,8 +52,6 @@ export type ClientRow = {
   neighbourhood_words?: string[]
   /** Undefined until migration 0009 runs. */
   brand_words?: string[]
-  /** "#RRGGBB" or null (automatic). Undefined until migration 0030 runs. */
-  color?: string | null
   notes: string | null
   created_at: string
   updated_at: string
@@ -165,7 +163,7 @@ export async function listClients(): Promise<ClientSummary[]> {
 }
 
 function summaryOf(c: ClientRow) {
-  return { siteId: c.site_id, siteUrl: c.site_url, name: c.name, city: c.city, state: c.state, status: c.status, industry: c.industry ?? null, color: c.color ?? null }
+  return { siteId: c.site_id, siteUrl: c.site_url, name: c.name, city: c.city, state: c.state, status: c.status, industry: c.industry ?? null }
 }
 
 export async function clientRow(siteId: string): Promise<ClientRow | null> {
@@ -286,7 +284,6 @@ const InputSchema = z.object({
   outOfScopeWords: z.array(text(60)).max(100).optional(),
   neighbourhoodWords: z.array(text(60)).max(200).optional(),
   brandWords: z.array(text(60)).max(50).optional(),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Pick one of the colors.').nullable().optional(),
 })
 
 const FIELD_LABEL: Record<string, string> = {
@@ -391,8 +388,6 @@ export async function saveClient(raw: unknown, existingSiteId?: string): Promise
     ...(input.outOfScopeWords ? { out_of_scope_words: cleanWords(input.outOfScopeWords) } : {}),
     ...(input.neighbourhoodWords ? { neighbourhood_words: cleanWords(input.neighbourhoodWords) } : {}),
     ...(input.brandWords ? { brand_words: cleanWords(input.brandWords) } : {}),
-    // Migration 0030: only sent when the color was changed on Client setup.
-    ...(input.color !== undefined ? { color: input.color ? input.color.toUpperCase() : null } : {}),
   }
 
   try {
@@ -407,9 +402,6 @@ export async function saveClient(raw: unknown, existingSiteId?: string): Promise
     }
     if (err instanceof DatabaseError && /brand_words/i.test(err.message)) {
       throw new ClientInputError('The brand words column is missing: run supabase/migrations/0009_seo_industries.sql in Supabase first.')
-    }
-    if (err instanceof DatabaseError && /\bcolor\b/i.test(err.message) && /column/i.test(err.message)) {
-      throw new ClientInputError('The client color column is missing: run supabase/migrations/0030_seo_client_color.sql in Supabase first.')
     }
     throw err
   }

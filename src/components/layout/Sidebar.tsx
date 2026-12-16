@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router'
 import { useClients } from '../../hooks/useClients'
 import { clientPath, HUB_SECTIONS, OVERVIEW_GROUPS, OVERVIEW_TOP, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
 import { stepDay, stepLabel, strategyCurrent } from '../../lib/guide'
-import { clientColor } from '../../lib/clientColor'
+import { clientColor, useClientColors } from '../../lib/clientColor'
 import type { ClientSummary } from '../../types/seo'
 import Logo from '../ui/Logo'
 import NavIcon, { type NavIconName } from '../ui/NavIcon'
@@ -352,6 +352,7 @@ const sidebarTag = (s: ClientSection) => (SIDEBAR_UNDER_DEV.has(s.key) ? UNDER_D
 /** No client open. */
 function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clients: ClientSummary[] }) {
   // Site connections + Settings sit below Recent clients (Angel, Dec 5).
+  const picked = useClientColors()
   const item = (s: (typeof HUB_SECTIONS)[number]) => (
     // All clients stays active on /clients/new (the Add client page, design NewClient.png).
     <Item key={s.key} to={s.path} end={s.path === '/'} label={s.label} iconKey={s.key} mini={mini} onGo={onGo} />
@@ -369,7 +370,7 @@ function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clie
           {clients.map((c) => (
             <NavLink key={c.siteId} to={clientPath(c.siteId)} onClick={onGo} title={mini ? c.name : undefined} className={rowClass(mini, false)}>
               <span className="flex min-w-0 items-center gap-3">
-                <span aria-hidden="true" className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-md font-body text-[10px] font-bold text-white" style={{ background: clientColor(c) }}>
+                <span aria-hidden="true" className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-md font-body text-[10px] font-bold text-white" style={{ background: clientColor(c.siteId, picked) }}>
                   {mini ? initials(c.name).slice(0, 1) : ''}
                 </span>
                 <span className={mini ? 'sr-only' : 'min-w-0 truncate text-[14px]'}>{c.name}</span>
