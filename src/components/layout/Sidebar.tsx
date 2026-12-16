@@ -368,10 +368,12 @@ function HubNav({ mini, onGo, clients }: { mini: boolean; onGo: () => void; clie
           {clients.map((c) => (
             <NavLink key={c.siteId} to={clientPath(c.siteId)} onClick={onGo} title={mini ? c.name : undefined} className={rowClass(mini, false)}>
               <span className="flex min-w-0 items-center gap-3">
-                {/* Same square for every client, with initials (Angel, Dec 16: no color coding). */}
-                <span aria-hidden="true" className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-md bg-vv-purple font-body text-[10px] font-bold text-white">
-                  {initials(c.name)}
-                </span>
+                {/* No square (Angel, Dec 16: "just remove it"). Collapsed sidebar shows plain initials so the row isn't empty. */}
+                {mini && (
+                  <span aria-hidden="true" className="w-6 flex-none text-center font-body text-[11px] font-bold">
+                    {initials(c.name)}
+                  </span>
+                )}
                 <span className={mini ? 'sr-only' : 'min-w-0 truncate text-[14px]'}>{c.name}</span>
               </span>
             </NavLink>
