@@ -113,6 +113,8 @@ export interface ClientSummary {
   state: string | null
   status: ClientStatus
   industry: ClientIndustry | null
+  /** Picked color "#RRGGBB" (migration 0030); null/undefined = automatic (lib/clientColor). */
+  color?: string | null
   categories: { code: CategoryCode; name: string }[]
   counts: ClientCounts
   guide: GuideSummary
@@ -159,6 +161,8 @@ export interface ClientInput {
   neighbourhoodWords?: string[]
   /** Edit client only (migration 0009). Left out = unchanged. */
   brandWords?: string[]
+  /** Edit client only (migration 0030): "#RRGGBB", or null = automatic. Left out = unchanged. */
+  color?: string | null
 }
 
 export interface SiteIdCheck {

@@ -13,6 +13,28 @@ import DeleteClient from '../components/client/DeleteClient'
 import { BTN_GHOST, BTN_LIME, CARD, CARD_TITLE, FIELD, LABEL } from '../lib/ui'
 import type { ClientDetail, ClientStatus } from '../types/seo'
 import Select from '../components/ui/Select'
+import { CLIENT_COLORS, clientColor } from '../lib/clientColor'
+
+/** Client color (sidebar square). "Auto" = picked from the site id. */
+function ColorPicker({ siteId, value, onChange }: { siteId: string; value: string | null; onChange: (v: string | null) => void }) {
+  const dot = 'inline-flex h-8 items-center justify-center rounded-lg border-2 transition-[border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-purple'
+  const ring = (on: boolean) => (on ? 'border-vv-ink' : 'border-transparent hover:border-vv-line')
+  return (
+    <fieldset className="col-span-2 m-0 flex flex-col gap-1.5 border-0 p-0 phone:col-span-1">
+      <legend className={`${LABEL} mb-1.5 p-0`}>Color</legend>
+      <div role="radiogroup" aria-label="Client color" className="flex flex-wrap items-center gap-2">
+        <button type="button" role="radio" aria-checked={value === null} title="Auto" onClick={() => onChange(null)} className={`${dot} ${ring(value === null)} px-2 text-[12px] font-bold text-white`} style={{ background: clientColor({ siteId }) }}>
+          Auto
+        </button>
+        {CLIENT_COLORS.map((c) => {
+          const on = value?.toUpperCase() === c.hex
+          return <button key={c.hex} type="button" role="radio" aria-checked={on} aria-label={c.label} title={c.label} onClick={() => onChange(c.hex)} className={`${dot} w-8 ${ring(on)}`} style={{ background: c.hex }} />
+        })}
+      </div>
+      <span className="text-[13px] text-vv-muted">The square next to this client in the sidebar.</span>
+    </fieldset>
+  )
+}
 
 // Client setup (/clients/:siteId/strategy/setup): everything on one page. Add client (/clients/new) only makes the
 // client (name + site) and lands here to fill in the rest. There is NO address field on purpose.
@@ -44,6 +66,7 @@ function EditForm({ existing }: { existing: ClientDetail }) {
   const [outOfScope, setOutOfScope] = useState(existing.outOfScopeWords.join(', '))
   const [hoods, setHoods] = useState(existing.neighbourhoodWords.join(', '))
   const [brand, setBrand] = useState(existing.brandWords.join(', ')) // migration 0009
+  const [color, setColor] = useState<string | null>(existing.color ?? null) // migration 0030
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }))
   const site = useSiteCheck(f.siteUrl, existing.siteId)
   const idChanges = !!site.check && site.check.siteId !== existing.siteId
@@ -63,6 +86,8 @@ function EditForm({ existing }: { existing: ClientDetail }) {
       const words = {
         ...(scope.length || hood.length || existing.outOfScopeWords.length || existing.neighbourhoodWords.length ? { outOfScopeWords: scope, neighbourhoodWords: hood } : {}),
         ...(brandWords.length || existing.brandWords.length ? { brandWords } : {}),
+        // Only sent when changed (so saving still works before migration 0030 runs).
+        ...(color !== (existing.color ?? null) ? { color } : {}),
       }
       const res = await save.mutateAsync({ client: { ...toInput(f), ...words }, siteId: existing.siteId })
       navigate(`/clients/${res.siteId}/strategy`, { replace: true })
@@ -138,6 +163,7 @@ function EditForm({ existing }: { existing: ClientDetail }) {
               wrapClassName="w-full"
             />
           </label>
+          <ColorPicker siteId={existing.siteId} value={color} onChange={setColor} />
         </div>
         <NoAddressNote />
       </section>
