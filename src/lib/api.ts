@@ -1,11 +1,12 @@
 // Every call from the browser to /api lives here (same pattern as HQ's src/lib/api.ts).
 // The browser never talks to Supabase directly.
-import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, ReportsOverview, ReviewQueueItem, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteKind, SiteOverviewRow } from '../types/seo'
+import type { AutofillDecision, AutofillRow, BulkClientCheck, BulkClientRow, ClientLink, ClientNote, Industry, NoteKind, NotesState, SamsGuidePlan, SheetApplyResult, SheetPlan, AiUsage, ClientDeleteCheck, GoogleLink, GoogleSetup, GoogleTestResult, MetricRange, MetricsOverview, MetricsSyncResult, PageDetail, PageTraffic, RankPlan, RankingsOverview, GbpInput, GbpSnapshot, LocalState, MapGrid, MapGridInput, BaselineSnapshot, BaselineSource, BaselineState, BaselineSummary, Report, ReportAction, ReportNotesEstimate, ReportNumbers, ReportsState, ReportsOverview, ReviewQueueItem, GbpScreenshotRead, ScreenshotEstimate, HotspotsInput, PagesBackfillPlan, PagesState, PageType, SiteStructure, CategoryCode, RedirectStatus, HotspotDraft, HotspotsEstimate, BrandKey, BrandScript, BriefVersion, PageBrief, SectionKey, SectionStatus, WorksheetKey, GbpCheckState, GbpFactorKey, GbpFactorStatus, GbpProfile, MapCompetitorInput, MapSearch, MapServiceCode, MapShotApproveRow, GbpCareState, CareEstimate, LinksState, SiteConnection, SiteData, SiteKind, SiteOverviewRow } from '../types/seo'
 import type { AiTask } from './aiModels'
 import type { VibeChatAnswer, VibeChatMessage, VibeSummaryEstimate, VibeSummaryState } from './vibeSummary'
 import type { SearchSummaryEstimate, SearchSummaryState } from './searchSummary'
 import type { AccountKind, AccountStatus, ClientAccount, ClientDetail, ClientInput, ClientSummary, ClusterPage, DeleteImportCheck, GuideState, ImportPayload, MatrixCellInput, MatrixState, Template, TemplateInput, ImportPreview, ImportRecord, KeywordItem, KeywordUpdateRequest, KeywordUpdateResult, SiteIdCheck } from '../types/seo'
 
+import type { HubOverview, HubRange } from '../types/seo'
 export class ApiError extends Error {
   status: number
   code: string
@@ -415,6 +416,16 @@ export function getMetricsOverview(siteId: string, range: MetricRange): Promise<
   return call(`/api/metrics/overview?site=${encodeURIComponent(siteId)}&range=${range}`)
 }
 
+/** Client › Pages: Search Console visits per page for one range (from the last pull). */
+export function getPageTraffic(siteId: string, range: MetricRange): Promise<PageTraffic> {
+  return call(`/api/metrics/pages?site=${encodeURIComponent(siteId)}&range=${range}`)
+}
+
+/** Client › Pages: one page's clicks over the range + its top searches (live from Google). */
+export function getPageDetail(siteId: string, url: string, from: string, to: string): Promise<PageDetail> {
+  return call(`/api/metrics/page-detail?site=${encodeURIComponent(siteId)}&url=${encodeURIComponent(url)}&from=${from}&to=${to}`)
+}
+
 /** "Update numbers": pull this client's Search Console + GA4 now. */
 export function syncMetrics(siteId: string): Promise<MetricsSyncResult> {
   return call('/api/metrics/sync', json({ siteId }))
@@ -765,4 +776,9 @@ export function runSearchSummary(siteId: string, range: MetricRange): Promise<Se
 /** Vibe SEO page chat: Claude answers the last question from the client's data. Nothing is stored. */
 export function askVibeChat(siteId: string, messages: VibeChatMessage[]): Promise<VibeChatAnswer> {
   return call('/api/metrics/vibe-chat', json({ siteId, messages }))
+}
+
+/** Hub Overview numbers from Search Console, Semrush, GBP + the 6-week visitors line (every active client). */
+export function getHubOverview(range: HubRange): Promise<HubOverview> {
+  return call(`/api/clients/hub-overview?range=${range}`)
 }

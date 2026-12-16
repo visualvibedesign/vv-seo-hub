@@ -7,6 +7,9 @@
 import type { AutofillRow, ClientSummary, LocalState, RankingsOverview, ReportsState, SiteData, SiteOverviewRow } from '../types/seo'
 import { agencyDate, agencyDateTime, agencyDay } from './agencyTime'
 import { stoppedCheckingIn } from './siteConnection'
+import { GUIDE } from './guide'
+import type { HubRow } from './hubOverview'
+import type { HubRange } from '../types/seo'
 
 export type NeedsYouItem = {
   /** Sort order: lower = more urgent. Gaps leave room for new checks. */
@@ -129,4 +132,17 @@ export function clientNeedsYou(c: ClientSummary, d: ClientNeedsYouData, now: Dat
   }
 
   return out.sort((a, b) => a.rank - b.rank)
+}
+
+/**
+ * Hub-only Needs you items (handoff: red = traffic drop, amber = task waiting, purple = day-stage task). The amber and
+ * other ones come from needsYouItems(); these two only make sense on the hub.
+ */
+export function hubNeedsYou(r: HubRow, range: HubRange): NeedsYouItem[] {
+  const out: NeedsYouItem[] = []
+  if (r.growth !== null && r.growth < 0)
+    out.push({ rank: 1, tone: 'red', title: `Traffic down ${Math.abs(r.growth)}%`, where: `${range === 'week' ? 'this week' : 'last 30 days'} · check Search Console`, path: '', fixIn: 'hub' })
+  const s = GUIDE[r.client.guide.current]
+  if (s) out.push({ rank: 90, tone: 'purple', title: s.title, where: s.day.replace(/ \+ monthly$/, ''), path: s.open.path, fixIn: 'hub' })
+  return out
 }

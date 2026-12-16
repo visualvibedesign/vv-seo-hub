@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useMatch } from 'react-router'
 import { useClients } from '../../hooks/useClients'
 import { clientPath, HUB_SECTIONS, OVERVIEW_GROUPS, OVERVIEW_TOP, STRATEGY_GROUPS, STRATEGY_TOP, strategyPath, type ClientGroup, type ClientSection } from '../../lib/clientSetup'
-import { stepDay, stepLabel, strategyCurrent } from '../../lib/guide'
+import { stepDay, strategyCurrent } from '../../lib/guide'
 import type { ClientSummary } from '../../types/seo'
 import Logo from '../ui/Logo'
 import NavIcon, { type NavIconName } from '../ui/NavIcon'
@@ -27,10 +27,10 @@ const SIDEBAR_UNDER_DEV = new Set<string>()
 // Modes:
 //   - Hub (no client open): Overview · Clients · Settings (Templates + Add client removed, Angel Dec 4), then Recent clients
 //     (last 5 opened, this browser, colored squares; Angel Dec 5). The full client list is NEVER
-//     here (50+ clients): they live on Clients and in the client switcher.
-//   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): the switcher (no back link),
+//     here (50+ clients): they live on Clients. No client switcher (Angel, Dec 16).
+//   - Client Overview (/clients/{site id}, /baseline, /results, /site, /notes…): ← Dashboard + the client name,
 //     the Overview items, and the Strategy Builder button.
-//   - Strategy Builder (/clients/{site id}/strategy/…): ← Client overview, the switcher, Strategy home, guide,
+//   - Strategy Builder (/clients/{site id}/strategy/…): ← Client overview, Strategy home, guide,
 //     uploads, then one group per Sam day (always open, no fold arrows: Angel, Dec 4).
 // Collapse-to-icons (desktop) is kept (Angel, Nov 25). Every row shows its icon left of the label too (Angel, Dec 4).
 
@@ -62,6 +62,7 @@ function recentClients(recent: string[], clients: ClientSummary[]): ClientSummar
 const ICON: Record<string, NavIconName> = {
   'hub-overview': 'overview',
   clients: 'projects',
+  compare: 'trend',
   templates: 'sops',
   connections: 'plug',
   'reports-hub': 'reports',
@@ -91,6 +92,7 @@ const ICON: Record<string, NavIconName> = {
   site: 'plug',
   notes: 'notes',
   conversions: 'target',
+  'page-traffic': 'sops',
   'needs-you': 'review',
   'client-settings': 'settings',
 }
@@ -257,7 +259,7 @@ export default function Sidebar() {
           </button>
         </div>
 
-        {openId ? <ClientNav siteId={openId} clients={clients} current={everyone.find((c) => c.siteId === openId)} mini={mini} onGo={close} /> : <HubNav mini={mini} onGo={close} clients={recentClients(recent, clients)} />}
+        {openId ? <ClientNav siteId={openId} current={everyone.find((c) => c.siteId === openId)} mini={mini} onGo={close} /> : <HubNav mini={mini} onGo={close} clients={recentClients(recent, clients)} />}
 
         {/* Switch app: same as HQ's sidebar: one button pinned to the bottom (in the Menu on phones) that
             opens HQ's Apps page and stays signed in. */}
@@ -399,7 +401,7 @@ const HUB_BOTTOM = new Set(['connections', 'settings'])
  *   - Overview (/clients/{id}, /baseline, /results, /site, /notes…): results + quick access, and the Strategy Builder button.
  *   - Strategy Builder (/clients/{id}/strategy/…): Strategy home, guide, uploads, then one group per Sam day.
  */
-function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; clients: ClientSummary[]; current?: ClientSummary; mini: boolean; onGo: () => void }) {
+function ClientNav({ siteId, current, mini, onGo }: { siteId: string; current?: ClientSummary; mini: boolean; onGo: () => void }) {
   const base = clientPath(siteId)
   const { pathname } = useLocation()
   const inStrategy = pathname === strategyPath(siteId) || pathname.startsWith(`${strategyPath(siteId)}/`)
@@ -434,13 +436,32 @@ function ClientNav({ siteId, clients, current, mini, onGo }: { siteId: string; c
             Strategy Builder
           </Link>
         )}
-        {/* Strategy Builder: no client switcher, only "← Client overview" (Angel, Dec 4). */}
-        {inStrategy ? null : mini ? (
-          <Link to={base} onClick={onGo} title={current?.name ?? 'Client'} className="mx-auto no-underline">
-            <Avatar name={current?.name ?? '?'} />
-          </Link>
-        ) : (
-          <ClientSwitcher siteId={siteId} current={current} clients={clients} onGo={onGo} />
+        {/* No client switcher (Angel, Dec 16): "← Dashboard" goes back to the hub, where Recent clients + All clients live.
+            Strategy Builder keeps only "← Client overview" (Angel, Dec 4). */}
+        {!inStrategy && (
+          <>
+            <Link
+              to="/"
+              onClick={onGo}
+              title={mini ? 'Dashboard' : undefined}
+              className={`box-border flex min-h-11 items-center gap-2 rounded-full border border-solid border-vv-field-line bg-vv-surface text-[14px] font-semibold text-vv-ink no-underline hover:border-vv-lavender hover:text-vv-ink ${mini ? 'justify-center px-0' : 'px-4'}`}
+            >
+              <span aria-hidden="true" className="text-vv-purple-deep">←</span>
+              <span className={mini ? 'sr-only' : 'truncate'}>Dashboard</span>
+            </Link>
+            {mini ? (
+              <Link to={base} onClick={onGo} title={current?.name ?? 'Client'} className="mx-auto no-underline">
+                <Avatar name={current?.name ?? '?'} />
+              </Link>
+            ) : (
+              <div className="mt-2 flex flex-col gap-0.5 px-3">
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-vv-muted">Client</span>
+                <Link to={base} onClick={onGo} title={current?.name} className="font-display text-[20px] font-semibold leading-tight text-vv-ink no-underline [overflow-wrap:anywhere] hover:text-vv-purple-deep">
+                  {current?.name ?? 'Loading…'}
+                </Link>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -531,123 +552,6 @@ function Avatar({ name }: { name: string }) {
     <span aria-hidden="true" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-vv-green font-body text-[15px] font-bold text-vv-on-green">
       {initials(name)}
     </span>
-  )
-}
-
-/**
- * Client switcher: a small "Client" label and a slim pill with the name and ▾ (Angel, Dec 4: was an avatar card). Opens a list with
- * search; switching keeps you in the same section (…/keywords/import → other client's …/keywords/import).
- * Each client in the list shows its guide step ("Day 2 · Keywords") and city; the current one has a check.
- */
-function ClientSwitcher({ siteId, current, clients, onGo }: { siteId: string; current?: ClientSummary; clients: ClientSummary[]; onGo: () => void }) {
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
-  const box = useRef<HTMLDivElement>(null)
-  const listId = useId()
-  const base = `/clients/${siteId}`
-  const rest = pathname.startsWith(base) ? pathname.slice(base.length) : ''
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [open])
-
-  const term = q.trim().toLowerCase()
-  const shown = term
-    ? clients.filter((c) => [c.name, c.siteUrl, c.city ?? ''].some((v) => v.toLowerCase().includes(term)))
-    : clients
-
-  const go = (id: string) => {
-    setOpen(false)
-    setQ('')
-    if (id !== siteId) navigate(`/clients/${id}${rest}`) // same page, other client (…/strategy/keywords → its Matrix)
-    onGo()
-  }
-
-  const name = current?.name ?? 'Loading…'
-
-  return (
-    <div ref={box} className="relative flex flex-col gap-1.5">
-      <span className="px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-vv-muted">Client</span>
-      {/* Slim pill like the house Select (Angel, Dec 4): no avatar, name on one line, ▾. */}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-label={`Client: ${name}. Switch client`}
-        title={name}
-        className="box-border flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-full border border-solid border-vv-field-line bg-vv-surface py-0 pl-4 pr-3.5 text-left font-body text-[14px] font-bold text-vv-ink hover:border-vv-lavender"
-      >
-        <span className="min-w-0 truncate">{name}</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`flex-none text-vv-purple-deep transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-
-      {open && (
-        <div id={listId} className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 flex flex-col gap-1.5 rounded-[20px] border border-solid border-vv-line bg-vv-surface p-1.5 shadow-[0_20px_40px_-18px_rgba(42,28,110,0.35)] phone:static phone:mt-1.5">
-          <input
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && shown[0]) {
-                e.preventDefault()
-                go(shown[0].siteId)
-              }
-            }}
-            placeholder="Search clients"
-            aria-label="Search clients"
-            className="box-border min-h-10 w-full rounded-xl border-[1.5px] border-solid border-vv-field-line bg-vv-field px-3 font-body text-[14px] text-vv-ink"
-          />
-          <ul aria-label="Clients" className="m-0 flex max-h-64 list-none flex-col gap-0.5 overflow-y-auto p-0">
-            {shown.length === 0 && <li className="px-3 py-2 text-[14px] text-vv-muted">No client matches “{q.trim()}”.</li>}
-            {shown.map((c) => (
-              <li key={c.siteId}>
-                <button
-                  type="button"
-                  onClick={() => go(c.siteId)}
-                  aria-current={c.siteId === siteId ? 'true' : undefined}
-                  className={`box-border flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-0 px-3 py-1.5 text-left font-body ${
-                    c.siteId === siteId ? 'bg-vv-lavender-100 dark:bg-vv-lavender-200' : 'bg-transparent hover:bg-vv-lavender-50'
-                  }`}
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className={`line-clamp-2 text-[14px] leading-tight ${c.siteId === siteId ? 'font-bold text-vv-purple-ink' : 'font-semibold text-vv-ink'}`}>{c.name}</span>
-                    <span className="truncate text-[12px] text-vv-body">
-                      {[stepLabel(c.guide.current), [c.city, c.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                  {c.siteId === siteId && (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-vv-purple-deep">
-                      <path d="M5 12.5 10 17l9-10" />
-                    </svg>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Link to="/clients" onClick={() => { setOpen(false); onGo() }} className="px-3 py-1.5 text-[13px] font-bold text-vv-purple-deep no-underline hover:underline">
-            All clients ›
-          </Link>
-        </div>
-      )}
-    </div>
   )
 }
 

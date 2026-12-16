@@ -724,9 +724,82 @@ export interface SiteOverviewRow {
   noKeyphrase: number | null
   noAlt: number | null
   visitors: { now: number; before: number | null } | null
+  /** Last 30 days vs the 30 before (Vibe SEO 1.4.0+ `weekly.days30`); null = not sent. */
+  visitors30: { now: number; before: number | null } | null
   /** Plugin versions from the last check-in (Site connections page). */
   vibeSeo: string | null
   vibeAdmin: string | null
+}
+
+// ---- Hub Overview (GET /api/clients/hub-overview?range=week|30d) ------------------------------------------------
+
+/** The hub Overview's date toggle: This week (7 days) or 30 days (same days as Vibe SEO's `days30`). */
+export type HubRange = 'week' | '30d'
+
+/** A number for the range and the same-length period just before it. */
+export type HubPair = { now: number; before: number | null }
+
+/** One active client's numbers from sources other than the Vibe SEO check-in. null = that source isn't linked / has nothing. */
+export interface HubClientNumbers {
+  siteId: string
+  /** Search Console: clicks + average position (impression-weighted), the range ending on the last day Google has. */
+  gsc: { clicks: HubPair; impressions: HubPair; position: { now: number | null; before: number | null }; to: string } | null
+  /** Semrush Position Tracking, the latest saved date: keywords at 1–10 out of those tracked that day; top10Before =
+   *  the same count on the saved date the moves compare with (null = no earlier date). */
+  ranks: { top10: number; top10Before: number | null; tracked: number; on: string } | null
+  /** GBP, as typed: calls + direction requests (newest period vs the one before) and the newest period's raw numbers. */
+  gbp: {
+    actions: HubPair
+    from: string
+    to: string
+    calls: number | null
+    directions: number | null
+    websiteClicks: number | null
+    views: number | null
+    reviews: number | null
+    rating: number | null
+  } | null
+}
+
+/** A Semrush position change over the range (positive = moved up). */
+export interface HubKeywordMove {
+  siteId: string
+  keyword: string
+  from: number | null
+  to: number | null
+  change: number
+}
+
+/** "All visitors · 6 weeks": the stored Vibe SEO weeks once 4+ exist, else Google Analytics users (linked clients). */
+export interface HubTrend {
+  source: 'vibe' | 'ga4'
+  /** Clients counted in it. */
+  clients: number
+  /** Oldest first. `start` = first day of the 7 (a Monday for Vibe SEO weeks). */
+  weeks: { start: string; total: number }[]
+}
+
+export interface HubOverview {
+  range: HubRange
+  clients: HubClientNumbers[]
+  /** Biggest moves first (both directions), at most 6. */
+  moves: HubKeywordMove[]
+  /** Days the moves cover (7 or 30). */
+  movesDays: number
+  /** null = no weekly history yet and no client has Google Analytics. */
+  trend: HubTrend | null
+  /** The pages with the most Search Console clicks across all clients (last 28 days: the only page list stored). Top 3. */
+  bestPages: HubBestPage[]
+}
+
+export interface HubBestPage {
+  siteId: string
+  url: string
+  clicks: number
+  impressions: number
+  position: number | null
+  from: string
+  to: string
 }
 
 /** A published page as the site last sent it. Texts: null = none / not sent, '' = hidden (looked like an address). */
@@ -920,6 +993,62 @@ export interface GoogleTestResult {
 // ---- Phase 2b · Google numbers on the Overview (seo_metric_daily + seo_metric_top) ----------------------------
 
 export type MetricRange = '28d' | '3m' | '12m'
+
+/**
+ * Client › Pages (/clients/{site id}/page-traffic): Search Console visits per page. The name is the WordPress title the
+ * site sent ('site'), else the page's name in the plan ('plan'), else made from the URL ('url').
+ */
+export type PageNameFrom = 'site' | 'plan' | 'url'
+/** What SEO Hub knows about one page besides its Google numbers. null = not known (never 0). */
+export interface PageInfo {
+  url: string
+  name: string
+  nameFrom: PageNameFrom
+  /** The page's first keyword in the plan (primary first), and how many more it has. */
+  keyword: { text: string; role: KeywordRole } | null
+  moreKeywords: number
+  /** Semrush: Google ranks THIS page for a keyword the plan gave to another page. */
+  wrongFor: { keyword: string; plannedPage: string }[]
+  /** Vibe SEO check-in: the page's SEO score (0–100), page views last 30 days (and the 30 before), form leads. */
+  score: number | null
+  views30: number | null
+  views30Before: number | null
+  leads: number | null
+}
+export interface PageTrafficRow extends PageInfo {
+  clicks: number
+  impressions: number
+  position: number | null
+  /** Clicks in the period before; null when that list wasn't pulled yet (pulls before Dec 16). */
+  prevClicks: number | null
+}
+export interface PageTraffic {
+  range: MetricRange
+  /** Search Console linked to this client. */
+  linked: boolean
+  from: string | null
+  to: string | null
+  /** The stored list has every page (pulled since Dec 16). false = an older top-25 pull: no "unseen" list, no change. */
+  complete: boolean
+  /** Pages Google showed in this range, most clicks first. */
+  pages: PageTrafficRow[]
+  /** Known live pages (site check-in or the plan) Google didn't show at all in this range: 0 clicks, 0 impressions. */
+  unseen: PageInfo[]
+  lastSyncAt: string | null
+  /** The live site has checked in (score + views columns), and how many days its form leads cover (null = no leads data). */
+  site: { connected: boolean; leadsDays: number | null }
+  /** A Semrush Position Tracking CSV was imported (wrong-page flags). */
+  ranks: boolean
+}
+
+/** One page's details, asked from Google live (nothing stored): its clicks over the range and its top searches. */
+export interface PageDetail {
+  url: string
+  from: string
+  to: string
+  series: { day: string; clicks: number | null; impressions: number | null; ctr: number | null; position: number | null }[]
+  queries: { query: string; clicks: number; impressions: number; ctr: number; position: number }[]
+}
 
 /** Totals for one period. null = no data for that period (never 0). */
 export interface GscTotals {

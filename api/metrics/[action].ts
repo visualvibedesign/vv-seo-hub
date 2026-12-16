@@ -3,6 +3,8 @@
 //   POST /api/metrics/google-test { gscProperty, ga4Property } -> GoogleTestResult (7 days, nothing saved)
 //   POST /api/metrics/google-save { siteId, gscProperty, ga4Property, queryWords } -> { link }
 //   GET  /api/metrics/overview?site=<site id>&range=28d|3m|12m -> MetricsOverview (Search Console + GA4 numbers)
+//   GET  /api/metrics/pages?site=<site id>&range=28d|3m|12m    -> PageTraffic (Client › Pages: visits per page)
+//   GET  /api/metrics/page-detail?site=…&url=…&from=YYYY-MM-DD&to=YYYY-MM-DD -> PageDetail (live from Google)
 //   POST /api/metrics/sync { siteId }                    -> MetricsSyncResult ("Update numbers")
 //   GET  /api/metrics/rankings?site=<site id>           -> RankingsOverview (Semrush Position Tracking CSV)
 //   GET  /api/metrics/local?site=<site id>              -> LocalState (GBP periods + map grid scans)
@@ -30,6 +32,7 @@ import { DatabaseError } from '../../server/clients/supabase.js'
 import { GoogleConfigError } from '../../server/clients/google.js'
 import { googleSetup, GoogleInputError, saveGoogleLink, testGoogle } from '../../server/services/googleService.js'
 import { metricsOverview, syncAll, syncClient } from '../../server/services/metricsService.js'
+import { pageDetail, pageRangeOf, pageTraffic } from '../../server/services/pageTrafficService.js'
 import { rankingsOverview, RankInputError } from '../../server/services/rankService.js'
 import { deleteGbp, deleteMapGrid, localState, LocalInputError, saveGbp, saveMapGrid } from '../../server/services/localService.js'
 import { baselineById, BaselineInputError, baselineState, saveBaseline } from '../../server/services/baselineService.js'
@@ -87,6 +90,8 @@ async function handle(request: Request, method: 'GET' | 'POST') {
       const range = (['28d', '3m', '12m'].includes(params.get('range') ?? '') ? params.get('range') : '28d') as MetricRange
       return Response.json(await metricsOverview(params.get('site') ?? '', range))
     }
+    if (method === 'GET' && action === 'pages') return Response.json(await pageTraffic(params.get('site') ?? '', pageRangeOf(params.get('range'))))
+    if (method === 'GET' && action === 'page-detail') return Response.json(await pageDetail(params.get('site') ?? '', params.get('url'), params.get('from'), params.get('to')))
     if (method === 'GET' && action === 'rankings') return Response.json(await rankingsOverview(params.get('site') ?? ''))
     if (method === 'GET' && action === 'local') {
       const site = params.get('site') ?? ''

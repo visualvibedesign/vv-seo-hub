@@ -116,7 +116,7 @@ function clarityOf(w: Weekly): SiteClarity | null {
 const TIP_LEVELS = ['bad', 'warn', 'info', 'good'] as const
 
 /** The stored `weekly.cro` (cleaned on check-in) → the Leads by page card. null = not in the last check-in. */
-function leadsOf(w: Weekly): SiteLeads | null {
+export function leadsOf(w: Weekly): SiteLeads | null {
   const c = isObj(w) && isObj(w.cro) ? w.cro : null
   if (!c) return null
   return {
@@ -163,6 +163,7 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
     const state = connectionState(facts, now)
     const sum = facts.moved ? null : s.summary
     const v = facts.moved ? null : visitsOf(s.weekly)?.visitors
+    const v30 = facts.moved ? null : last30Of(s.weekly?.month)?.visitors
     return [
       {
         siteId,
@@ -175,6 +176,7 @@ export async function siteOverview(): Promise<SiteOverviewRow[]> {
         noKeyphrase: num(sum?.missing_kw),
         noAlt: num(sum?.missing_alt),
         visitors: v ?? null,
+        visitors30: v30 ?? null,
         vibeSeo: s.vseo_version,
         vibeAdmin: s.vvda_version,
       },

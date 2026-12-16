@@ -115,7 +115,7 @@ function runsOf(values: (number | null)[], x: (i: number) => number, y: (v: numb
  * (purple) on the RIGHT scale, both on by default. Each scale is labelled in its own colour key; the hover shows the
  * exact values, so nobody has to read one line against the other's scale. Dashed amber line = the baseline date.
  */
-function SearchChart({ series, shown, baselineDay }: { series: NonNullable<MetricsOverview['gsc']>['series']; shown: Shown; baselineDay: string | null }) {
+export function SearchChart({ series, shown, baselineDay }: { series: NonNullable<MetricsOverview['gsc']>['series']; shown: Shown; baselineDay: string | null }) {
   const [hover, setHover] = useState<number | null>(null)
   const W = 800
   const H = 230

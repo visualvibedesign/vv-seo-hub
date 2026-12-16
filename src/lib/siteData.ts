@@ -209,8 +209,13 @@ export function issueCounts(d: Pick<SiteData, 'pages' | 'seoPlugin' | 'dups'>, p
   return n
 }
 
-/** Same steps as the plugin: 75+ good, 50–74 ok, under 50 low. */
-export const scoreTone = (n: number): string => (n >= 75 ? 'bg-vv-st-done text-vv-st-done-ink' : n >= 50 ? 'bg-vv-orange-100 text-vv-orange-ink' : 'bg-vv-red-100 text-vv-red')
+/** SEO score bands = the Vibe SEO plugin's own (Angel, Dec 16: "based on the SEO score in the Vibe SEO"; plugin
+ *  score_class(): 75+ is-good, 50–74 is-ok, under 50 is-bad/is-low). Same words and colors everywhere in the app. */
+export type ScoreBand = { label: 'Good' | 'OK' | 'Low'; tone: string }
+export const scoreBand = (n: number): ScoreBand =>
+  n >= 75 ? { label: 'Good', tone: 'bg-vv-st-done text-vv-st-done-ink' } : n >= 50 ? { label: 'OK', tone: 'bg-vv-orange-100 text-vv-orange-ink' } : { label: 'Low', tone: 'bg-vv-red-100 text-vv-red' }
+export const scoreTone = (n: number): string => scoreBand(n).tone
+export const SCORE_BANDS_TEXT = 'Same as the Vibe SEO plugin: 75 and up Good (green), 50–74 OK (orange), under 50 Low (red).'
 
 // ---- Page views per page (Vibe SEO 1.4.0+ `pages[].views30`, migration 0028) ---------------------------------------
 // The site's own counter, last 30 days vs the 30 before. null = not sent (counter off): never "no visits".

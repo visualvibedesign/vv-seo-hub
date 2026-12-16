@@ -106,6 +106,9 @@ export const OVERVIEW_GROUPS: ClientGroup[] = [
     key: 'ov-results',
     label: 'Results',
     items: [
+      // Best and weakest pages by Search Console visits (Angel, Dec 16: first in Results). Key isn't 'pages': that's
+      // Sitemap + hotspots.
+      { key: 'page-traffic', label: 'Pages', path: 'page-traffic', live: true, tag: '', area: 'overview' },
       { key: 'baseline', label: 'Baseline', path: 'baseline', live: true, tag: 'P2', area: 'overview' },
       { key: 'results', label: 'Results', path: 'results', live: true, tag: 'P2', area: 'overview' },
       { key: 'conversions', label: 'Conversions', path: 'conversions', live: true, tag: 'P3', area: 'overview' },
@@ -189,6 +192,7 @@ export function legacyClientPath(rest: string, search: string): string {
 export const HUB_SECTIONS: ClientSection[] = [
   { key: 'hub-overview', label: 'Overview', path: '/', live: true, tag: '' },
   { key: 'clients', label: 'Clients', path: '/clients', live: true, tag: '' },
+  { key: 'compare', label: 'Compare clients', path: '/compare', live: true, tag: '' },
   { key: 'reports-hub', label: 'Reports', path: '/reports', live: true, tag: '' },
   { key: 'connections', label: 'Site connections', path: '/connections', live: true, tag: '' },
   { key: 'settings', label: 'Settings', path: '/settings', live: true, tag: '' },

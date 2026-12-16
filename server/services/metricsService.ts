@@ -13,8 +13,9 @@ import { agencyDay } from '../../src/lib/agencyTime.js'
 const DAY = 86_400_000
 const FIRST_PULL_DAYS = 480
 const REPULL_DAYS = 10
-const RANGE_DAYS: Record<MetricRange, number> = { '28d': 28, '3m': 90, '12m': 365 }
+export const RANGE_DAYS: Record<MetricRange, number> = { '28d': 28, '3m': 90, '12m': 365 }
 const CHUNK = 500
+const PAGE_ROWS = 1000
 
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10)
 const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`)
@@ -24,7 +25,7 @@ const errText = (e: unknown) => (e instanceof GoogleApiError || e instanceof Goo
 type Link = { client_id: string; gsc_property: string | null; ga4_property: string | null; last_sync_at: string | null; last_sync_ok: boolean | null; last_error: string | null }
 type DailyRow = { client_id: string; source: 'gsc' | 'ga4'; metric: string; day: string; value: number }
 
-async function linkFor(siteId: string): Promise<{ clientId: string; link: Link | null }> {
+export async function linkFor(siteId: string): Promise<{ clientId: string; link: Link | null }> {
   const c = await clientRow(siteId)
   if (!c) throw new GoogleInputError('That client doesn’t exist.')
   const link = must(await db().from('seo_google_links').select('client_id, gsc_property, ga4_property, last_sync_at, last_sync_ok, last_error').eq('client_id', c.id).maybeSingle(), 'Loading the Google link') as Link | null
@@ -56,7 +57,7 @@ async function upsertDaily(rows: DailyRow[]) {
 }
 
 type GscRow = { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number }
-const gscQuery = (property: string, body: Record<string, unknown>) =>
+export const gscQuery = (property: string, body: Record<string, unknown>) =>
   google<{ rows?: GscRow[] }>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`, body).then((r) => r.rows ?? [])
 
 /** Pulls one client's Search Console + GA4 numbers. Errors per source are kept (and saved on the link). */
@@ -87,11 +88,14 @@ export async function syncClient(siteId: string): Promise<MetricsSyncResult> {
         const from = addDays(end, -(n - 1))
         const prevTo = addDays(from, -1)
         const prevFrom = addDays(prevTo, -(n - 1))
-        const [q, prevQ, pages] = await Promise.all([
+        const [q, prevQ, pages, prevPages] = await Promise.all([
           // 250: Google returns searches by clicks, so a short list would miss high-impression searches with no clicks.
           gscQuery(gscProp, { startDate: from, endDate: end, dimensions: ['query'], rowLimit: 250 }),
           gscQuery(gscProp, { startDate: prevFrom, endDate: prevTo, dimensions: ['query'], rowLimit: 250 }),
-          gscQuery(gscProp, { startDate: from, endDate: end, dimensions: ['page'], rowLimit: 25 }),
+          // Every page Google showed (up to 1,000), this period and the one before: the Pages screen lists the best and
+          // the weakest pages with their change (was 25, top pages only).
+          gscQuery(gscProp, { startDate: from, endDate: end, dimensions: ['page'], rowLimit: PAGE_ROWS }),
+          gscQuery(gscProp, { startDate: prevFrom, endDate: prevTo, dimensions: ['page'], rowLimit: PAGE_ROWS }),
         ])
         const row = (dimension: 'query' | 'page', pf: string, pt: string) => (r: GscRow) => ({
           client_id: clientId,
@@ -104,7 +108,7 @@ export async function syncClient(siteId: string): Promise<MetricsSyncResult> {
           ctr: r.ctr,
           position: r.position,
         })
-        tops.push(...q.map(row('query', from, end)), ...prevQ.map(row('query', prevFrom, prevTo)), ...pages.map(row('page', from, end)))
+        tops.push(...q.map(row('query', from, end)), ...prevQ.map(row('query', prevFrom, prevTo)), ...pages.map(row('page', from, end)), ...prevPages.map(row('page', prevFrom, prevTo)))
       }))
       must(await db().from('seo_metric_top').delete().eq('client_id', clientId), 'Replacing the top lists')
       const clean = tops.filter((t) => t.label)
@@ -184,7 +188,7 @@ const sum = (xs: (number | null | undefined)[]) => {
   return v.length ? v.reduce((a, b) => a + b, 0) : null
 }
 
-function gscTotals(byDay: Map<string, Record<string, number>>, from: string, to: string): GscTotals {
+export function gscTotals(byDay: Map<string, Record<string, number>>, from: string, to: string): GscTotals {
   const days = [...byDay.entries()].filter(([d]) => d >= from && d <= to).map(([, v]) => v)
   const clicks = sum(days.map((d) => d.clicks))
   const impressions = sum(days.map((d) => d.impressions))
@@ -342,7 +346,8 @@ export async function metricsOverview(siteId: string, range: MetricRange): Promi
       queries: qNow
         .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
         .map((t) => ({ label: t.label, clicks: t.clicks, impressions: t.impressions, ctr: Number(t.ctr), position: Number(t.position), prevPosition: qPrev.get(t.label) ?? null })),
-      pages: pages.sort((a, b) => b.clicks - a.clicks).map((t) => ({ label: t.label, clicks: t.clicks, impressions: t.impressions })),
+      // The top 25 by clicks, as before: the full list (up to 1,000) is for the Pages screen (pageTrafficService).
+      pages: pages.sort((a, b) => b.clicks - a.clicks).slice(0, 25).map((t) => ({ label: t.label, clicks: t.clicks, impressions: t.impressions })),
     }
   }
 

@@ -82,6 +82,10 @@
   --vv-chart-impr: #e98fb8;
   --vv-chart-impr-area: #fdeef5;
   --vv-chart-clicks: #5b3fd0;
+  /* Compare clients up / down bars + soft bars (Angel Dec 16: "use light color here"). Pastel fills; values stay in text ink. */
+  --vv-chart-up: #9fdcb4;
+  --vv-chart-down: #f7a8a8;
+  --vv-chart-soft: #c9bcff;
   --vv-pos-top: #d3efdc; /* rank pill: positions 1–3 */
   --vv-pos-top-ink: #00632f;
   /* rankings stacked bar segments */
@@ -175,6 +179,9 @@
   --vv-chart-impr: #f29cc3;
   --vv-chart-impr-area: rgba(242, 156, 195, 0.14);
   --vv-chart-clicks: #a995ff;
+  --vv-chart-up: #7cc796;
+  --vv-chart-down: #f08f9f;
+  --vv-chart-soft: #9c88f0;
   --vv-pos-top: #1d5a36;
   --vv-pos-top-ink: #c9f3d7;
   --vv-seg-top: #4cc27b;

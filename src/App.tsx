@@ -23,6 +23,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/', lazy: page(() => import('./pages/HomePage')) },
           { path: '/clients', lazy: page(() => import('./pages/ClientsPage')) },
+          { path: '/compare', lazy: page(() => import('./pages/ComparePage')) },
           { path: '/clients/new', lazy: page(() => import('./pages/AddClientPage')) },
           { path: '/clients/import', lazy: page(() => import('./pages/AddClientsCsvPage')) },
           { path: '/templates', lazy: page(() => import('./pages/TemplatesPage')) },
@@ -51,6 +52,7 @@ const router = createBrowserRouter([
               { path: 'notes', lazy: page(() => import('./pages/client/NotesPage')) },
               { path: 'site', lazy: page(() => import('./pages/client/ConnectionPage')) },
               { path: 'conversions', lazy: page(() => import('./pages/client/ConversionsPage')) },
+              { path: 'page-traffic', lazy: page(() => import('./pages/client/PageTrafficPage')) },
               { path: 'settings', lazy: page(() => import('./pages/client/ClientSettingsPage')) },
               // Strategy Builder
               { path: 'strategy', lazy: page(() => import('./pages/client/StrategyHomePage')) },

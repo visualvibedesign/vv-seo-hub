@@ -1,22 +1,22 @@
-import type { MouseEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import HeaderTools from '../components/layout/HeaderTools'
 import { Bone } from '../components/ui/Loading'
-import StatCard from '../components/ui/StatCard'
+import { HighlightCards, HubStat, KeywordMoves, NeedsYouList, RangeToggle, SeoOverviewTable, StatBones, StrongestCard } from '../components/hub/HubParts'
 import { useClients } from '../hooks/useClients'
-import { useSiteOverview } from '../hooks/useSiteData'
+import { useHubRange } from '../hooks/useHubRange'
+import { useHubOverview, useSiteOverview } from '../hooks/useSiteData'
 import { useClientTemplateLabel } from '../hooks/useIndustries'
 import { stepLabel, VISIBLE_GUIDE } from '../lib/guide'
-import { needsYouItems, type NeedsYouItem } from '../lib/needsYou'
-import { agencyDateTime, agoText } from '../lib/agencyTime'
-import { scoreTone } from '../lib/siteData'
-import { whyNot } from '../lib/siteConnection'
-import { BTN_LIME, CARD, CARD_TITLE, PILL, siteLabel } from '../lib/ui'
-import type { ClientSummary, SiteOverviewRow } from '../types/seo'
+import { hubNeedsYou, needsYouItems } from '../lib/needsYou'
+import { deltaText, highlights, hubRows, mostHelp, pctChange, RANGE_TEXT, strongest, tableOrder } from '../lib/hubOverview'
+import { agencyDate } from '../lib/agencyTime'
+import { CARD, PILL, siteLabel } from '../lib/ui'
+import type { ClientSummary, HubClientNumbers, HubRange } from '../types/seo'
 
-// Hub Overview (/), design docs/design/Main.png: every SEO client, where they are in Sam's 10 days, and what
-// needs you next. Not faked: the SEO overview table is what each site's Vibe SEO check-in sent ("—" = not sent). Login is the shared team password,
-// so there's no person's name to greet.
+// Hub Overview (/), design SEO-Hub-Overview (Dec 16): every SEO client, how they're doing, where they are in Sam's 10
+// days, and what needs you next. Visitors / score / pages / check-in = each site's Vibe SEO check-in; Google clicks +
+// position = Search Console; keywords = Semrush Position Tracking; GBP = typed periods. Nothing is faked: a source that
+// isn't connected shows "—". Login is the shared team password, so there's no person's name to greet.
 
 const RECENT = 3
 
@@ -26,35 +26,39 @@ function greeting(d = new Date()): string {
 }
 
 export default function HomePage() {
+  const [range, setRange] = useHubRange()
   const q = useClients()
   const sites = useSiteOverview()
+  const hub = useHubOverview(range)
+  const t = RANGE_TEXT[range]
+
   const all = q.data ?? []
   const active = all.filter((c) => c.status === 'active')
-  const keywords = active.reduce((n, c) => n + c.counts.keywords, 0)
-  const tracked = active.reduce((n, c) => n + c.counts.tracked, 0)
+  const rows = hubRows(active, sites.data, hub.data?.clients, range)
+  const connected = rows.filter((r) => r.connected)
   const recent = [...all].filter((c) => c.status !== 'archived').sort((a, b) => b.counts.lastWorkedAt.localeCompare(a.counts.lastWorkedAt)).slice(0, RECENT)
-  const needs = active
-    .flatMap((c) => needsYouItems(c, sites.data?.get(c.siteId)).map((item) => ({ item, client: c })))
+  const needs = rows
+    .flatMap((r) => [...hubNeedsYou(r, range), ...needsYouItems(r.client, r.site)].map((item) => ({ item, client: r.client })))
     .sort((a, b) => a.item.rank - b.item.rank || b.client.counts.lastWorkedAt.localeCompare(a.client.counts.lastWorkedAt))
     .slice(0, 6)
-  const week = visitorsWeek(active, sites.data)
+  const names = new Map(active.map((c) => [c.siteId, c.name]))
+  const sitesPending = q.isPending || sites.isPending
 
   return (
     <>
-      <span className="text-[15px] text-vv-muted">
-        SEO Hub <span aria-hidden="true">›</span> <strong className="text-vv-ink">Overview</strong>
-      </span>
-
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-2.5">
-          <h1 className="m-0 font-display text-[50px] font-semibold leading-none tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-[1_1_520px] flex-col">
+          <span className="text-[14px] text-vv-muted">
+            SEO Hub <span aria-hidden="true">›</span> <strong className="text-vv-ink">Overview</strong>
+          </span>
+          <h1 className="m-0 mb-1.5 mt-2.5 font-display text-[48px] font-semibold leading-[1.05] tracking-[-0.02em] phone:text-[36px] phone-sm:text-[32px]">
             {greeting()} <em className="font-medium text-vv-purple">team.</em>
           </h1>
-          <p className="m-0 max-w-[720px] text-[17px] leading-normal text-vv-body">Every SEO client, where they are in Sam’s 10 days, and what needs you next.</p>
+          <p className="m-0 max-w-[720px] text-[16px] leading-normal text-vv-body">Every SEO client: how they’re doing, where they are in Sam’s 10 days, and what needs you next.</p>
         </div>
         <HeaderTools>
-          {/* Templates button removed (Angel, Dec 5); the page still opens from "Open templates ›". */}
-          <Link to="/clients/new" className={BTN_LIME}>
+          <RangeToggle value={range} onChange={setRange} />
+          <Link to="/clients/new" className="inline-flex min-h-[48px] items-center rounded-full bg-vv-green px-[22px] text-[15px] font-bold text-vv-on-green no-underline hover:text-vv-on-green">
             + Add client
           </Link>
         </HeaderTools>
@@ -65,225 +69,116 @@ export default function HomePage() {
           Couldn’t load the clients. Try again in a moment.
         </p>
       )}
+      {hub.isError && (
+        <p role="alert" className="m-0 text-[14px] font-semibold text-vv-red">
+          Couldn’t load the Search Console, Semrush and GBP numbers. Try again in a moment.
+        </p>
+      )}
 
-      <section aria-label="Key numbers" className="grid grid-cols-4 gap-4 [@media(max-width:1199px)]:grid-cols-2 phone:gap-2.5">
-        {q.isPending ? (
-          [0, 1, 2, 3].map((i) => <Bone key={i} className="h-[150px] rounded-[22px]" />)
-        ) : (
-          <>
-            <StatCard label="Active clients" value={active.length} caption={active.length === 1 ? active[0].name : active.length ? 'with SEO work going' : 'Add the first one'} />
-            <StatCard label="Keywords" value={keywords} caption="across all clients" bar="lime" />
-            <StatCard label="Tracked in Semrush" value={tracked} caption={keywords ? `of ${keywords.toLocaleString('en-US')} keywords` : 'No keywords yet'} />
-            <StatCard label="Visitors this week" value={week.sites ? week.now : null} caption={weekCaption(week, sites.isPending)} bar={week.pct !== null && week.pct < 0 ? 'red' : 'lime'} />
-          </>
-        )}
+      <section aria-label="Key numbers" className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4 phone:grid-cols-2 phone:gap-2.5">
+        {sitesPending ? <StatBones /> : <KeyNumbers rows={rows} active={active} connected={connected.length} range={range} hub={hub.data?.clients} hubPending={hub.isPending} />}
       </section>
 
-      <SeoOverview clients={active} pending={q.isPending} />
+      <div className="flex flex-wrap gap-5">
+        {sitesPending ? (
+          <Bone className="h-[420px] min-w-0 flex-[1_1_420px] rounded-[22px]" />
+        ) : (
+          <>
+            <StrongestCard pick={strongest(rows)} range={range} />
+            <HighlightCards h={highlights(rows)} help={mostHelp(rows, (r) => needsYouItems(r.client, r.site))} best={hub.data?.bestPages[0]} rows={rows} range={range} />
+          </>
+        )}
+      </div>
 
-      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-6 [@media(max-width:1100px)]:grid-cols-1">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="m-0 font-display text-[30px] font-semibold leading-tight phone:text-[24px]">Recently worked on</h2>
-            <Link to="/clients" className="text-[15px] font-semibold text-vv-purple-deep underline">
-              All clients ›
-            </Link>
+      <Link to="/compare" className="-my-2 self-end text-[15px] font-semibold text-vv-purple-deep underline">
+        Compare clients ›
+      </Link>
+
+      <SeoOverviewTable rows={tableOrder(rows)} range={range} pending={sitesPending} failed={sites.isError} />
+
+      <section className="flex flex-col gap-4" aria-labelledby="recent-h">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="recent-h" className="m-0 font-display text-[26px] font-semibold leading-tight phone:text-[22px]">
+            Recently worked on
+          </h2>
+          <Link to="/clients" className="text-[15px] font-semibold text-vv-purple-deep underline">
+            All clients ›
+          </Link>
+        </div>
+        {q.isPending && <Bone className="h-[150px] rounded-[22px]" />}
+        {q.isSuccess && recent.length === 0 && (
+          <div className={`${CARD} items-start`}>
+            <p className="m-0 text-[15px] text-vv-body">No clients yet.</p>
           </div>
-          {q.isPending && <Bone className="h-[180px] rounded-[22px]" />}
-          {q.isSuccess && recent.length === 0 && (
-            <div className={`${CARD} items-start`}>
-              <p className="m-0 text-[15px] text-vv-body">No clients yet.</p>
-            </div>
-          )}
+        )}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-4 phone:grid-cols-1">
           {recent.map((c) => (
             <RecentCard key={c.siteId} client={c} />
           ))}
         </div>
+      </section>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <h2 className="m-0 font-display text-[30px] font-semibold leading-tight phone:text-[24px]">Needs you</h2>
-          <NeedsYou items={needs} pending={q.isPending || sites.isPending} />
-          {/* "Templates you reuse" card removed (Angel, Dec 8). Templates stays in the sidebar. */}
-        </div>
+      <div className="flex flex-wrap gap-5">
+        <KeywordMoves moves={hub.data?.moves ?? []} days={hub.data?.movesDays ?? (range === 'week' ? 7 : 30)} names={names} pending={hub.isPending} />
+        <NeedsYouList items={needs} pending={sitesPending} />
       </div>
+      <span className="sr-only" aria-live="polite">
+        {hub.isFetching ? `Loading ${t.short} numbers` : ''}
+      </span>
     </>
   )
 }
 
-type Week = { now: number; pct: number | null; sites: number }
-
-/** Visitors this week, all connected sites added up. pct only counts sites that also sent the week before. */
-function visitorsWeek(clients: ClientSummary[], sites: Map<string, SiteOverviewRow> | undefined): Week {
-  let now = 0
-  let cmpNow = 0
-  let cmpBefore = 0
-  let n = 0
-  for (const c of clients) {
-    const s = sites?.get(c.siteId)
-    if (s?.state !== 'connected' || !s.visitors) continue
-    n++
-    now += s.visitors.now
-    if (s.visitors.before !== null) {
-      cmpNow += s.visitors.now
-      cmpBefore += s.visitors.before
-    }
-  }
-  return { now, sites: n, pct: cmpBefore > 0 ? Math.round(((cmpNow - cmpBefore) / cmpBefore) * 100) : null }
-}
-
-function weekCaption(w: Week, pending: boolean): string {
-  if (pending) return 'Loading…'
-  if (!w.sites) return 'No site sends visitors yet'
-  const from = `from ${w.sites} site${w.sites === 1 ? '' : 's'}`
-  if (w.pct === null) return from
-  return `${w.pct > 0 ? '▲' : w.pct < 0 ? '▼' : ''} ${Math.abs(w.pct)}% vs last week · ${from}`.trim()
-}
-
-/** % change chip: green up, red down, grey flat. null when there's no week before to compare. */
-function DeltaChip({ now, before }: { now: number; before: number | null }) {
-  if (before === null || before === 0) return null
-  const pct = Math.round(((now - before) / before) * 100)
-  const tone = pct > 0 ? 'bg-vv-st-done text-vv-st-done-ink' : pct < 0 ? 'bg-vv-red-100 text-vv-red' : 'bg-vv-st-todo text-vv-st-todo-ink'
+/** The 5 stat cards. Each says where its number comes from; no source = "—". */
+function KeyNumbers({ rows, active, connected, range, hub, hubPending }: { rows: ReturnType<typeof hubRows>; active: ClientSummary[]; connected: number; range: HubRange; hub: HubClientNumbers[] | undefined; hubPending: boolean }) {
+  const t = RANGE_TEXT[range]
+  // Visitors: connected sites added up; % only over sites that also sent the period before.
+  const withV = rows.filter((r) => r.visitors)
+  const vNow = withV.reduce((s, r) => s + r.visitors!.now, 0)
+  const vCmp = withV.filter((r) => r.visitors!.before !== null)
+  const vPct = pctChange({ now: vCmp.reduce((s, r) => s + r.visitors!.now, 0), before: vCmp.length ? vCmp.reduce((s, r) => s + r.visitors!.before!, 0) : null })
+  // Search Console clicks.
+  const gsc = (hub ?? []).flatMap((h) => (h.gsc ? [h.gsc] : []))
+  const gCmp = gsc.filter((g) => g.clicks.before !== null)
+  const gPct = pctChange({ now: gCmp.reduce((s, g) => s + g.clicks.now, 0), before: gCmp.length ? gCmp.reduce((s, g) => s + g.clicks.before!, 0) : null })
+  // Semrush: top 10 out of all keywords.
+  const ranks = (hub ?? []).flatMap((h) => (h.ranks ? [h.ranks] : []))
+  const keywords = active.reduce((n, c) => n + c.counts.keywords, 0)
+  const tracked = active.reduce((n, c) => n + c.counts.tracked, 0)
+  // GBP: newest typed period per client.
+  const gbp = (hub ?? []).flatMap((h) => (h.gbp ? [h.gbp] : []))
+  // A % only when every client typed the same period and the one before it: periods that differ don't add up to a trend.
+  const samePeriod = gbp.length > 0 && gbp.every((g) => g.from === gbp[0].from && g.to === gbp[0].to)
+  const gbpPct = samePeriod && gbp.every((g) => g.actions.before !== null) ? pctChange({ now: gbp.reduce((s, g) => s + g.actions.now, 0), before: gbp.reduce((s, g) => s + g.actions.before!, 0) }) : null
+  const period = !gbp.length ? '' : samePeriod ? `${agencyDate(gbp[0].from)} – ${agencyDate(gbp[0].to)}` : 'newest typed period per client'
+  const loading = hubPending ? 'Loading…' : null
   return (
-    <span className={`${PILL} !px-2 !py-0.5 tabular-nums ${tone}`} title={`${before.toLocaleString('en-US')} the week before`}>
-      {pct > 0 ? '▲' : pct < 0 ? '▼' : ''} {Math.abs(pct)}%
-    </span>
-  )
-}
-
-/** Problems first: stopped, then not connected, then connected; lowest score first inside each. */
-function attentionRank(s: SiteOverviewRow | undefined): number {
-  if (s?.state === 'connected') return s.stopped ? 0 : 2
-  return 1
-}
-
-/** Site numbers from each site's daily Vibe SEO check-in. Not connected: the last ones it sent, greyed, or "—". */
-function SeoOverview({ clients, pending }: { clients: ClientSummary[]; pending: boolean }) {
-  const q = useSiteOverview()
-  const rows = [...clients].sort((a, b) => {
-    const sa = q.data?.get(a.siteId)
-    const sb = q.data?.get(b.siteId)
-    return attentionRank(sa) - attentionRank(sb) || (sa?.score ?? 101) - (sb?.score ?? 101) || a.name.localeCompare(b.name)
-  })
-  return (
-    <section className={CARD} aria-labelledby="seo-ov">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="seo-ov" className={CARD_TITLE}>
-          SEO overview
-        </h2>
-        <span className="text-[14px] text-vv-body">From each site’s daily Vibe SEO check-in</span>
-      </div>
-      {q.isError && (
-        <p role="alert" className="m-0 text-[14px] font-semibold text-vv-red">
-          Couldn’t load the site numbers. Try again in a moment.
-        </p>
-      )}
-      {pending || q.isPending ? (
-        <Bone className="h-24 w-full rounded-xl" />
-      ) : (
-        <div className="overflow-x-auto">
-          {/* No meta / No keyphrase / No alt removed (Angel, Dec 8): they live on each client's Baseline. */}
-          <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
-            <thead>
-              <tr className="bg-vv-lavender-50 text-xs font-bold uppercase tracking-[0.1em] text-vv-body">
-                <th scope="col" className="rounded-l-xl px-4 py-3">
-                  Client
-                </th>
-                <th scope="col" className="whitespace-nowrap px-4 py-3">
-                  <span className="cursor-help underline decoration-dotted underline-offset-4" title="75 and up green, 50–74 orange, under 50 red. Grey = the last score a site sent before it was disconnected.">
-                    SEO score
-                  </span>
-                </th>
-                <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
-                  Pages
-                </th>
-                <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
-                  Visitors · week
-                </th>
-                <th scope="col" className="whitespace-nowrap rounded-r-xl px-4 py-3">
-                  Last check-in
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <SeoRow key={c.siteId} client={c} site={q.data?.get(c.siteId)} failed={q.isError} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  )
-}
-
-function SeoRow({ client: c, site: s, failed }: { client: ClientSummary; site: SiteOverviewRow | undefined; failed: boolean }) {
-  const on = s?.state === 'connected'
-  const n = (v: number | null | undefined) => (v === null || v === undefined ? <span className="text-vv-muted">—</span> : <span className={on ? '' : 'text-vv-muted'}>{v.toLocaleString('en-US')}</span>)
-  const v = s?.visitors
-  const navigate = useNavigate()
-  const stop = (e: MouseEvent) => e.stopPropagation()
-  const at = s?.lastCheckinAt
-  return (
-    // Whole row opens the client; the name stays a real link for keyboard and screen readers.
-    <tr onClick={() => navigate(`/clients/${c.siteId}`)} className="cursor-pointer border-0 border-b border-solid border-vv-line transition-colors last:border-b-0 hover:bg-vv-lavender-50 motion-reduce:transition-none">
-      <td className="px-4 py-3">
-        <Link to={`/clients/${c.siteId}`} onClick={stop} className="whitespace-nowrap font-semibold text-vv-ink no-underline hover:underline">
-          {c.name}
-        </Link>
-      </td>
-      <td className="px-4 py-3">{s && s.score !== null ? <span className={`${PILL} ${on ? scoreTone(s.score) : 'bg-vv-st-todo text-vv-st-todo-ink'}`}>{s.score}</span> : n(null)}</td>
-      <td className="px-4 py-3 text-right tabular-nums">{n(s?.pages)}</td>
-      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-        <span className="inline-flex items-center justify-end gap-2">
-          {n(v?.now)}
-          {on && v && <DeltaChip now={v.now} before={v.before} />}
-        </span>
-      </td>
-      <td className="whitespace-nowrap px-4 py-3">
-        {failed ? (
-          n(null)
-        ) : (
-          <Link
-            to={`/clients/${c.siteId}/site`}
-            onClick={stop}
-            className="text-[14px] text-vv-body no-underline hover:underline"
-            title={!s ? undefined : !on ? whyNot(s.state) : at ? `Last check-in ${agencyDateTime(at)}` : undefined}
-          >
-            {!on ? (
-              <span className={`${PILL} bg-vv-st-waiting text-vv-st-waiting-ink`}>Not connected</span>
-            ) : s?.stopped ? (
-              <span className={`${PILL} bg-vv-orange-100 text-vv-orange-ink`}>Stopped{at ? ` · ${agoText(at)}` : ''}</span>
-            ) : at ? (
-              agoText(at)
-            ) : (
-              'No check-in yet'
-            )}
-          </Link>
-        )}
-      </td>
-    </tr>
+    <>
+      <HubStat label="Active clients" value={active.length} caption={active.length ? `${connected} connected · ${active.length - connected} to set up` : 'Add the first one'} />
+      <HubStat label={range === 'week' ? 'Visitors this week' : 'Visitors · 30 days'} value={withV.length ? vNow : null} caption={withV.length ? deltaText(vPct, t.was) : 'No site sends visitors yet'} tone={withV.length ? vPct : null} />
+      <HubStat label="Google clicks" value={gsc.length ? gsc.reduce((s, g) => s + g.clicks.now, 0) : null} caption={loading ?? (gsc.length ? deltaText(gPct, '· Search Console') : 'Search Console not linked')} tone={gsc.length ? gPct : null} />
+      <HubStat label="Keywords in top 10" value={ranks.length ? ranks.reduce((s, r) => s + r.top10, 0) : null} caption={loading ?? (ranks.length ? `of ${keywords.toLocaleString('en-US')} · ${tracked.toLocaleString('en-US')} tracked in Semrush` : 'No Semrush import yet')} />
+      <HubStat label="GBP calls + directions" value={gbp.length ? gbp.reduce((s, g) => s + g.actions.now, 0) : null} caption={loading ?? (gbp.length ? (gbpPct === null ? (samePeriod ? period : `Calls + directions · ${period}`) : `${deltaText(gbpPct, 'vs the period before')} · ${period}`) : 'No GBP numbers typed yet')} tone={gbpPct} />
+    </>
   )
 }
 
 function RecentCard({ client: c }: { client: ClientSummary }) {
   const templateLabel = useClientTemplateLabel()
   const done = new Set(c.guide.doneSteps)
-  const where = [siteLabel(c.siteUrl), [c.city, c.state].filter(Boolean).join(', '), `Template: ${templateLabel(c.industry)}`]
-    .filter(Boolean)
-    .join(' · ')
+  const where = [siteLabel(c.siteUrl), [c.city, c.state].filter(Boolean).join(', '), `Template: ${templateLabel(c.industry)}`].filter(Boolean).join(' · ')
   return (
     <Link to={`/clients/${c.siteId}`} className={`${CARD} !flex-row items-center gap-5 text-vv-ink no-underline transition-colors hover:border-vv-lavender motion-reduce:transition-none phone:gap-4`}>
       <GuideRing done={done} current={c.guide.current} doneCount={c.guide.doneCount} />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="m-0 font-display text-[26px] font-semibold leading-tight phone:text-[22px]">{c.name}</h3>
-            <span className="text-[15px] text-vv-body">{where}</span>
+            <h3 className="m-0 font-display text-[22px] font-semibold leading-tight">{c.name}</h3>
+            <span className="text-[14px] text-vv-body">{where}</span>
           </div>
           <span className={`${PILL} bg-vv-green-100 text-vv-green-ink`}>{stepLabel(c.guide.current)}</span>
         </div>
-        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-[15px] text-vv-body">
+        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-vv-body">
           <Stat n={c.counts.keywords} label="keywords" />
           <Stat n={c.counts.tracked} label="tracked in Semrush" />
           <Stat n={c.counts.pages} label="pages planned" />
@@ -302,7 +197,7 @@ function GuideRing({ done, current, doneCount }: { done: Set<number>; current: n
   const gap = 4
   const pct = Math.round((doneCount / total) * 100)
   return (
-    <div className="relative h-[96px] w-[96px] flex-none phone:h-[80px] phone:w-[80px]" role="img" aria-label={`${doneCount} of ${total} guide steps done`}>
+    <div className="relative h-[88px] w-[88px] flex-none phone:h-[80px] phone:w-[80px]" role="img" aria-label={`${doneCount} of ${total} guide steps done`}>
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
         {VISIBLE_GUIDE.map((s, i) => (
           <circle
@@ -322,7 +217,7 @@ function GuideRing({ done, current, doneCount }: { done: Set<number>; current: n
         ))}
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <strong className="font-display text-[22px] font-semibold text-vv-ink phone:text-[18px]">{pct}%</strong>
+        <strong className="font-display text-[20px] font-semibold text-vv-ink phone:text-[18px]">{pct}%</strong>
         <span className="mt-1 text-[11px] text-vv-body">
           {doneCount}/{total} steps
         </span>
@@ -339,35 +234,5 @@ function Stat({ n, label }: { n: number; label: string }) {
         <strong className="text-vv-ink">{n.toLocaleString('en-US')}</strong> {label}
       </dd>
     </div>
-  )
-}
-
-const DOT: Record<NeedsYouItem['tone'], string> = { orange: 'bg-[#d39b16]', red: 'bg-vv-red', purple: 'bg-vv-purple' }
-
-function NeedsYou({ items, pending }: { items: { item: NeedsYouItem; client: ClientSummary }[]; pending: boolean }) {
-  return (
-    <section className={`${CARD} !gap-0 !py-3`} aria-label="Needs you">
-      {pending ? (
-        <Bone className="my-2 h-24 w-full rounded-xl" />
-      ) : items.length === 0 ? (
-        <p className="m-0 py-3 text-[15px] text-vv-body">Nothing needs you right now.</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {items.map(({ item, client }) => (
-            <li key={`${client.siteId}-${item.title}`} className="border-0 border-b border-solid border-vv-line last:border-b-0">
-              <Link to={`/clients/${client.siteId}${item.path ? `/${item.path}` : ''}`} className="flex items-start gap-3 py-3.5 text-vv-ink no-underline hover:bg-vv-lavender-50">
-                <span aria-hidden="true" className={`mt-1.5 h-3 w-3 flex-none rounded-full ${DOT[item.tone]}`} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-[16px] font-semibold">{item.title}</span>
-                  <span className="text-[14px] text-vv-body">
-                    {client.name} · {item.where}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   )
 }

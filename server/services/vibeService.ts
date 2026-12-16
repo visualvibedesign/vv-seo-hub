@@ -13,6 +13,8 @@ import { decryptSiteKey, encryptSiteKey, keySecretReady, newSiteKey, VibeConfigE
 import { cleanCheckin } from './vibeCheckin.js'
 import { clientRow } from './clientService.js'
 import { connectionState } from '../../src/lib/siteConnection.js'
+import { agencyDay } from '../../src/lib/agencyTime.js'
+import { weekStart } from '../../src/lib/hubOverview.js'
 import type { SiteConnection, SiteKind } from '../../src/types/seo.js'
 
 export class VibeInputError extends Error {}
@@ -125,9 +127,28 @@ async function receive(request: Request): Promise<Response> {
     }),
     'Saving the check-in',
   ) as string
+  if (result === 'saved' && known.kind === 'live') await saveVisitWeek(known, clean.site.weekly as CleanWeekly)
   if (result === 'saved' || result === 'duplicate') return reply({ ok: true })
   if (result === 'older') return reply({ error: 'older' }, 409)
   return refused() // the key was changed or removed while this one was on its way
+}
+
+type CleanWeekly = { from: string | null; to: string | null; visitors: [number, number | null] | null; views: [number, number | null] | null } | null
+
+/**
+ * The hub Overview's 6-week line (migration 0031): this check-in's 7-day visitors, filed under its calendar week (agency
+ * time); a later check-in in the same week replaces it. Never stops a check-in: before 0031 has run, it only logs.
+ */
+async function saveVisitWeek(site: SiteRow, weekly: CleanWeekly) {
+  if (!weekly?.visitors && !weekly?.views) return
+  const at = weekly.to ?? new Date().toISOString()
+  const { error } = await db()
+    .from('seo_site_visit_weeks')
+    .upsert(
+      { site: site.id, client_id: site.client_id, week_start: weekStart(agencyDay(at)), period_from: weekly.from, period_to: weekly.to, visitors: weekly.visitors?.[0] ?? null, views: weekly.views?.[0] ?? null, received_at: new Date().toISOString() },
+      { onConflict: 'site,week_start' },
+    )
+  if (error) console.error('[vibe] weekly visitors not saved:', error.code ?? 'error') // no body, no client
 }
 
 // ---- The site's key (used by Connect site) --------------------------------------------------------------------
